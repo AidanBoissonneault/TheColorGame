@@ -16,32 +16,13 @@ export function validateArena(arena: Arena, playerCount: number): void {
   ensure(arena.cells.length - arena.pieces.length >= required, 'BOARD_CAPACITY', `Leave at least ${required} empty cells so every player can take one turn.`);
   const remaining = COLOR_IDS.map((color) => 2 - arena.pieces.filter((piece) => piece.color === color).length);
   ensure(remaining.reduce((sum, count) => sum + count, 0) >= required, 'INVENTORY_CAPACITY', 'Leave enough unused nodes for every player to take one turn.');
-  // Check an actual opening-cycle allocation. Counts alone do not guarantee distinct-color turns.
-  const canAllocate = (turn: number): boolean => {
-    if (turn === playerCount) return true;
-    if (turn === 0) {
-      for (let i = 0; i < remaining.length; i++) {
-        if (!remaining[i]) continue;
-        remaining[i]!--;
-        const works = canAllocate(turn + 1);
-        remaining[i]!++;
-        if (works) return true;
-      }
-      return false;
-    }
-    for (let i = 0; i < remaining.length; i++) {
-      if (!remaining[i]) continue;
-      for (let j = i + 1; j < remaining.length; j++) {
-        if (!remaining[j]) continue;
-        remaining[i]!--;
-        remaining[j]!--;
-        const works = canAllocate(turn + 1);
-        remaining[i]!++;
-        remaining[j]!++;
-        if (works) return true;
-      }
-    }
-    return false;
-  };
-  ensure(canAllocate(0), 'INVENTORY_CAPACITY', 'The available colors cannot support one turn per player.');
+  // Prefer the most abundant colors so scarce colors remain available for later pairs.
+  // With at most two pieces per color, this constructs a valid opening cycle without
+  // backtracking. Work is bounded by 8 turns over the fixed 26-color palette.
+  for (let turn = 0; turn < playerCount; turn++) {
+    remaining.sort((a, b) => b - a);
+    const count = turn === 0 ? 1 : 2;
+    ensure(remaining[count - 1]! > 0, 'INVENTORY_CAPACITY', 'The available colors cannot support one turn per player.');
+    for (let index = 0; index < count; index++) remaining[index]!--;
+  }
 }

@@ -50,6 +50,49 @@ describe('palette and map validation', () => {
     arena.pieces = COLOR_IDS.flatMap((color, i) => [{ x: (i * 2) % 9, y: Math.floor(i * 2 / 9), color }, { x: (i * 2 + 1) % 9, y: Math.floor((i * 2 + 1) / 9), color }]);
     expect(() => validateArena(arena, 2)).toThrow(/unused nodes/);
   });
+  it('matches exhaustive opening-cycle allocation for all small inventory distributions', () => {
+    const canAllocate = (counts: number[], players: number, turn = 0): boolean => {
+      if (turn === players) return true;
+      for (let first = 0; first < counts.length; first++) {
+        if (!counts[first]) continue;
+        const afterFirst = [...counts];
+        afterFirst[first]!--;
+        if (turn === 0 && canAllocate(afterFirst, players, turn + 1)) return true;
+        if (turn === 0) continue;
+        for (let second = first + 1; second < counts.length; second++) {
+          if (!afterFirst[second]) continue;
+          const afterPair = [...afterFirst];
+          afterPair[second]!--;
+          if (canAllocate(afterPair, players, turn + 1)) return true;
+        }
+      }
+      return false;
+    };
+    for (let distribution = 0; distribution < 81; distribution++) {
+      const counts = Array.from({ length: 4 }, (_, index) => Math.floor(distribution / 3 ** index) % 3);
+      const arena = createSquareArena(9);
+      for (let index = 0; index < COLOR_IDS.length; index++) {
+        const placedCount = 2 - (counts[index] ?? 0);
+        for (let node = 0; node < placedCount; node++) {
+          const position = arena.pieces.length;
+          arena.pieces.push({ x: position % 9, y: Math.floor(position / 9), color: COLOR_IDS[index]! });
+        }
+      }
+      for (let players = 2; players <= 4; players++) {
+        let accepted = true;
+        try { validateArena(arena, players); } catch { accepted = false; }
+        expect(accepted, `remaining=${counts.join(',')} players=${players}`).toBe(canAllocate(counts, players));
+      }
+    }
+  });
+  it('allocates a minimal eight-player inventory on a maximum-sized board', () => {
+    const arena = createSquareArena(32);
+    arena.pieces = COLOR_IDS.slice(0, 18).flatMap((color, index) => [
+      { x: index % 32, y: 0, color }, { x: index % 32, y: 1, color },
+    ]);
+    arena.pieces.push({ x: 18, y: 0, color: 'S' });
+    expect(() => validateArena(arena, 8)).not.toThrow();
+  });
 });
 
 describe('placement validation', () => {

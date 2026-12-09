@@ -1,6 +1,6 @@
 import { MIN_PATH_CELLS } from '../constants';
 import { ensure } from '../errors';
-import { cellKey, isCellOnBoard, sameCell } from '../geometry';
+import { cellKey, sameCell } from '../geometry';
 import { proofSchema } from '../schemas';
 import type { Arena, Piece, Proof } from '../types';
 import { validatePieceLayout } from './placement';
@@ -15,9 +15,10 @@ export function validateProofDraft(arena: Arena, pieces: Piece[], proof: Proof):
   }
   validatePieceLayout(arena, [...pieces, ...proof.partners]);
   ensure(new Set(proof.paths.map((path) => path.color)).size === proof.paths.length, 'DUPLICATE_PATH', 'Draw only one path for each color.');
+  const playable = new Set(arena.cells.map(cellKey));
   for (const path of proof.paths) {
     ensure(represented.has(path.color), 'EXTRA_PATH', 'A path must belong to a color on the board.');
-    ensure(path.cells.every((cell) => isCellOnBoard(arena, cell)), 'OFF_MAP', 'Every proof path cell must be on the playable map.');
+    ensure(path.cells.every((cell) => cell.x < arena.width && cell.y < arena.height && playable.has(cellKey(cell))), 'OFF_MAP', 'Every proof path cell must be on the playable map.');
   }
 }
 

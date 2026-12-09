@@ -6,6 +6,7 @@ import { findRoom } from '../repositories/rooms';
 import { authenticate } from '../repositories/sessions';
 import { checkLobbyRateLimit } from '../repositories/rate-limit';
 import { issueTicket } from '../repositories/tickets';
+import { readHistory } from '../repositories/history';
 
 export const roomRoutes = new Hono<{ Bindings: Env }>();
 
@@ -55,6 +56,12 @@ roomRoutes.get('/:code', async (c) => {
   return c.env.ROOMS.getByName(record.id).fetch(new Request('https://room.internal/snapshot', {
     headers: { 'x-room-id': record.id, 'x-player-id': playerId },
   }));
+});
+
+roomRoutes.get('/:code/events', async (c) => {
+  const record = await findRoom(c.env.DB, c.req.param('code').toUpperCase());
+  await authenticate(c.env.DB, c.req.raw, record.id);
+  return c.json(await readHistory(c.env.DB, record.id, c.req.query('after'), c.req.query('limit')));
 });
 
 roomRoutes.post('/:code/commands', async (c) => {

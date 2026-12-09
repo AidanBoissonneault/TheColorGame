@@ -30,6 +30,16 @@ describe('lobby and setup', () => {
     state.players[1]!.eliminated = true;
     expect(() => action(state, 'p2', { type: 'ready', ready: true })).toThrow(/eliminated/);
   });
+  it('rejects forfeits throughout setup without mutating participants or selections', () => {
+    const orderChoice = submissions();
+    let chosen = action(orderChoice, 'p1', { type: 'submit_arena', arena: createSquareArena(9) });
+    chosen = action(chosen, 'p2', { type: 'submit_arena', arena: null });
+    for (const state of [lobby(), submissions(), chosen]) {
+      const before = structuredClone(state);
+      expect(() => action(state, 'p1', { type: 'forfeit' })).toThrow(/after play starts/);
+      expect(state).toEqual(before);
+    }
+  });
   it('selects one of two arenas and gives the other owner choice', () => {
     let state = submissions();
     state = action(state, 'p1', { type: 'submit_arena', arena: createSquareArena(10, 'First') });

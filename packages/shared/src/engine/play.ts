@@ -8,12 +8,12 @@ import { eliminatePlayer, forfeitPlayer } from './elimination';
 import { nextActivePlayer } from './state';
 
 export function applyPlayAction(state: RoomState, actorId: string, action: GameAction, now: number): void {
-  ensure(state.arena, 'NO_ARENA', 'The arena has not been selected.');
   if (action.type === 'forfeit') {
     ensure(['playing', 'proof', 'recovery'].includes(state.phase), 'WRONG_PHASE', 'Forfeit is available after play starts.');
     forfeitPlayer(state, actorId, now);
     return;
   }
+  ensure(state.arena, 'NO_ARENA', 'The arena has not been selected.');
   ensure(actorId === state.currentPlayerId, 'NOT_YOUR_TURN', 'Wait for your turn.');
   switch (action.type) {
     case 'place':

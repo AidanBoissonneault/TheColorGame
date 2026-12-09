@@ -1,15 +1,18 @@
 import { ensure } from '../errors';
-import { cellKey, isCellOnBoard } from '../geometry';
+import { cellKey } from '../geometry';
 import { COLOR_ID_SET } from '../palette';
 import type { Arena, Piece } from '../types';
 
 export function validatePieceLayout(arena: Arena, pieces: Piece[]): void {
+  const playable = new Set(arena.cells.map(cellKey));
   const occupied = new Set<string>();
   const counts = new Map<string, number>();
   for (const piece of pieces) {
     ensure(COLOR_ID_SET.has(piece.color), 'INVALID_COLOR', 'Choose a predefined color A–Z.');
-    ensure(isCellOnBoard(arena, piece), 'OFF_MAP', 'Every node must be placed on a playable board cell.');
     const key = cellKey(piece);
+    ensure(Number.isInteger(piece.x) && Number.isInteger(piece.y)
+      && piece.x >= 0 && piece.y >= 0 && piece.x < arena.width && piece.y < arena.height
+      && playable.has(key), 'OFF_MAP', 'Every node must be placed on a playable board cell.');
     ensure(!occupied.has(key), 'OCCUPIED', 'Only one node can occupy a board cell.');
     occupied.add(key);
     const count = (counts.get(piece.color) ?? 0) + 1;

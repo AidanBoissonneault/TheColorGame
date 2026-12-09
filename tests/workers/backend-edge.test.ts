@@ -121,4 +121,21 @@ describe('persistent deadlines and transactional recovery', () => {
     const pieces = await env.DB.prepare('SELECT COUNT(*) AS count FROM round_pieces WHERE round_id=?').bind(draft.id).first<{ count: number }>();
     expect(pieces!.count).toBe(1);
   });
+
+  it('provides ordered, authenticated replay pages without skipping revisions', async () => {
+    const { host, state } = await playing();
+    await command(host, { type: 'place', pieces: [{ x: 0, y: 0, color: 'A' }] });
+    expect((await request(`/rooms/${state.code}/events`)).status).toBe(401);
+    const response = await request(`/rooms/${state.code}/events?after=-1&limit=2`, 'GET', undefined, host.token);
+    expect(response.status).toBe(200);
+    const first = await response.json() as { events: { revision: number; room: RoomState }[]; nextAfter: number };
+    expect(first.events.map(event => event.revision)).toEqual([0, 1]);
+    expect(first.nextAfter).toBe(1);
+    expect(first.events[0]!.room.phase).toBe('lobby');
+    const nextResponse = await request(`/rooms/${state.code}/events?after=${first.nextAfter}&limit=25`, 'GET', undefined, host.token);
+    const second = await nextResponse.json() as { events: { revision: number }[]; nextAfter: number | null };
+    expect(second.events[0]!.revision).toBe(2);
+    expect(second.nextAfter).toBeNull();
+    expect((await request(`/rooms/${state.code}/events?limit=1000`, 'GET', undefined, host.token)).status).toBe(400);
+  });
 });
