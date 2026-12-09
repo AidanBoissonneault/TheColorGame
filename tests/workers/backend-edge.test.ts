@@ -1,0 +1,124 @@
+import { env, exports } from 'cloudflare:workers';
+import { applyD1Migrations, evictDurableObject, runDurableObjectAlarm } from 'cloudflare:test';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { applyCommand, createSquareArena, type GameAction, type Proof, type RoomState } from '@color-link/shared';
+import { commitMutation } from '../../apps/server/src/repositories/events';
+
+interface Session { room: RoomState; playerId: string; token: string }
+const request = (path: string, method = 'GET', body?: unknown, token?: string) => exports.default.fetch(`https://edge.test/api${path}`, {
+  method,
+  headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
+  ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+});
+async function snapshot(session: Session): Promise<RoomState> {
+  const response = await request(`/rooms/${session.room.code}`, 'GET', undefined, session.token);
+  expect(response.status).toBe(200);
+  return (await response.json() as { room: RoomState }).room;
+}
+async function command(session: Session, action: GameAction): Promise<RoomState> {
+  const state = await snapshot(session);
+  const response = await request(`/rooms/${state.code}/commands`, 'POST', {
+    commandId: crypto.randomUUID(), expectedRevision: state.revision, action,
+  }, session.token);
+  expect(response.status, JSON.stringify(await response.clone().json())).toBe(200);
+  return (await response.json() as { room: RoomState }).room;
+}
+async function playing() {
+  const hostResponse = await request('/rooms', 'POST', { name: 'Edge host' });
+  expect(hostResponse.status).toBe(201);
+  const host = await hostResponse.json() as Session;
+  const guestResponse = await request(`/rooms/${host.room.code}/join`, 'POST', { name: 'Edge guest' });
+  expect(guestResponse.status).toBe(201);
+  const guest = await guestResponse.json() as Session;
+  await command(host, { type: 'ready', ready: true });
+  await command(guest, { type: 'ready', ready: true });
+  await command(host, { type: 'start' });
+  await command(host, { type: 'submit_arena', arena: createSquareArena(9) });
+  await command(guest, { type: 'submit_arena', arena: null });
+  const state = await command(guest, { type: 'choose_order', firstPlayerId: host.playerId });
+  return { host, guest, state };
+}
+async function setPastDeadline(state: RoomState): Promise<void> {
+  const deadline = Date.now() - 1_000;
+  await env.DB.batch([
+    env.DB.prepare("UPDATE rooms SET state_json=json_set(state_json,'$.deadline',?) WHERE id=?").bind(deadline, state.id),
+    env.DB.prepare('UPDATE rounds SET deadline=? WHERE id=?').bind(deadline, state.id),
+  ]);
+}
+
+beforeAll(async () => { await applyD1Migrations(env.DB, env.TEST_MIGRATIONS); });
+
+describe('persistent deadlines and transactional recovery', () => {
+  it('expires a turn via an alarm after eviction and never eliminates twice', async () => {
+    const { host, guest, state } = await playing();
+    await setPastDeadline(state);
+    const stub = env.ROOMS.getByName(state.id);
+    await evictDurableObject(stub);
+    expect(await runDurableObjectAlarm(stub)).toBe(true);
+    const expired = await snapshot(host);
+    expect(expired.phase).toBe('finished');
+    expect(expired.winnerId).toBe(guest.playerId);
+    expect(expired.revision).toBe(state.revision + 1);
+    expect(await runDurableObjectAlarm(stub)).toBe(false);
+    expect((await snapshot(host)).revision).toBe(expired.revision);
+    const count = await env.DB.prepare("SELECT COUNT(*) AS count FROM round_events WHERE room_id=? AND event_type='deadline'")
+      .bind(state.id).first<{ count: number }>();
+    expect(count!.count).toBe(1);
+  });
+
+  it('commits expiry before rejecting a command based on the old revision', async () => {
+    const { host, guest, state } = await playing();
+    await setPastDeadline(state);
+    const response = await request(`/rooms/${state.code}/commands`, 'POST', {
+      commandId: crypto.randomUUID(), expectedRevision: state.revision,
+      action: { type: 'place', pieces: [{ x: 0, y: 0, color: 'A' }] },
+    }, host.token);
+    expect(response.status).toBe(409);
+    const current = await snapshot(host);
+    expect(current.winnerId).toBe(guest.playerId);
+    expect(current.pieces).toHaveLength(0);
+    expect(current.revision).toBe(state.revision + 1);
+  });
+
+  it('rolls back every statement of a truly stale D1 batch, including earlier inserts', async () => {
+    const { host, guest, state } = await playing();
+    const staleAction: GameAction = { type: 'place', pieces: [{ x: 4, y: 4, color: 'Z' }] };
+    const staleAfter = applyCommand(state, host.playerId, staleAction, Date.now());
+    await command(host, { type: 'place', pieces: [{ x: 0, y: 0, color: 'A' }] });
+    const latest = await command(guest, { type: 'place', pieces: [{ x: 1, y: 0, color: 'B' }, { x: 2, y: 0, color: 'C' }] });
+    const commandId = crypto.randomUUID();
+    const sentinel = crypto.randomUUID();
+    await expect(commitMutation(env.DB, state, staleAfter, {
+      commandId, actorId: host.playerId, action: staleAction, fingerprint: 'stale', now: Date.now(),
+    }, [env.DB.prepare('INSERT INTO rate_limits(key,hits,expires_at) VALUES (?,1,?)').bind(sentinel, Date.now() + 60_000)]))
+      .rejects.toThrow('stale_revision');
+    expect(await snapshot(host)).toEqual(latest);
+    expect(await env.DB.prepare('SELECT key FROM rate_limits WHERE key=?').bind(sentinel).first()).toBeNull();
+    expect(await env.DB.prepare('SELECT command_id FROM command_receipts WHERE room_id=? AND command_id=?').bind(state.id, commandId).first()).toBeNull();
+    const pieces = await env.DB.prepare('SELECT color FROM round_pieces WHERE round_id=? ORDER BY color').bind(state.id).all<{ color: string }>();
+    expect(pieces.results.map(piece => piece.color)).toEqual(['A', 'B', 'C']);
+  });
+
+  it('persists proof drafts independently of ordinary pieces and restores them on reconnect', async () => {
+    const { host, guest } = await playing();
+    await command(host, { type: 'place', pieces: [{ x: 0, y: 0, color: 'A' }] });
+    const challenged = await command(guest, { type: 'challenge' });
+    const proof: Proof = {
+      partners: [{ x: 5, y: 0, color: 'A' }],
+      paths: [{ color: 'A', cells: Array.from({ length: 6 }, (_, x) => ({ x, y: 0 })) }],
+    };
+    const draft = await command(host, { type: 'save_proof', proof });
+    expect(draft.deadline).toBe(challenged.deadline);
+    await evictDurableObject(env.ROOMS.getByName(draft.id));
+    expect((await snapshot(host)).proof).toEqual(proof);
+    const attempt = await env.DB.prepare('SELECT proof_json,submitted FROM proof_attempts WHERE room_id=? AND revision=?')
+      .bind(draft.id, draft.revision).first<{ proof_json: string; submitted: number }>();
+    expect(JSON.parse(attempt!.proof_json)).toEqual(proof);
+    expect(attempt!.submitted).toBe(0);
+    const pathCells = await env.DB.prepare('SELECT step,x,y FROM proof_path_cells WHERE room_id=? AND revision=? AND color=? ORDER BY step')
+      .bind(draft.id, draft.revision, 'A').all<{ step: number; x: number; y: number }>();
+    expect(pathCells.results).toEqual(Array.from({ length: 6 }, (_, x) => ({ step: x, x, y: 0 })));
+    const pieces = await env.DB.prepare('SELECT COUNT(*) AS count FROM round_pieces WHERE round_id=?').bind(draft.id).first<{ count: number }>();
+    expect(pieces!.count).toBe(1);
+  });
+});
