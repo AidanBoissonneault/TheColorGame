@@ -1,0 +1,15 @@
+{
+  "name": "@color-link/web",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "vue-tsc --noEmit -p tsconfig.json && vite build",
+    "typecheck": "vue-tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@color-link/shared": "*",
+    "vue": "^3.5.0"
+  }
+}

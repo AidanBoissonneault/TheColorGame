@@ -1,0 +1,22 @@
+@font-face {
+  font-family: 'Endless Boss Battle';
+  src: url('/fonts/endless-boss-battle.ttf') format('truetype');
+  font-display: swap;
+}
+
+:root {
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  color: #24314c;
+  background: #f3f5f9;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  --font-display: 'Endless Boss Battle', monospace;
+  --ink: #24314c;
+  --muted: #65718a;
+  --line: #dce2eb;
+  --panel: #fff;
+  --accent: #7050d9;
+  --accent-shadow: #4b33a0;
+  --mint: #37c7ad;
+  --radius: 12px;
+}
