@@ -3,7 +3,8 @@ import { computed, ref } from 'vue';
 import { PALETTE, type Arena, type Cell, type Piece } from '@color-link/shared';
 const props = withDefaults(defineProps<{ arena: Arena; pieces?: Piece[]; selected?: Cell[]; paths?: { color: string; cells: Cell[] }[]; interactive?: boolean; showInactive?: boolean }>(), { pieces: () => [], selected: () => [], paths: () => [], interactive: false, showInactive: false });
 defineEmits<{ cell: [cell: Cell] }>();
-const zoom = ref(32);
+const coarsePointer = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
+const zoom = ref(coarsePointer ? 44 : 32);
 const key = (cell: Cell) => `${cell.x},${cell.y}`;
 const active = computed(() => new Set(props.arena.cells.map(key)));
 const piecesByCell = computed(() => new Map(props.pieces.map(piece => [key(piece), piece])));
@@ -21,7 +22,7 @@ const cells = computed(() => Array.from({ length: props.arena.width * props.aren
       <div class="board-stage" :style="{ '--cell-size': `${zoom}px`, '--columns': arena.width, '--rows': arena.height }">
         <div class="checkerboard" role="group" aria-label="Arena board">
           <button v-for="cell in cells" :key="key(cell)" type="button" class="board-cell" :class="{ dark: (cell.x + cell.y) % 2 === 1, inactive: !active.has(key(cell)), selected: selectedCells.has(key(cell)), 'show-inactive': showInactive }" :disabled="!interactive || (!showInactive && !active.has(key(cell)))" :aria-label="`Cell ${cell.x + 1}, ${cell.y + 1}${piecesByCell.get(key(cell)) ? `, color ${piecesByCell.get(key(cell))!.color}` : ''}${!active.has(key(cell)) ? ', outside arena' : ''}`" :data-testid="`board-cell-${cell.x}-${cell.y}`" @click="$emit('cell', cell)">
-            <span v-if="piecesByCell.has(key(cell))" class="board-piece" :style="{ '--piece-color': colors.get(piecesByCell.get(key(cell))!.color) }">{{ piecesByCell.get(key(cell))!.color }}</span>
+            <span v-if="piecesByCell.has(key(cell))" class="board-piece" :data-color="piecesByCell.get(key(cell))!.color" :style="{ '--piece-color': colors.get(piecesByCell.get(key(cell))!.color) }" aria-hidden="true"></span>
             <span v-else-if="showInactive && !active.has(key(cell))" class="inactive-marker" aria-hidden="true">·</span>
           </button>
         </div>

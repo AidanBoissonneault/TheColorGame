@@ -16,7 +16,7 @@ function click(cell: Cell) {
 <template>
   <div v-if="room?.arena" class="game-layout">
     <ArcadePanel><GameBoard :arena="room.arena" :pieces="room.pieces" :selected="selected" :interactive="isMyTurn && !busy" @cell="click" /></ArcadePanel>
-    <ArcadePanel title="A little breathing room" eyebrow="RECOVERY">
+    <ArcadePanel title="Remove up to 4 nodes">
       <p class="muted">{{ isMyTurn ? 'Remove up to four nodes, then take your usual turn. Removing none is allowed.' : 'The next player may remove up to four nodes before continuing.' }}</p>
       <template v-if="isMyTurn"><p>{{ selected.length }} / 4 selected</p><button class="button primary" data-testid="commit-recovery" :disabled="busy" @click="command({ type: 'recover', cells: selected })">{{ selected.length ? `Remove ${selected.length} and continue` : 'Keep board and continue' }}</button></template>
     </ArcadePanel>

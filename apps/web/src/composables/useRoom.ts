@@ -3,6 +3,7 @@ import type { GameAction, RoomState } from '@color-link/shared';
 import * as api from '../services/api';
 import { readSession, storeSession } from '../services/session';
 import { connectRoom } from '../services/live-room';
+import { dispatchCommand } from '../services/setup-command';
 
 const room = ref<RoomState | null>(null);
 const session = ref(readSession());
@@ -49,7 +50,7 @@ export function useRoom() {
   }
   const command = (action: GameAction) => run(async () => {
     if (!room.value || !session.value) throw new Error('Join a room first.');
-    accept((await api.sendCommand(session.value, room.value.revision, action)).room);
+    await dispatchCommand(session.value, room.value, action, accept);
   });
   function leave() {
     stopLive?.(); stopLive = undefined; room.value = null; session.value = null; storeSession(null); connection.value = 'Offline'; error.value = '';

@@ -1,4 +1,5 @@
 import { playerNameSchema, roomCodeSchema, type RoomState, type GameAction } from '@color-link/shared';
+import { createCommandId } from './command-id';
 
 export interface Session { code: string; playerId: string; token: string }
 export interface SessionResponse { room: RoomState; playerId: string; token: string }
@@ -27,7 +28,7 @@ export const createRoom = (name: string) => request<SessionResponse>('/rooms', '
 export const joinRoom = (code: string, name: string) => request<SessionResponse>(`/rooms/${encodeURIComponent(validateText(roomCodeSchema, code))}/join`, 'POST', { name: validateText(playerNameSchema, name) });
 export const loadRoom = (session: Session) => request<{ room: RoomState }>(`/rooms/${session.code}`, 'GET', undefined, session.token);
 export const createTicket = (session: Session) => request<{ ticket: string }>(`/rooms/${session.code}/ticket`, 'POST', {}, session.token);
-export async function sendCommand(session: Session, revision: number, action: GameAction, commandId: string = crypto.randomUUID()): Promise<{ room: RoomState }> {
+export async function sendCommand(session: Session, revision: number, action: GameAction, commandId: string = createCommandId()): Promise<{ room: RoomState }> {
   const path = `/rooms/${session.code}/commands`;
   const payload = { commandId, expectedRevision: revision, action };
   try { return await request<{ room: RoomState }>(path, 'POST', payload, session.token); }

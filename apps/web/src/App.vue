@@ -7,21 +7,25 @@ import ArenaView from './views/ArenaView.vue';
 import OrderView from './views/OrderView.vue';
 import GameView from './views/GameView.vue';
 import ResultsView from './views/ResultsView.vue';
+import LegalView from './views/LegalView.vue';
+import { getLegalPage } from './services/legal';
 const { room, busy, error, connection, restore } = useRoom();
-onMounted(restore);
+const legalPage = getLegalPage(location.pathname);
+onMounted(() => { if (!legalPage) void restore(); });
 </script>
 <template>
   <div class="app-shell">
-    <header class="site-header"><a class="wordmark" href="/" aria-label="Color Link home"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>COLOR<span>LINK</span></a><div class="header-meta"><span v-if="room" class="header-room">ROOM <b>{{ room.code }}</b></span><span v-if="room" class="connection" :class="{ live: connection === 'Live' }" role="status">{{ connection }}</span><span v-else class="small muted">BUILD · PLACE · PROVE</span></div></header>
+    <header v-if="room" class="site-header"><a class="wordmark" href="/" aria-label="The Color Game ByAidan home">The Color Game <small>ByAidan</small></a><div class="header-meta"><span class="header-room">ROOM <b>{{ room.code }}</b></span><span class="connection" :class="{ live: connection === 'Live' }" role="status">{{ connection }}</span></div></header>
     <main :aria-busy="busy">
       <div v-if="error" class="error-banner" role="alert" data-testid="server-error">{{ error }}<button class="button quiet" aria-label="Dismiss error" @click="error = ''">×</button></div>
-      <HomeView v-if="!room" />
+      <LegalView v-if="legalPage" :page="legalPage" />
+      <HomeView v-else-if="!room" />
       <LobbyView v-else-if="room.phase === 'lobby'" />
       <ArenaView v-else-if="room.phase === 'arena_submission'" />
       <OrderView v-else-if="room.phase === 'order_choice'" />
       <ResultsView v-else-if="room.phase === 'finished'" />
       <GameView v-else />
     </main>
-    <footer class="site-footer"><span>COLOR LINK</span><span>One board. Every move matters.</span></footer>
+    <nav class="legal-links" aria-label="Legal"><a href="/privacy">Privacy</a><a href="/terms">Terms</a></nav>
   </div>
 </template>

@@ -31,7 +31,8 @@ describe('GameBoard', () => {
   });
   it('labels colored pieces and renders saved path geometry', () => {
     const wrapper = mount(GameBoard, { props: { arena: createSquareArena(3), pieces: [{ x: 0, y: 0, color: 'A' }], paths: [{ color: 'A', cells: [{ x: 0, y: 0 }, { x: 1, y: 0 }] }] } });
-    expect(wrapper.get('.board-piece').text()).toBe('A');
+    expect(wrapper.get('.board-piece').attributes('data-color')).toBe('A');
+    expect(wrapper.get('.board-piece').text()).toBe('');
     expect(wrapper.get('[data-testid="board-cell-0-0"]').attributes('aria-label')).toContain('color A');
     expect(wrapper.get('polyline').attributes('points')).toBe('0.5,0.5 1.5,0.5');
   });

@@ -12,14 +12,13 @@ async function submit() { if (validate()) await command({ type: 'submit_arena', 
 </script>
 <template>
   <div v-if="room" class="stack">
-    <ArcadePanel v-if="submitted" title="Arena decision locked in" eyebrow="WAITING FOR YOUR RIVAL">
-      <p>The server will select an arena when everyone has submitted or skipped.</p>
+    <ArcadePanel v-if="submitted" title="Waiting for arenas">
       <ul class="submission-list"><li v-for="player in room.players" :key="player.id">{{ player.name }} <span class="badge">{{ Object.hasOwn(room.submissions, player.id) ? room.submissions[player.id] ? 'Arena submitted' : 'Skipped' : 'Building…' }}</span></li></ul>
     </ArcadePanel>
     <template v-else>
-      <div class="view-heading"><div><p class="eyebrow">MAKE IT YOUR OWN</p><h1>Build your arena</h1><p class="muted">Shape the board and place starting colors, or skip to your opponent's arena.</p></div><button class="button secondary" data-testid="skip-arena" :disabled="busy" @click="command({ type: 'submit_arena', arena: null })">Skip building</button></div>
+      <div class="view-heading"><h1>Arena editor</h1><button class="button secondary" data-testid="skip-arena" :disabled="busy" @click="command({ type: 'submit_arena', arena: null })">Skip building</button></div>
       <div class="editor-layout">
-        <ArcadePanel title="The workshop">
+        <ArcadePanel title="Arena settings">
           <div class="stack">
             <label>Arena name<input v-model="arena.name" data-testid="arena-name" maxlength="60" /></label>
             <label>Square preset<select :value="arena.width" data-testid="arena-size" @change="resize(Number(($event.target as HTMLSelectElement).value))"><option v-for="size in [3, 5, 7, 9, 12, 16, 24, 32]" :key="size" :value="size">{{ size }} × {{ size }}</option></select></label>
@@ -27,7 +26,7 @@ async function submit() { if (validate()) await command({ type: 'submit_arena', 
             <p class="small muted">{{ tool === 'piece' ? 'Select a color, then click a tile. Each color has two pieces.' : tool === 'shape' ? 'Click tiles to cut holes or add them back.' : 'Click a piece to remove it.' }}</p>
             <ColorPalette v-model="color" :counts="counts" />
             <p v-if="error" class="error-message" role="alert">{{ error }}</p>
-            <button class="button primary" data-testid="submit-arena" :disabled="busy" @click="submit">Pitch this arena</button>
+            <button class="button primary" data-testid="submit-arena" :disabled="busy" @click="submit">Submit arena</button>
           </div>
         </ArcadePanel>
         <ArcadePanel><GameBoard :arena="arena" :pieces="arena.pieces" interactive show-inactive @cell="click" /></ArcadePanel>

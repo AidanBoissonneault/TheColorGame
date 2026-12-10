@@ -1,10 +1,9 @@
 <script setup lang="ts">
-defineProps<{ title?: string; eyebrow?: string }>();
+defineProps<{ title?: string }>();
 </script>
 <template>
   <section class="panel">
-    <header v-if="title || eyebrow" class="panel-heading">
-      <p v-if="eyebrow" class="eyebrow">{{ eyebrow }}</p>
+    <header v-if="title" class="panel-heading">
       <h2 v-if="title">{{ title }}</h2>
     </header>
     <slot />

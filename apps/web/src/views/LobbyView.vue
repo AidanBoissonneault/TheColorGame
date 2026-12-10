@@ -12,13 +12,12 @@ async function copyInvite() {
 </script>
 <template>
   <div v-if="room" class="two-column">
-    <ArcadePanel title="Your room is open" eyebrow="THE LOBBY">
-      <p class="muted">Open this site on another device and enter this code.</p>
+    <ArcadePanel title="Room code">
       <p class="room-code" data-testid="room-code">{{ room.code }}</p>
       <button class="button secondary" @click="copyInvite">{{ copied ? 'Invite copied' : 'Copy invite link' }}</button>
-      <div class="notice">Everyone marks ready. The host starts the game, then each player can build an arena or skip.</div>
+      <p class="muted small">Join on another device with this code.</p>
     </ArcadePanel>
-    <ArcadePanel :title="`Players · ${room.players.length}/8`" eyebrow="ASSEMBLE YOUR RIVALS">
+    <ArcadePanel :title="`Players · ${room.players.length}/8`">
       <PlayerList :players="room.players" :host-id="room.hostId" :my-id="session?.playerId" />
       <div class="actions">
         <button class="button" :class="me?.ready ? 'secondary' : 'primary'" data-testid="ready-toggle" :disabled="busy" @click="command({ type: 'ready', ready: !me?.ready })">{{ me?.ready ? 'Not ready' : 'Ready to play' }}</button>

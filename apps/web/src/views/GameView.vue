@@ -13,7 +13,7 @@ const currentName = computed(() => room.value?.players.find(player => player.id 
 </script>
 <template>
   <div v-if="room" class="stack">
-    <div class="view-heading"><div><p class="eyebrow">{{ room.phase === 'proof' ? 'PROOF CHALLENGE' : room.phase === 'recovery' ? 'RECOVERY TURN' : 'THE ARENA' }}</p><h1>{{ room.arena?.name }}</h1><p class="muted">{{ me?.eliminated ? 'You are spectating.' : room.phase === 'proof' ? 'All connections must be proven before time runs out.' : `${currentName}'s turn` }}</p></div><div class="timer" data-testid="countdown" aria-label="Time remaining">{{ countdown }}</div></div>
+    <div class="view-heading"><div><h1>{{ room.arena?.name }}</h1><p class="muted">{{ me?.eliminated ? 'Spectating' : room.phase === 'proof' ? 'Proof challenge' : `${currentName}'s turn` }}</p></div><div class="timer" data-testid="countdown" aria-label="Time remaining">{{ countdown }}</div></div>
     <PlacementPanel v-if="room.phase === 'playing'" />
     <ProofPanel v-else-if="room.phase === 'proof'" />
     <RecoveryPanel v-else-if="room.phase === 'recovery'" />
