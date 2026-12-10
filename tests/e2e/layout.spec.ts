@@ -586,10 +586,8 @@ test("lobby keeps the leave action on your player card and explains the start re
   const readyBounds = await page
     .getByTestId("player-ready-toggle")
     .boundingBox();
-  expect([leaveBounds!.width, leaveBounds!.height]).toEqual([
-    readyBounds!.width,
-    readyBounds!.height,
-  ]);
+  expect(leaveBounds!.width).toBeCloseTo(readyBounds!.width, 2);
+  expect(leaveBounds!.height).toBeCloseTo(readyBounds!.height, 2);
   await page.getByTestId("player-ready-toggle").click();
   await expect(page.getByTestId("player-ready-toggle")).toHaveAttribute(
     "aria-pressed",

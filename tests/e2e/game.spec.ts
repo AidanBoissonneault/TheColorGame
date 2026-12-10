@@ -752,19 +752,16 @@ test("host board size range is shared and controls the large editor", async ({ b
 });
 
 
-test("room timers are shared, host-controlled, and visible during play", async ({ browser }) => {
+test("fixed room timers are shared and visible during play", async ({ browser }) => {
   const { host, guest, close } = await devices(browser);
   try {
-    await guest.getByTestId("ready-toggle").click();
-    await expect(guest.getByTestId("turn-seconds")).toHaveCount(0);
-    await host.getByTestId("turn-seconds").fill("45");
-    await host.getByTestId("proof-seconds").fill("75");
-    await host.getByTestId("save-timers").click();
-    await expect(guest.getByTestId("room-timer-settings")).toContainText("Turn: 45 seconds. Proof: 75 seconds.");
-    await expect(guest.getByTestId("ready-toggle")).toHaveText(/Ready to play/);
+    await expect(host.getByTestId("turn-seconds")).toHaveCount(0);
+    await expect(host.getByTestId("proof-seconds")).toHaveCount(0);
+    await expect(host.getByTestId("save-timers")).toHaveCount(0);
+    await expect(guest.getByTestId("room-timer-settings")).toContainText("Turn: 180 seconds. Proof: 300 seconds.");
     await host.getByTestId("start-game").click();
     await expect(guest.getByLabel("Game options")).toBeVisible();
     await guest.getByLabel("Game options").click();
-    await expect(guest.getByTestId("game-room-settings")).toContainText("Turn: 45 seconds.");
+    await expect(guest.getByTestId("game-room-settings")).toContainText("Turn: 180 seconds.");
   } finally { await close(); }
 });
