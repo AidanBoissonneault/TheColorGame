@@ -4,6 +4,7 @@ Status: confirmed implementation plan. The existing Vue/Hono/D1/RoomDO game is d
 
 ## Confirmed rules
 
+- Concurrent work: another agent owns the user-approved change to 16 predefined token colors and pixel-shaped tokens. Preserve those edits and their associated limits/tests; this QoL work must not restore the former palette or chip styling. Keep new-board size rules independent from token-palette size.
 - All **new** arenas are at most 16 × 16. The editor submits playable squares only and has no starting-piece picker. Keep existing 32 × 32 games and replays readable and playable through completion; never truncate or rewrite their stored snapshots. New all-skip boards also use sizes no larger than 16.
 - Arena holes may create disconnected components. Each four-neighbor component must independently contain a simple path of at least six cells and enough playable cells for the complete opening cycle (`2 × active players − 1`). Validate each component separately.
 - Shape editing is one continuous add/remove stroke. Pointer-down on a playable square chooses erase for that stroke; pointer-down on an empty square chooses add. A cell is applied at most once per stroke, so retracing cannot toggle it back. There is no add/erase mode toggle.
@@ -49,7 +50,7 @@ Status: confirmed implementation plan. The existing Vue/Hono/D1/RoomDO game is d
 - On active editor/game views, use `100dvh` with safe-area insets and internal layout regions; prevent document scrolling while preserving legal-page scrolling. Across mobile room phases, replace the top site header with bottom room/connection controls. Keep turn/status at the top-left; put player-list access, forfeit, and phase actions in the compact bottom controls.
 - Size the board to the smaller of available width and height using `ResizeObserver`; show all 16 × 16 cells, including valid separated regions, without zoom controls or board scrolling. Keep existing 32 × 32 rounds/replays visible via the same fit calculation, even when their cells must be smaller.
 - Put the token picker behind an overlay toggle on mobile. Implement dialog semantics, Escape and outside-tap dismissal, focus entry/restore, and body scroll lock. Keep primary controls at least 44 px; board cells may be smaller when required to fit 16 × 16.
-- Disable raised hover transforms on coarse pointers while preserving desktop hover. Keep the dark arcade/neon OKLCH accents that vary per refresh, fixed 26-color poker-chip palette, and Endless Boss Battle/Eightfold font treatment.
+- Disable raised hover transforms on coarse pointers while preserving desktop hover. Keep the dark arcade/neon OKLCH accents that vary per refresh, the current fixed token palette and appearance maintained by the token agent, and the Endless Boss Battle/Eightfold font treatment.
 - Add browser layout checks at 320 × 568 and 390 × 844, portrait and landscape, plus desktop. Assert no page scroll on active views, full-board visibility, usable dock/overlay controls, coarse-pointer stability, and legacy 32 × 32 rendering.
 
 ### 6. End-to-end verification and release gate
