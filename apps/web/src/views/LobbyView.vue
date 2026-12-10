@@ -16,14 +16,6 @@ watch(() => room.value?.boardSizeRange, (range) => {
 }, { deep: true });
 const validRange = computed(() => Number.isInteger(minSize.value) && Number.isInteger(maxSize.value) && minSize.value >= 4 && maxSize.value <= 64 && minSize.value <= maxSize.value);
 
-const turnSeconds = ref(room.value?.timers?.turnSeconds ?? 180);
-const proofSeconds = ref(room.value?.timers?.proofSeconds ?? 300);
-watch(() => room.value?.timers, (timers) => {
-  turnSeconds.value = timers?.turnSeconds ?? 180;
-  proofSeconds.value = timers?.proofSeconds ?? 300;
-}, { deep: true });
-const validTimers = computed(() => [turnSeconds.value, proofSeconds.value].every(value => Number.isInteger(value) && value >= 10 && value <= 3600));
-
 const activePlayers = computed(
   () => room.value?.players.filter((player) => !player.eliminated) ?? [],
 );
@@ -67,12 +59,6 @@ async function copyInvite() {
             <h2>Time limits</h2>
             <p class="small muted">Turn: {{ room.timers?.turnSeconds ?? 180 }} seconds. Proof: {{ room.timers?.proofSeconds ?? 300 }} seconds.</p>
             <p class="small muted">Running out of time eliminates the active player.</p>
-            <template v-if="isHost && !me?.eliminated">
-              <label>Turn (seconds) <input v-model.number="turnSeconds" type="number" min="10" max="3600" data-testid="turn-seconds" /></label>
-              <label>Proof (seconds) <input v-model.number="proofSeconds" type="number" min="10" max="3600" data-testid="proof-seconds" /></label>
-              <button class="button secondary" data-testid="save-timers" :disabled="busy || !validTimers || (turnSeconds === (room.timers?.turnSeconds ?? 180) && proofSeconds === (room.timers?.proofSeconds ?? 300))" @click="command({ type: 'set_timers', turnSeconds, proofSeconds })">Set time limits</button>
-              <p class="small muted">Choose 10 to 3,600 seconds. Changing the limits resets readiness.</p>
-            </template>
           </div>
           <div class="actions">
             <button

@@ -70,7 +70,7 @@ function beginDrag(color: string, event: PointerEvent) {
     >
       <span class="palette-chip" aria-hidden="true"></span>
       <small v-if="color.id.length > 1">{{ color.label }}</small>
-      <small v-else-if="counts">{{ 2 - (counts[color.id] ?? 0) }}</small>
+      <small v-if="counts">{{ 2 - (counts[color.id] ?? 0) }}</small>
     </button>
   </div>
   <div v-if="pageCount > 1" class="palette-pages">

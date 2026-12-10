@@ -70,7 +70,6 @@ export type GameAction =
   | { type: "leave_room" }
   | { type: "ready"; ready: boolean }
   | { type: "set_board_size_range"; min: number; max: number }
-  | { type: "set_timers"; turnSeconds: number; proofSeconds: number }
   | { type: "start" }
   | { type: "submit_arena"; arena: Arena | null }
   | { type: "choose_order"; firstPlayerId: string }

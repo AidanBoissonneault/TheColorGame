@@ -2371,3 +2371,8 @@ body,
 .board-scroll.large-board .board-stage { margin: auto; }
 .palette-pages { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .palette-pages span { font-size: .75rem; }
+
+/* Only the outside edge of a playable tile has a slab face. */
+.board-cell:not(.exposed-bottom)::before { display: none; }
+.corner-view .board-cell.inactive::before,
+.corner-view .board-cell.inactive::after { display: none; }

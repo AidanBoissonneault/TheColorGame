@@ -24,38 +24,6 @@ const proof: Proof = {
 };
 
 describe("lobby and setup", () => {
-  it("restricts timer settings to the host and clears readiness when they change", () => {
-    const state = lobby();
-    state.players.forEach(player => { player.ready = true; });
-    const timers = { type: "set_timers" as const, turnSeconds: 30, proofSeconds: 45 };
-    expect(() => action(state, "p2", timers)).toThrow(/host/);
-    expect(() => action(state, "p1", { ...timers, turnSeconds: 9 })).toThrow();
-    expect(() => action(state, "p1", { ...timers, proofSeconds: 3601 })).toThrow();
-    const configured = action(state, "p1", timers);
-    expect(configured.timers).toEqual({ turnSeconds: 30, proofSeconds: 45 });
-    expect(configured.players.every(player => !player.ready)).toBe(true);
-    const unchanged = action(configured, "p1", { type: "ready", ready: true });
-    expect(action(unchanged, "p1", timers).players[0]!.ready).toBe(true);
-    expect(() => action(action(configured, "p1", { type: "start" }), "p1", timers)).toThrow(/lobby/);
-  });
-  it("uses configured limits for the opening turn, subsequent turns, proof and recovery", () => {
-    let state = action(lobby(3), "p1", { type: "set_timers", turnSeconds: 30, proofSeconds: 45 });
-    state = action(state, "p1", { type: "start" });
-    for (const player of state.players) state = action(state, player.id, { type: "submit_arena", arena: null });
-    state = action(state, state.chooserId!, { type: "choose_order", firstPlayerId: "p1" });
-    expect(state.deadline).toBe(NOW + 30_000);
-    state = action(state, "p1", { type: "place", pieces: [{ x: 0, y: 0, color: "A" }] });
-    expect(state.deadline).toBe(NOW + 30_000);
-    state = action(state, "p2", { type: "challenge" });
-    expect(state.deadline).toBe(NOW + 45_000);
-    const expired = expireTurn(state, state.deadline!);
-    expect(expired.players.find(player => player.id === "p1")?.eliminated).toBe(true);
-    expect(expired.phase).toBe("recovery");
-    expect(expired.deadline).toBe(NOW + 45_000 + 30_000);
-    const timedOut = expireTurn(expired, expired.deadline!);
-    expect(timedOut.players.find(player => player.id === expired.currentPlayerId)?.eliminated).toBe(true);
-    expect(action(timedOut, "p2", { type: "play_again" }).timers).toEqual({ turnSeconds: 30, proofSeconds: 45 });
-  });
   it("lets only the host set a valid range, resets readiness, and enforces it on submissions and fallback", () => {
     const state = lobby();
     state.players.forEach(player => { player.ready = true; });

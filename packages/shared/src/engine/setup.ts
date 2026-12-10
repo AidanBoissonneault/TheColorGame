@@ -31,14 +31,6 @@ export function applySetupAction(
         state.players.forEach((player) => { player.ready = false; });
       }
       return true;
-    case "set_timers":
-      ensure(state.phase === "lobby", "WRONG_PHASE", "Timers can only change in the lobby.");
-      ensure(actorId === state.hostId, "HOST_ONLY", "Only the host can change timers.");
-      if (state.timers?.turnSeconds !== action.turnSeconds || state.timers?.proofSeconds !== action.proofSeconds) {
-        state.timers = { turnSeconds: action.turnSeconds, proofSeconds: action.proofSeconds };
-        state.players.forEach(player => { player.ready = false; });
-      }
-      return true;
     case "start": {
       ensure(
         state.phase === "lobby",

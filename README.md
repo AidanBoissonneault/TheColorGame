@@ -26,7 +26,7 @@ Choose **Watch room** on a shared screen or TV to follow a room without taking a
 - Disconnected regions are allowed when each independently supports a six-cell path and a complete opening cycle for the active players.
 - Board-sized token inventory, with two tokens per pair and up to 2,048 pairs.
 - Opening turn places one token; later turns place two of different colors.
-- The host sets the placement and proof time limits in the lobby (10 to 3,600 seconds). Recovery and its following placement share the turn deadline; running out of time eliminates the active player.
+- Placement turns have a three-minute limit and proofs have a five-minute limit. Recovery and its following placement share the turn deadline; running out of time eliminates the active player.
 - Declare impossible on your turn to challenge the preceding mover. The defender must prove all represented colors within the proof time limit.
 - Proof may temporarily place missing partners. Every path uses at least six cells including endpoints, moves orthogonally, and shares no cells with another path.
 - Proof-picker chips use the same fixed colors as their matching tokens and paths, without visible color IDs.

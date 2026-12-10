@@ -105,6 +105,21 @@ beforeEach(async () => {
 });
 
 describe("Worker, room coordinator and D1", () => {
+  it("persists extended token IDs in placements and proof paths", async () => {
+    const { host, guest } = await playing(createSquareArena(6));
+    await command(host, { type: "place", pieces: [{ x: 0, y: 0, color: "T17" }] });
+    await command(guest, { type: "challenge" });
+    const proof = {
+      partners: [{ x: 5, y: 0, color: "T17" }],
+      paths: [{ color: "T17", cells: Array.from({ length: 6 }, (_, x) => ({ x, y: 0 })) }],
+    };
+    const saved = await command(host, { type: "save_proof", proof });
+    expect((await snapshot(host)).proof).toEqual(proof);
+    expect(await env.DB.prepare("SELECT color FROM round_pieces WHERE round_id=?").bind(saved.id).first("color")).toBe("T17");
+    expect(await env.DB.prepare("SELECT color FROM proof_paths WHERE room_id=? AND revision=?").bind(saved.id, saved.revision).first("color")).toBe("T17");
+    expect((await command(host, { type: "submit_proof", proof })).phase).toBe("finished");
+  });
+
   it("persists a rematch and retains the players who remain", async () => {
     const { host, guest } = await playing(createSquareArena(6));
     const finished = await command(host, { type: "forfeit" });

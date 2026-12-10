@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { MAX_BOARD_SIZE, MIN_ROOM_BOARD_SIZE, MAX_RECOVERY_REMOVALS, MIN_TIMER_SECONDS, MAX_TIMER_SECONDS } from "./constants";
+import { MAX_BOARD_SIZE, MIN_ROOM_BOARD_SIZE, MAX_RECOVERY_REMOVALS } from "./constants";
 import { COLOR_IDS, COLOR_ID_SET } from "./palette";
 
 export const playerNameSchema = z
@@ -67,7 +67,6 @@ export const gameActionSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("leave_room") }).strict(),
   z.object({ type: z.literal("ready"), ready: z.boolean() }).strict(),
   z.object({ type: z.literal("set_board_size_range"), min: z.number().int().min(MIN_ROOM_BOARD_SIZE).max(MAX_BOARD_SIZE), max: z.number().int().min(MIN_ROOM_BOARD_SIZE).max(MAX_BOARD_SIZE) }).strict(),
-  z.object({ type: z.literal("set_timers"), turnSeconds: z.number().int().min(MIN_TIMER_SECONDS).max(MAX_TIMER_SECONDS), proofSeconds: z.number().int().min(MIN_TIMER_SECONDS).max(MAX_TIMER_SECONDS) }).strict(),
   z.object({ type: z.literal("start") }).strict(),
   z
     .object({ type: z.literal("submit_arena"), arena: arenaSchema.nullable() })
