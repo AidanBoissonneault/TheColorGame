@@ -1,6 +1,6 @@
 # The Color Game ByAidan implementation plan
 
-Status: implemented and verified locally for 2–8 players. Migrations `0001_initial`, `0002_proof_geometry`, and `0003_retention_indexes` are applied to local D1 and both remote databases. The production custom domain is configured; publication is pending final validation.
+Status: implemented for 2–8 players and deployed to [https://thecolorgame.byaidan.com](https://thecolorgame.byaidan.com), Worker version `df8f12aa-f44a-4a05-a3fe-b2094ffea148`. Migrations `0001_initial`, `0002_proof_geometry`, and `0003_retention_indexes` are applied to local D1 and both remote databases. All unit, Workers integration, browser, and type checks pass.
 
 ## Goal and scope
 
@@ -75,7 +75,7 @@ The selected chooser explicitly chooses the opening player. Remaining players ke
 3. **Timers:** Use the baseline three-minute placement and five-minute proof deadlines unless changed.
 4. **Exhaustion:** No partial turn or automatic win. The player may challenge the preceding move or forfeit; otherwise the deadline eventually eliminates them.
 5. **Guest identity:** Use guest display names and server-issued reconnect sessions for the Jackbox-style flow. Account registration is outside the initial scope.
-6. **Reference styling:** EIGHTFOLD is at `C:/Users/aidan/Documents/programming/selfForFun/HTML/KnightsTour`. Copy its Endless Boss Battle font and checkerboard depth treatment. Use dark neutral game chrome and varied vibrant accents; no purple-heavy menu, chess artwork, visible color IDs on tokens, slogans or marketing sections. Final display name: **The Color Game ByAidan**.
+6. **Reference styling:** EIGHTFOLD is at `C:/Users/aidan/Documents/programming/selfForFun/HTML/KnightsTour`. Copy its Endless Boss Battle font and checkerboard depth treatment. Use dark neutral game chrome, with vivid OKLCH accent colors on buttons, headings and panels that vary by page refresh. Keep the fixed 26-color token and path palette identical across clients. Proof-picker chips match those colors; token and chip IDs are not visible. No purple-heavy menu, chess artwork, slogans or marketing sections. Final display name: **The Color Game ByAidan**.
 7. **Setup and disconnects:** Seats survive disconnects; active-turn deadlines continue. Setup has no automatic timeout. Start a new room if setup is abandoned. Rooms expire after seven days, then the daily retention job deletes their associated game, history, and session data within 24 hours.
 
 ## Jackbox-style lobby and multiple devices
@@ -147,7 +147,7 @@ Use foreign keys, uniqueness constraints and indexes for room membership, round 
 
 Persist every accepted game mutation, including accepted proof edits, removals, forfeits, deadline outcomes and final results. Client-only hover, drag previews and unsubmitted drafts do not constitute accepted plays.
 
-The production Worker is named `thecolorgame` (lowercase, as required by Wrangler), and its custom domain `https://thecolorgame.byaidan.com` is configured on the owned zone. Production publication remains pending final validation. The default Wrangler D1 binding points at `color-vision-development`; local `wrangler dev` uses the local D1 emulator. The remote databases are `color-vision-development` and `color-vision-production`.
+The production Worker is named `thecolorgame` (lowercase, as required by Wrangler), and is deployed at `https://thecolorgame.byaidan.com` as version `df8f12aa-f44a-4a05-a3fe-b2094ffea148`. The default Wrangler D1 binding points at `color-vision-development`; local `wrangler dev` uses the local D1 emulator. The remote databases are `color-vision-development` and `color-vision-production`. The daily cleanup cron is `17 4 * * *` (04:17 UTC).
 
 ## Privacy and retention
 
@@ -210,6 +210,8 @@ On reconnect, request events after the last observed sequence or retrieve an aut
 
 Setup commands retry revision conflicts up to eight times. Gameplay commands with a stale revision are rejected for the client to resolve; they are not automatically retried.
 
+For LAN HTTP play on phones, command ID generation falls back to UUID generation when `crypto.randomUUID` is unavailable.
+
 Persist deadlines in D1. Use Durable Object alarms as wake-up mechanisms, with idempotent expiry handling and recovery/reconciliation for interrupted alarm scheduling. Every command also checks deadlines. Browser clocks display time remaining but do not decide expiry.
 
 ## Game state and multiplayer support
@@ -249,7 +251,7 @@ Screens:
 6. Proof drawing with missing-partner placement, undo and submit.
 7. Results and action replay.
 
-Use semantic HTML, shared global CSS and reusable Vue components. Prioritize a dark, stripped-back arcade game interface with raised checkerboard tiles, circular poker tokens, and varied vibrant accents. Do not render token color IDs visibly; preserve accessible labels and machine-readable color attributes. No marketing hero, slogans, decorative eyebrows, or web-app landing-page extras. Use the EIGHTFOLD font.
+Use semantic HTML, shared global CSS and reusable Vue components. Prioritize a dark, stripped-back arcade game interface with raised checkerboard tiles, circular poker tokens, and vivid OKLCH accents that vary by page refresh. Keep token and path colors fixed across clients. Match proof-picker chips to the fixed color palette without visible color IDs; preserve accessible labels and machine-readable color attributes. No marketing hero, slogans, decorative eyebrows, or web-app landing-page extras. Use the EIGHTFOLD font.
 
 Use a logical cell-coordinate model independent of visual transforms. An SVG overlay can render paths while cells/pieces provide accessible interaction targets. Include touch input, keyboard focus, responsive sizing, and zoom/pan for larger boards. Support reduced motion.
 
@@ -268,11 +270,13 @@ Use a logical cell-coordinate model independent of visual transforms. An SVG ove
 - [x] Verify eight-player room handling in Workers integration tests and elimination/recovery in a three-device browser game.
 - [x] Add paginated server-backed action replay.
 - [x] Apply the dark arcade/poker-token visual revision, with no visible token IDs or chess artwork.
-- [ ] Inspect mobile rendering.
+- [x] Inspect desktop and mobile rendering. Desktop menu, 390 px mobile menu and proof views were visually checked; 320 px and 390 px viewport/touch checks passed without overflow. Checks used browser emulation, not physical phones.
 - [x] Create separate development/production D1 resources and bindings, apply migrations, and generate Worker types.
-- [ ] Publish the production Worker after final validation. Packaging can be verified with dry runs for both environments.
+- [x] Publish and verify the production Worker. Packaging can be verified with dry runs for both environments.
 
 Use a local Git repository and commit between major milestones. Vitest covers shared rules, Vue behavior and backend helpers; Workers Vitest exercises actual D1/Durable Objects; Playwright tests the built application against a dedicated local Worker and test database.
+
+Release verification: all 104 Vitest tests, 15 Workers integration tests, eight Playwright browser tests, and type checking passed. A public smoke test passed 1/1 without local servers; HTTP checks for the site root, `/api/health`, `/privacy`, and `/terms` returned 200, and a finished test room was verified in remote D1. The public two-device browser flow covered guest play, reconnect, challenge, and forfeit.
 
 ## Verification and acceptance criteria
 

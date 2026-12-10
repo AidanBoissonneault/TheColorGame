@@ -92,7 +92,7 @@ npm run check           # All of the above
 
 Playwright builds the SPA and starts a local Worker on `http://localhost:8788`, with its own D1 storage in `.wrangler/e2e`. It does not use the development server or remote D1. Traces, screenshots and reports are ignored by Git. The editor/game screenshot is written into the test's output directory for visual inspection.
 
-Latest local validation: 104 Vitest tests and 15 Workers tests passed, and type checking passed. The eight-test browser suite is running.
+Release verification passed: 104 Vitest tests, 15 Workers integration tests, eight Playwright browser tests, and type checking. Desktop menu, 390 px mobile menu and proof views were visually inspected; viewport and touch checks at 320 px and 390 px showed no overflow. Browser emulation covered two-device guest gameplay, reconnect, challenge and forfeit; this does not claim testing on physical phones.
 
 PostCSS nesting is configured in `postcss.config.js`. Global styles and small reusable Vue components keep repeated CSS and markup limited.
 
@@ -100,12 +100,14 @@ PostCSS nesting is configured in `postcss.config.js`. Global styles and small re
 
 Migrations `0001_initial`, `0002_proof_geometry`, and `0003_retention_indexes` are applied to the local D1 emulator and both remote databases:
 
-| Target | D1 database | Worker / route |
+| Target | D1 database | Worker / route / status |
 | --- | --- | --- |
 | Development | `color-vision-development` | Default `wrangler.jsonc` bindings; local `wrangler dev` uses an emulator |
-| Production | `color-vision-production` | Worker name `thecolorgame`; custom domain `https://thecolorgame.byaidan.com` |
+| Production | `color-vision-production` | Worker `thecolorgame`, deployed at [https://thecolorgame.byaidan.com](https://thecolorgame.byaidan.com); version `df8f12aa-f44a-4a05-a3fe-b2094ffea148` |
 
-Custom domain status: configured; publishing pending validation. The production name is lowercase because Wrangler rejected the requested uppercase form. The domain is configured on the owned zone. To validate packaging without deploying:
+Production deployment and custom domain are verified. The Worker uses the required lowercase name `thecolorgame`. A public smoke test passed 1/1 without local servers; the site root, `/api/health`, `/privacy`, and `/terms` returned HTTP 200, and a finished test room was verified in remote D1. The scheduled cleanup runs at 04:17 UTC (`17 4 * * *`).
+
+To validate packaging without deploying:
 
 ```sh
 npm run deploy:check
