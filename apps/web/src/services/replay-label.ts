@@ -6,6 +6,8 @@ const labels: Record<string, string> = {
   created: "Opened the room",
   join: "Joined the lobby",
   ready: "Changed readiness",
+  set_board_size_range: "Changed board size range",
+  set_timers: "Changed time limits",
   start: "Started arena building",
   submit_arena: "Submitted an arena decision",
   choose_order: "Chose turn order",

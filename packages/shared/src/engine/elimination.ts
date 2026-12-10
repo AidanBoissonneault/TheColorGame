@@ -1,8 +1,7 @@
-import { TURN_DURATION_MS } from "../constants";
 import { ensure } from "../errors";
 import type { RandomInt, RoomState } from "../types";
 import { replaceChooser, selectArena } from "./selection";
-import { activePlayers, nextActivePlayer } from "./state";
+import { activePlayers, nextActivePlayer, turnDuration } from "./state";
 
 function finishRoom(state: RoomState, winnerId: string | null): void {
   state.phase = "finished";
@@ -35,7 +34,7 @@ export function eliminatePlayer(
   state.proof = null;
   state.phase = state.initialPlayerCount > 2 ? "recovery" : "playing";
   state.turnNumber = Math.max(1, state.turnNumber);
-  state.deadline = now + TURN_DURATION_MS;
+  state.deadline = now + turnDuration(state);
 }
 
 export function forfeitPlayer(

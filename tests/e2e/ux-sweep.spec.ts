@@ -161,7 +161,7 @@ test("cropped corner boards share drafts and proofs live, including reconnect an
     await expect(host.locator(".board-cell")).toHaveCount(36);
     await expect(host.getByTestId("board-cell-2-3")).toHaveCSS(
       "background-color",
-      "rgb(32, 32, 32)",
+      "rgb(222, 222, 217)",
     );
     await expect(host.getByTestId("board-cell-3-3")).toHaveCSS(
       "background-color",

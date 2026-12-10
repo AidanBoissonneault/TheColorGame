@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { colorHex, createSquareArena, PALETTE } from "@color-link/shared";
+import { colorHex, createSquareArena } from "@color-link/shared";
 import {
   boardCellCenter,
   chooseColor,
@@ -398,7 +398,7 @@ test("dragging one palette piece drops once; dropping off-board changes nothing"
     await setupArena(host, guest, createSquareArena(8, "Drop practice"));
     await openTokenPicker(host);
     await expect(host.locator(".color-palette .palette-piece")).toHaveCount(
-      PALETTE.length,
+      32,
     );
     await touchDragFromColor(host, "A", [
       { x: 0, y: 0 },
@@ -732,4 +732,39 @@ test("rejects direct off-map placements without changing the board", async ({
   } finally {
     await close();
   }
+});
+
+test("host board size range is shared and controls the large editor", async ({ browser }) => {
+  const { host, guest, close } = await devices(browser);
+  try {
+    await guest.getByTestId("ready-toggle").click();
+    await host.getByTestId("board-size-min").fill("20");
+    await host.getByTestId("board-size-max").fill("64");
+    await host.getByTestId("save-board-size").click();
+    await expect(guest.getByText(/Allowed dimensions: 20 to 64/)).toBeVisible();
+    await expect(guest.getByTestId("ready-toggle")).toHaveText(/Ready to play/);
+    await host.getByTestId("start-game").click();
+    await expect(host.getByTestId("arena-size")).toHaveValue("20");
+    await host.getByTestId("arena-size").selectOption("64");
+    await expect(host.getByTestId("board-cell-63-63")).toBeAttached();
+    await expect(guest.getByTestId("arena-size")).toHaveValue("20");
+  } finally { await close(); }
+});
+
+
+test("room timers are shared, host-controlled, and visible during play", async ({ browser }) => {
+  const { host, guest, close } = await devices(browser);
+  try {
+    await guest.getByTestId("ready-toggle").click();
+    await expect(guest.getByTestId("turn-seconds")).toHaveCount(0);
+    await host.getByTestId("turn-seconds").fill("45");
+    await host.getByTestId("proof-seconds").fill("75");
+    await host.getByTestId("save-timers").click();
+    await expect(guest.getByTestId("room-timer-settings")).toContainText("Turn: 45 seconds. Proof: 75 seconds.");
+    await expect(guest.getByTestId("ready-toggle")).toHaveText(/Ready to play/);
+    await host.getByTestId("start-game").click();
+    await expect(guest.getByLabel("Game options")).toBeVisible();
+    await guest.getByLabel("Game options").click();
+    await expect(guest.getByTestId("game-room-settings")).toContainText("Turn: 45 seconds.");
+  } finally { await close(); }
 });

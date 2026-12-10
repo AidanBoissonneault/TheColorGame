@@ -2327,3 +2327,47 @@ body,
     box-shadow: 0 2px 0 #101010;
   }
 }
+
+/* Give neighboring actions equal shares of their row. */
+.actions > .button,
+.placement-actions > .button,
+.proof-primary-actions > .button,
+.arena-editor-actions > .button,
+.proof-tools > button {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.mobile-options { position: relative; }
+.mobile-options > summary { cursor: pointer; list-style: none; }
+.mobile-options > summary::-webkit-details-marker { display: none; }
+.mobile-options-panel {
+  position: absolute;
+  z-index: 50;
+  top: calc(100% + 6px);
+  right: 0;
+  width: min(290px, calc(100vw - 20px));
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  background: #242424;
+  border-radius: 12px;
+  box-shadow: 0 7px 0 #080808;
+}
+.mobile-options:not([open]) > .mobile-options-panel { display: none; }
+.mobile-options .view-toggle { width: 100%; }
+.board-toolbar.toolbar-moved { display: flex; }
+.board-toolbar .topbar-forfeit { margin-left: auto; }
+.corner-view .board-cell::before { background: #aaa; }
+.corner-view .board-cell::after { background: #858585; }
+.corner-view .board-cell.dark::before { background: #999; }
+.corner-view .board-cell.dark::after { background: #777; }
+.lobby-board-settings { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; margin-top: 16px; }
+.lobby-board-settings h2, .lobby-board-settings p { flex-basis: 100%; margin: 0; }
+.lobby-board-settings label { flex: 1 1 80px; }
+.lobby-board-settings input { width: 100%; }
+.board-piece-label { position: absolute; z-index: 4; font: bold clamp(5px, calc(var(--cell-size) * .16), 11px) sans-serif; color: white; text-shadow: 0 0 2px black, 0 0 4px black; pointer-events: none; }
+.board-scroll.large-board { overflow: auto; justify-content: safe center; align-items: safe center; }
+.board-scroll.large-board .board-stage { margin: auto; }
+.palette-pages { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.palette-pages span { font-size: .75rem; }

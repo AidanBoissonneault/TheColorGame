@@ -1,3 +1,4 @@
+import { DEFAULT_BOARD_SIZE_RANGE } from "../constants";
 import { createSquareArena } from "../geometry";
 import { ensure } from "../errors";
 import type { RandomInt, RoomState } from "../types";
@@ -32,7 +33,8 @@ export function selectArena(state: RoomState, randomInt: RandomInt): void {
     (player) => state.submissions[player.id] === null,
   );
   if (submitted.length === 0) {
-    state.arena = createSquareArena(9 + randomInt(8));
+    const range = state.boardSizeRange ?? DEFAULT_BOARD_SIZE_RANGE;
+    state.arena = createSquareArena(range.min + randomInt(range.max - range.min + 1));
     state.arenaOwnerId = null;
     state.chooserId = players[randomInt(players.length)]!.id;
   } else {

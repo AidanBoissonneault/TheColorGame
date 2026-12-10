@@ -301,7 +301,7 @@ describe("Worker, room coordinator and D1", () => {
 
   it("generates all-skip square arenas and persists selection across eviction", async () => {
     const { host, state } = await playing();
-    expect(state.arena!.width).toBeGreaterThan(8);
+    expect(state.arena!.width).toBeGreaterThanOrEqual(4);
     expect(state.arena!.width).toBeLessThanOrEqual(16);
     expect(state.arena!.height).toBe(state.arena!.width);
     await evictDurableObject(env.ROOMS.getByName(state.id));
@@ -702,3 +702,4 @@ describe("Worker, room coordinator and D1", () => {
     expect(await snapshot(participants[7]!)).toEqual(state);
   });
 });
+

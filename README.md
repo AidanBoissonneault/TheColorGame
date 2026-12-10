@@ -1,6 +1,6 @@
 # The Color Game ByAidan
 
-A multiplayer-first Color Link game for 2–8 players, built with a Vue SPA, a Hono API on Cloudflare Workers, D1 persistence, and a Durable Object per room for ordered commands and WebSocket updates. The interface uses a stripped-back dark arcade style. Vivid OKLCH accent colors on buttons and headings vary by page refresh; the fixed 16-color game palette stays identical across clients. Tokens and proof-picker chips show matching colors without visible IDs. Create, Join, and Watch share one tabbed menu, with rules beside it on desktop and below on phones. Boards use stark black and white tiles, outlined pieces, and an optional isometric view with solid piece depth. Surfaces use flat colors and raised edges without gradients or separator borders.
+A multiplayer-first Color Link game for 2–8 players, built with a Vue SPA, a Hono API on Cloudflare Workers, D1 persistence, and a Durable Object per room for ordered commands and WebSocket updates. The interface uses a stripped-back dark arcade style. Vivid OKLCH accent colors on buttons and headings vary by page refresh; the game palette stays identical across clients. Additional token pairs display matching IDs. Create, Join, and Watch share one tabbed menu, with rules beside it on desktop and below on phones. Boards use light and gray tiles, outlined pieces, and an optional isometric view with solid piece depth. Surfaces use flat colors and raised edges without gradients or separator borders.
 
 ## Run locally
 
@@ -22,12 +22,12 @@ Choose **Watch room** on a shared screen or TV to follow a room without taking a
 ## Rules implemented
 
 - Two to eight players; eight-player room handling is covered by Workers integration tests, and three-device gameplay is covered by browser tests.
-- Shape-only arena editor up to 16 × 16. Drag from an existing square to erase, or an empty square to add; undo restores the last stroke. New arenas start without tokens.
+- Shape-only arena editor up to 64 by 64, within the range set by the host in the lobby. Drag from an existing square to erase, or an empty square to add; undo restores the last stroke. New arenas start without tokens.
 - Disconnected regions are allowed when each independently supports a six-cell path and a complete opening cycle for the active players.
-- Fixed 16-color palette, with two tokens per color.
+- Board-sized token inventory, with two tokens per pair and up to 2,048 pairs.
 - Opening turn places one token; later turns place two of different colors.
-- Three minutes per placement turn; recovery and its following placement share this deadline.
-- Declare impossible on your turn to challenge the preceding mover. The defender gets five minutes to prove all represented colors.
+- The host sets the placement and proof time limits in the lobby (10 to 3,600 seconds). Recovery and its following placement share the turn deadline; running out of time eliminates the active player.
+- Declare impossible on your turn to challenge the preceding mover. The defender must prove all represented colors within the proof time limit.
 - Proof may temporarily place missing partners. Every path uses at least six cells including endpoints, moves orthogonally, and shares no cells with another path.
 - Proof-picker chips use the same fixed colors as their matching tokens and paths, without visible color IDs.
 - A valid proof eliminates the challenger. Defender forfeiture or proof timeout eliminates the defender. Invalid proof submissions are rejected and can be repaired before the deadline.

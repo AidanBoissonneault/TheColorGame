@@ -14,8 +14,9 @@ type Stroke = {
 };
 const cellKey = (cell: Cell) => `${cell.x},${cell.y}`;
 
-export function useArenaEditor(playerCount: () => number, storageKey?: string) {
-  const arena = ref<Arena>(createSquareArena(16, "My arena"));
+export function useArenaEditor(playerCount: () => number, storageKey?: string, sizeRange: () => { min: number; max: number } = () => ({ min: 1, max: 64 })) {
+  const initialSize = Math.max(sizeRange().min, Math.min(16, sizeRange().max));
+  const arena = ref<Arena>(createSquareArena(initialSize, "My arena"));
   const migrationNotice = ref("");
   const shapeStorageKey = storageKey ? `${storageKey}.shape-v2` : undefined;
   if (storageKey) {
@@ -28,25 +29,25 @@ export function useArenaEditor(playerCount: () => number, storageKey?: string) {
       );
       if (
         parsed.success &&
-        parsed.data.width <= 16 &&
-        parsed.data.height <= 16
+        parsed.data.width >= sizeRange().min && parsed.data.height >= sizeRange().min &&
+        parsed.data.width <= sizeRange().max && parsed.data.height <= sizeRange().max
       ) {
         // Versioned drafts contain shape only. Migrate old local drafts by
-        // retaining their <=16 shape and dropping only obsolete starting pieces.
+        // retaining their shape and dropping only obsolete starting pieces.
         arena.value = { ...parsed.data, pieces: [] };
       } else if (
         parsed.success &&
-        (parsed.data.width > 16 || parsed.data.height > 16)
+        (parsed.data.width < sizeRange().min || parsed.data.height < sizeRange().min || parsed.data.width > sizeRange().max || parsed.data.height > sizeRange().max)
       ) {
         migrationNotice.value =
-          "An older arena draft was larger than 16 × 16 and was left untouched. A new 16 × 16 draft is ready.";
+          "Your saved arena is outside this room's size range and was left untouched. A new draft is ready.";
       } else if (oldValue !== null) {
         migrationNotice.value =
-          "An older arena draft could not be loaded. A new 16 × 16 draft is ready.";
+          "An older arena draft could not be loaded. A new draft is ready.";
       }
     } catch {
       migrationNotice.value =
-        "Saved drafts are unavailable. A new 16 × 16 draft is ready.";
+        "Saved drafts are unavailable. A new draft is ready.";
     }
     watch(
       arena,
@@ -71,7 +72,7 @@ export function useArenaEditor(playerCount: () => number, storageKey?: string) {
   let previousStroke: Map<string, boolean> | null = null;
 
   function resize(size: number) {
-    if (!Number.isInteger(size) || size < 1 || size > 16) return;
+    if (!Number.isInteger(size) || size < sizeRange().min || size > sizeRange().max) return;
     arena.value = createSquareArena(size, arena.value.name);
     error.value = "";
     activeStroke = null;
@@ -159,7 +160,7 @@ export function useArenaEditor(playerCount: () => number, storageKey?: string) {
   }
   function validate(): boolean {
     try {
-      validateArenaSubmission({ ...arena.value, pieces: [] }, playerCount());
+      validateArenaSubmission({ ...arena.value, pieces: [] }, playerCount(), sizeRange());
       error.value = "";
       return true;
     } catch (cause) {

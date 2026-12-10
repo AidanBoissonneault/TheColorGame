@@ -24,7 +24,7 @@ const {
   reset,
 } = usePlacement(room);
 const available = computed(() =>
-  PALETTE.filter(
+  PALETTE.slice(0, Math.max(16, Math.ceil((room.value?.arena?.cells.length ?? 0) / 2))).filter(
     (item) =>
       (counts.value[item.id] ?? 0) < 2 &&
       !draft.value.some((piece) => piece.color === item.id),

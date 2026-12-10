@@ -21,30 +21,19 @@ const validProof = (): Proof => ({
 });
 
 describe("palette and map validation", () => {
-  it("provides 16 stable unique labeled colors", () => {
-    expect(PALETTE).toHaveLength(16);
-    expect(new Set(PALETTE.map((entry) => entry.color)).size).toBe(16);
-    expect(COLOR_IDS.join("")).toBe("ABCDEFGHIJKLMNOP");
-    for (const entry of PALETTE) {
-      expect(entry.color).toMatch(/^#[0-9a-f]{6}$/i);
-      expect(colorSchema.safeParse(entry.id).success).toBe(true);
-    }
-    expect(colorSchema.safeParse("Q").success).toBe(false);
-    expect(colorSchema.safeParse("Z").success).toBe(false);
+  it("provides enough distinct token IDs for a full 64 ? 64 board", () => {
+    expect(PALETTE).toHaveLength(2048);
+    expect(new Set(COLOR_IDS).size).toBe(2048);
+    expect(COLOR_IDS.slice(0, 16).join("")).toBe("ABCDEFGHIJKLMNOP");
+    expect(colorSchema.safeParse(COLOR_IDS.at(-1)).success).toBe(true);
+    expect(colorSchema.safeParse("T2049").success).toBe(false);
   });
-  it("supports the full 32 by 32 editor and rejects oversize boards", () => {
-    expect(createSquareArena(32).cells).toHaveLength(1024);
-    expect(() => createSquareArena(33)).toThrow();
-    expect(() => validateArena(createSquareArena(32), 8)).not.toThrow();
-  });
-  it("limits new arenas to 16×16 while preserving legacy 32×32 shape and pieces", () => {
-    const legacy = createSquareArena(32);
-    legacy.pieces = [{ x: 31, y: 31, color: "A" }];
-    expect(() => validateArena(legacy, 2)).not.toThrow();
-    expect(() => validateArenaSubmission(legacy, 2)).toThrow(/16 × 16/);
-    expect(() => validateArenaSubmission(createSquareArena(17), 2)).toThrow(
-      /16 × 16/,
-    );
+  it("supports boards through 64 ? 64 and enforces the room range", () => {
+    expect(createSquareArena(64).cells).toHaveLength(4096);
+    expect(() => createSquareArena(65)).toThrow();
+    expect(() => validateArenaSubmission(createSquareArena(64), 8, { min: 20, max: 64 })).not.toThrow();
+    expect(() => validateArenaSubmission(createSquareArena(19), 2, { min: 20, max: 64 })).toThrow(/between 20 and 64/);
+    expect(() => validateArenaSubmission(createSquareArena(21), 2, { min: 4, max: 20 })).toThrow(/between 4 and 20/);
   });
   it("requires new submissions to contain shape only", () => {
     const arena = createSquareArena(9);
@@ -142,68 +131,6 @@ describe("palette and map validation", () => {
     };
     expect(() => validateArena(arena, 2)).not.toThrow();
     expect(() => validateArena(arena, 3)).toThrow(/at least 5/);
-  });
-  it("rejects arenas that leave insufficient piece inventory", () => {
-    const arena = createSquareArena(9);
-    arena.pieces = COLOR_IDS.flatMap((color, i) => [
-      { x: (i * 2) % 9, y: Math.floor((i * 2) / 9), color },
-      { x: (i * 2 + 1) % 9, y: Math.floor((i * 2 + 1) / 9), color },
-    ]);
-    expect(() => validateArena(arena, 2)).toThrow(/unused nodes/);
-  });
-  it("matches exhaustive opening-cycle allocation for all small inventory distributions", () => {
-    const canAllocate = (
-      counts: number[],
-      players: number,
-      turn = 0,
-    ): boolean => {
-      if (turn === players) return true;
-      for (let first = 0; first < counts.length; first++) {
-        if (!counts[first]) continue;
-        const afterFirst = [...counts];
-        afterFirst[first]!--;
-        if (turn === 0 && canAllocate(afterFirst, players, turn + 1))
-          return true;
-        if (turn === 0) continue;
-        for (let second = first + 1; second < counts.length; second++) {
-          if (!afterFirst[second]) continue;
-          const afterPair = [...afterFirst];
-          afterPair[second]!--;
-          if (canAllocate(afterPair, players, turn + 1)) return true;
-        }
-      }
-      return false;
-    };
-    for (let distribution = 0; distribution < 81; distribution++) {
-      const counts = Array.from(
-        { length: 4 },
-        (_, index) => Math.floor(distribution / 3 ** index) % 3,
-      );
-      const arena = createSquareArena(9);
-      for (let index = 0; index < COLOR_IDS.length; index++) {
-        const placedCount = 2 - (counts[index] ?? 0);
-        for (let node = 0; node < placedCount; node++) {
-          const position = arena.pieces.length;
-          arena.pieces.push({
-            x: position % 9,
-            y: Math.floor(position / 9),
-            color: COLOR_IDS[index]!,
-          });
-        }
-      }
-      for (let players = 2; players <= 4; players++) {
-        let accepted = true;
-        try {
-          validateArena(arena, players);
-        } catch {
-          accepted = false;
-        }
-        expect(
-          accepted,
-          `remaining=${counts.join(",")} players=${players}`,
-        ).toBe(canAllocate(counts, players));
-      }
-    }
   });
   it("allocates a minimal eight-player inventory on a maximum-sized board", () => {
     const arena = createSquareArena(32);

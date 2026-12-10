@@ -14,7 +14,7 @@
       <li>
         The first player places one piece. After that, place two different
         colors on empty spaces each turn. Each color has two pieces in total.
-        You have three minutes per turn.
+        The host sets the time limit for each turn. Running out of time eliminates you.
       </li>
       <li>
         Matching pieces must be connectable horizontally or vertically in a path
@@ -23,7 +23,7 @@
       </li>
       <li>
         Challenge the previous player if you think the board cannot be solved,
-        even while waiting for your turn. They have five minutes to add missing
+        even while waiting for your turn. They have the proof time limit to add missing
         partners and prove a path for every color.
       </li>
       <li>

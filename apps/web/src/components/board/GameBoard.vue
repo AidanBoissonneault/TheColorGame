@@ -14,7 +14,8 @@ import {
   TOKEN_DRAG_START_EVENT,
   type TokenDragStartDetail,
 } from "../../services/token-drag";
-import { useCompactLayout } from "../../composables/useCompactLayout";
+import ForfeitControl from "../room/ForfeitControl.vue";
+import { useRoom } from "../../composables/useRoom";
 
 const props = withDefaults(
   defineProps<{
@@ -50,10 +51,10 @@ const emit = defineEmits<{
   "token-drop": [drop: { color: string; cell: Cell | null }];
 }>();
 
-const compact = useCompactLayout();
+const { room, session } = useRoom();
 const pathMask = `path-mask-${useId()}`;
 const inMobileOptions = computed(
-  () => compact.value && !!document.getElementById("topbar-view"),
+  () => !!room.value && !session.value?.viewer && room.value.phase !== "lobby",
 );
 const stage = ref<HTMLElement>();
 const grid = ref<HTMLElement>();
@@ -117,11 +118,12 @@ function fitBoard() {
   const projectedHeight = corner.value
     ? (b.width + b.height) * Math.SQRT1_2 * Math.cos((50 * Math.PI) / 180)
     : b.height;
-  const nextSize = Math.min(
+  const fittedSize = Math.min(
     props.maxCellSize,
     (width - 16) / projectedWidth,
     (height - 24) / projectedHeight,
   );
+  const nextSize = Math.max(Math.max(b.width, b.height) > 24 ? 20 : 0, fittedSize);
   if (Math.abs(cellSize.value - nextSize) > 0.25) {
     if (Math.abs(cellSize.value - nextSize) > 0.5) {
       cancelGesture();
@@ -387,7 +389,7 @@ watch(
 <template>
   <div class="board-container">
     <div class="board-toolbar" :class="{ 'toolbar-moved': inMobileOptions }">
-      <span class="muted">{{ arena.cells.length }} tiles</span
+      <span class="muted">{{ arena.cells.length }} tiles</span><ForfeitControl v-if="room && !session?.viewer && room.phase !== 'finished' && room.phase !== 'lobby'" />
       ><Teleport to="#topbar-view" :disabled="!inMobileOptions"
         ><button
           class="button quiet view-toggle"
@@ -402,7 +404,7 @@ watch(
     <div
       ref="scrollBox"
       class="board-scroll"
-      :class="{ 'corner-view': corner }"
+      :class="{ 'corner-view': corner, 'large-board': Math.max(bounds.width, bounds.height) > 24 }"
     >
       <div
         ref="stage"
@@ -450,6 +452,7 @@ watch(
             :data-cell-y="cell.y"
             @click="cellClick($event, cell)"
           >
+            <span v-if="piecesByCell.get(key(cell))?.color.length && piecesByCell.get(key(cell))!.color.length > 1" class="board-piece-label">{{ piecesByCell.get(key(cell))!.color }}</span>
             <Transition name="node"
               ><span
                 v-if="piecesByCell.has(key(cell))"
@@ -525,7 +528,7 @@ watch(
               :key="`shadow-${path.color}`"
               :points="
                 path.cells
-                  .map((cell) => `${cell.x + 0.5},${cell.y + 0.59}`)
+                  .map((cell) => `${cell.x + (corner ? 0.41 : 0.5)},${cell.y + 0.59}`)
                   .join(' ')
               "
               :stroke="`color-mix(in srgb, ${colors.get(path.color)}, black 55%)`"

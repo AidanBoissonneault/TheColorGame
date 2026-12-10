@@ -32,7 +32,7 @@ describe("arena editor", () => {
     expect(editor.arena.value.cells).toHaveLength(256);
     expect(editor.arena.value.pieces).toEqual([]);
     editor.resize(17);
-    expect(editor.arena.value.width).toBe(16);
+    expect(editor.arena.value.width).toBe(17);
   });
   it("locks add/remove to stroke start, deduplicates retracing, and undoes one whole stroke", () => {
     const editor = useArenaEditor(() => 2);
@@ -77,9 +77,9 @@ describe("arena editor", () => {
     expect(migrated.migrationNotice.value).toBe("");
     expect(JSON.parse(localStorage.getItem(key)!).pieces).toEqual(old.pieces);
     localStorage.setItem(key, JSON.stringify(createSquareArena(24)));
-    const ignored = useArenaEditor(() => 2, key);
+    const ignored = useArenaEditor(() => 2, key, () => ({ min: 4, max: 16 }));
     expect(ignored.arena.value.width).toBe(16);
-    expect(ignored.migrationNotice.value).toContain("left untouched");
+    expect(ignored.migrationNotice.value).toContain("outside this room");
     expect(JSON.parse(localStorage.getItem(key)!).width).toBe(24);
   });
   it("permits small custom boards while validating the opening-cycle capacity", () => {

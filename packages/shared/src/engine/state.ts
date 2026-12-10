@@ -1,3 +1,4 @@
+import { DEFAULT_BOARD_SIZE_RANGE, TURN_DURATION_MS, PROOF_DURATION_MS } from "../constants";
 import type { Player, RoomState } from "../types";
 
 export function createRoomState(
@@ -26,6 +27,8 @@ export function createRoomState(
     deadline: null,
     winnerId: null,
     initialPlayerCount: 0,
+    boardSizeRange: { ...DEFAULT_BOARD_SIZE_RANGE },
+    timers: { turnSeconds: TURN_DURATION_MS / 1000, proofSeconds: PROOF_DURATION_MS / 1000 },
   };
 }
 export const activePlayers = (state: RoomState): Player[] =>
@@ -45,3 +48,9 @@ export function nextActivePlayer(state: RoomState, afterId: string): string {
   }
   throw new Error("No active player remains.");
 }
+
+/** Legacy rooms without timer settings retain the original limits. */
+export const turnDuration = (state: RoomState): number =>
+  state.timers ? state.timers.turnSeconds * 1000 : TURN_DURATION_MS;
+export const proofDuration = (state: RoomState): number =>
+  state.timers ? state.timers.proofSeconds * 1000 : PROOF_DURATION_MS;

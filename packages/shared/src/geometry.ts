@@ -23,7 +23,7 @@ export function createSquareArena(
   ensure(
     Number.isInteger(size) && size > 0 && size <= MAX_BOARD_SIZE,
     "INVALID_BOARD",
-    "Board size must be an integer from 1 to 32.",
+    "Board size must be an integer from 1 to 64.",
   );
   return {
     name,

@@ -35,9 +35,9 @@ export function validateArena(arena: Arena, playerCount: number): void {
     "BOARD_CAPACITY",
     `Leave at least ${required} empty cells so every player can take one turn.`,
   );
-  const remaining = COLOR_IDS.map(
-    (color) => 2 - arena.pieces.filter((piece) => piece.color === color).length,
-  );
+  const counts = new Map<string, number>();
+  for (const piece of arena.pieces) counts.set(piece.color, (counts.get(piece.color) ?? 0) + 1);
+  const remaining = COLOR_IDS.map((color) => 2 - (counts.get(color) ?? 0));
   ensure(
     remaining.reduce((sum, count) => sum + count, 0) >= required,
     "INVENTORY_CAPACITY",
@@ -45,7 +45,7 @@ export function validateArena(arena: Arena, playerCount: number): void {
   );
   // Prefer the most abundant colors so scarce colors remain available for later pairs.
   // With at most two pieces per color, this constructs a valid opening cycle without
-  // backtracking. Work is bounded by 8 turns over the fixed 16-color palette.
+  // backtracking. Work is bounded by 8 turns over the token inventory.
   for (let turn = 0; turn < playerCount; turn++) {
     remaining.sort((a, b) => b - a);
     const count = turn === 0 ? 1 : 2;
@@ -58,16 +58,22 @@ export function validateArena(arena: Arena, playerCount: number): void {
   }
 }
 
-/** Validate a new shape-only submission while keeping legacy 32×32 snapshots valid. */
+/** Validate a new shape-only submission, including any room size range. */
 export function validateArenaSubmission(
   arena: Arena,
   playerCount: number,
+  range?: { min: number; max: number },
 ): void {
   validateArena(arena, playerCount);
   ensure(
     arena.width <= MAX_NEW_ARENA_SIZE && arena.height <= MAX_NEW_ARENA_SIZE,
     "ARENA_TOO_LARGE",
     `New arenas must be no larger than ${MAX_NEW_ARENA_SIZE} × ${MAX_NEW_ARENA_SIZE}.`,
+  );
+  if (range) ensure(
+    arena.width >= range.min && arena.height >= range.min && arena.width <= range.max && arena.height <= range.max,
+    "ARENA_SIZE_RANGE",
+    `Arena dimensions must be between ${range.min} and ${range.max}.`,
   );
   ensure(
     arena.pieces.length === 0,

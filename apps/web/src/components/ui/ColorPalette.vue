@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, ref, watch } from "vue";
 import { PALETTE } from "@color-link/shared";
 import { TOKEN_DRAG_START_EVENT } from "../../services/token-drag";
 const props = withDefaults(
@@ -12,13 +12,17 @@ const props = withDefaults(
   }>(),
   { dragToBoard: false },
 );
-const colors = computed(() =>
-  PALETTE.filter(
-    (color) =>
-      (!props.ids || props.ids.includes(color.id)) &&
-      (props.counts?.[color.id] ?? 0) < 2,
-  ),
-);
+const page = ref(0);
+const pageSize = 48;
+const colors = computed(() => {
+  const allowed = props.ids ? new Set(props.ids) : null;
+  return PALETTE.filter((color, index) =>
+    (allowed ? allowed.has(color.id) : index < 16) && (props.counts?.[color.id] ?? 0) < 2,
+  );
+});
+const pageCount = computed(() => Math.max(1, Math.ceil(colors.value.length / pageSize)));
+watch(pageCount, count => { page.value = Math.min(page.value, count - 1); });
+const visibleColors = computed(() => colors.value.slice(page.value * pageSize, (page.value + 1) * pageSize));
 const emit = defineEmits<{ "update:modelValue": [color: string] }>();
 function beginDrag(color: string, event: PointerEvent) {
   if (
@@ -44,9 +48,10 @@ function beginDrag(color: string, event: PointerEvent) {
 }
 </script>
 <template>
+  <div>
   <div class="color-palette" role="group" aria-label="Piece color">
     <button
-      v-for="color in colors"
+      v-for="color in visibleColors"
       :key="color.id"
       type="button"
       class="palette-piece"
@@ -64,8 +69,15 @@ function beginDrag(color: string, event: PointerEvent) {
       @click="emit('update:modelValue', color.id)"
     >
       <span class="palette-chip" aria-hidden="true"></span>
-      <small v-if="counts">{{ 2 - (counts[color.id] ?? 0) }}</small>
+      <small v-if="color.id.length > 1">{{ color.label }}</small>
+      <small v-else-if="counts">{{ 2 - (counts[color.id] ?? 0) }}</small>
     </button>
+  </div>
+  <div v-if="pageCount > 1" class="palette-pages">
+    <button type="button" class="button quiet" :disabled="page === 0" @click="page--">Previous</button>
+    <span>Page {{ page + 1 }} of {{ pageCount }}</span>
+    <button type="button" class="button quiet" :disabled="page >= pageCount - 1" @click="page++">Next</button>
+  </div>
   </div>
 </template>
 

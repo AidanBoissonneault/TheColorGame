@@ -39,6 +39,8 @@ export function applyCommand(
       players.find((player) => player.id === state.hostId) ?? players[0]!;
     const next = createRoomState(state.id, state.code, host);
     next.players = players;
+    next.boardSizeRange = state.boardSizeRange;
+    next.timers = state.timers;
     next.revision = state.revision + 1;
     return next;
   }

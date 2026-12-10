@@ -1,7 +1,5 @@
 import {
   MAX_RECOVERY_REMOVALS,
-  PROOF_DURATION_MS,
-  TURN_DURATION_MS,
 } from "../constants";
 import { ensure } from "../errors";
 import { cellKey } from "../geometry";
@@ -9,7 +7,7 @@ import type { GameAction, RoomState } from "../types";
 import { validatePlacement } from "../validation/placement";
 import { validateProof, validateProofDraft } from "../validation/proof";
 import { eliminatePlayer } from "./elimination";
-import { nextActivePlayer } from "./state";
+import { nextActivePlayer, turnDuration, proofDuration } from "./state";
 
 export function applyPlayAction(
   state: RoomState,
@@ -42,7 +40,7 @@ export function applyPlayAction(
       state.previousPlayerId = actorId;
       state.currentPlayerId = nextActivePlayer(state, actorId);
       state.turnNumber++;
-      state.deadline = now + TURN_DURATION_MS;
+      state.deadline = now + turnDuration(state);
       return;
     case "challenge":
       ensure(
@@ -67,7 +65,7 @@ export function applyPlayAction(
       state.currentPlayerId = state.previousPlayerId;
       state.phase = "proof";
       state.proof = { partners: [], paths: [] };
-      state.deadline = now + PROOF_DURATION_MS;
+      state.deadline = now + proofDuration(state);
       return;
     case "save_proof":
       ensure(

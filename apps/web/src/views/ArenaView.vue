@@ -24,7 +24,12 @@ const {
 } = useArenaEditor(
   () => room.value?.players.filter((player) => !player.eliminated).length ?? 2,
   `color-link.arena-draft.${room.value?.code}.${session.value?.playerId}`,
+  () => room.value?.boardSizeRange ?? { min: 4, max: 16 },
 );
+const sizes = computed(() => {
+  const range = room.value?.boardSizeRange ?? { min: 4, max: 16 };
+  return Array.from({ length: range.max - range.min + 1 }, (_, i) => i + range.min);
+});
 const submitted = computed(
   () =>
     !!room.value &&
@@ -101,7 +106,7 @@ async function submit() {
                     "
                   >
                     <option
-                      v-for="size in [3, 5, 7, 9, 12, 16]"
+                      v-for="size in sizes"
                       :key="size"
                       :value="size"
                     >
@@ -111,7 +116,7 @@ async function submit() {
                 >
               </div>
               <p class="small muted arena-editor-help">
-                Arena limit: 16 × 16. Each island must support a six-tile path
+                Arena dimensions: {{ room.boardSizeRange?.min ?? 4 }} to {{ room.boardSizeRange?.max ?? 16 }} tiles per side. Each island must support a six-tile path
                 and a complete opening cycle.
               </p>
               <p v-if="migrationNotice" class="notice small" role="status">

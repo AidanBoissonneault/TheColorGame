@@ -39,7 +39,7 @@ function selectTab(next: "create" | "join" | "watch") {
 <template>
   <div class="game-menu">
     <h1 class="menu-title">
-      <span class="title-the">The</span> <span class="title-color">Color</span>
+      <span class="title-the">The</span> <span class="title-color">Color</span>{{ " " }}
       <span class="title-game">Game</span> <small>ByAidan</small>
     </h1>
     <div class="menu-layout">

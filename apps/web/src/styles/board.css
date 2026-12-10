@@ -59,7 +59,7 @@
   isolation: isolate;
 }
 .board-cell.dark {
-  background: #202020;
+  background: #deded9;
 }
 .board-cell::before {
   content: "";
@@ -220,3 +220,4 @@
     opacity: 0;
   }
 }
+

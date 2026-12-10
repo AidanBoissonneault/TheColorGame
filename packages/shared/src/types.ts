@@ -62,11 +62,15 @@ export interface RoomState {
   deadline: number | null;
   winnerId: string | null;
   initialPlayerCount: number;
+  boardSizeRange?: { min: number; max: number };
+  timers?: { turnSeconds: number; proofSeconds: number };
 }
 export type GameAction =
   | { type: "play_again" }
   | { type: "leave_room" }
   | { type: "ready"; ready: boolean }
+  | { type: "set_board_size_range"; min: number; max: number }
+  | { type: "set_timers"; turnSeconds: number; proofSeconds: number }
   | { type: "start" }
   | { type: "submit_arena"; arena: Arena | null }
   | { type: "choose_order"; firstPlayerId: string }

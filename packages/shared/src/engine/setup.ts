@@ -1,9 +1,9 @@
-import { MAX_PLAYERS, TURN_DURATION_MS } from "../constants";
+import { DEFAULT_BOARD_SIZE_RANGE, MAX_PLAYERS } from "../constants";
 import { ensure } from "../errors";
 import type { GameAction, RandomInt, RoomState } from "../types";
 import { validateArenaSubmission } from "../validation/arena";
 import { selectArena } from "./selection";
-import { activePlayers } from "./state";
+import { activePlayers, turnDuration } from "./state";
 
 export function applySetupAction(
   state: RoomState,
@@ -21,6 +21,23 @@ export function applySetupAction(
       );
       state.players.find((player) => player.id === actorId)!.ready =
         action.ready;
+      return true;
+    case "set_board_size_range":
+      ensure(state.phase === "lobby", "WRONG_PHASE", "Board size can only change in the lobby.");
+      ensure(actorId === state.hostId, "HOST_ONLY", "Only the host can change board size.");
+      ensure(action.min <= action.max, "INVALID_BOARD_RANGE", "Minimum board size cannot exceed maximum.");
+      if (state.boardSizeRange?.min !== action.min || state.boardSizeRange?.max !== action.max) {
+        state.boardSizeRange = { min: action.min, max: action.max };
+        state.players.forEach((player) => { player.ready = false; });
+      }
+      return true;
+    case "set_timers":
+      ensure(state.phase === "lobby", "WRONG_PHASE", "Timers can only change in the lobby.");
+      ensure(actorId === state.hostId, "HOST_ONLY", "Only the host can change timers.");
+      if (state.timers?.turnSeconds !== action.turnSeconds || state.timers?.proofSeconds !== action.proofSeconds) {
+        state.timers = { turnSeconds: action.turnSeconds, proofSeconds: action.proofSeconds };
+        state.players.forEach(player => { player.ready = false; });
+      }
       return true;
     case "start": {
       ensure(
@@ -55,7 +72,7 @@ export function applySetupAction(
         "Your arena choice has already been submitted.",
       );
       if (action.arena)
-        validateArenaSubmission(action.arena, activePlayers(state).length);
+        validateArenaSubmission(action.arena, activePlayers(state).length, state.boardSizeRange ?? DEFAULT_BOARD_SIZE_RANGE);
       state.submissions[actorId] = action.arena
         ? structuredClone(action.arena)
         : null;
@@ -91,7 +108,7 @@ export function applySetupAction(
       ];
       state.currentPlayerId = action.firstPlayerId;
       state.phase = "playing";
-      state.deadline = now + TURN_DURATION_MS;
+      state.deadline = now + turnDuration(state);
       return true;
     }
     default:
