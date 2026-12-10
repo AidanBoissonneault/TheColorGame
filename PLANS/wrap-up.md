@@ -7,4 +7,6 @@
 5. [x] Tint and lighten the background based on the current player's token.
 6. [x] Match shadows to darker versions of their fills or borders.
 7. [x] Add play again with the current players and a leave action at the end.
-8. [ ] Run appropriate checks, commit, and publish to production.
+8. [x] Run appropriate checks, commit, and publish to production.
+
+Production deployment: version 18345df6-c467-4d1e-81d4-a56ccdfb0e3a. The site and health endpoint returned HTTP 200.
