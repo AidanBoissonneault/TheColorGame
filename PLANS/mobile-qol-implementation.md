@@ -75,3 +75,9 @@ Status: confirmed implementation plan. The existing Vue/Hono/D1/RoomDO game is d
 6. `test(e2e): cover pointer gestures, phone layouts, and legacy boards`
 
 Each milestone gets its focused test gate before the next begins; keep the production deployment for the final reviewed release only.
+
+## Progress
+
+- Plan committed in `04d490d`; concurrent token-work boundary recorded in `f047baf`.
+- Shared submission validation and room-wide forfeit lifecycle committed in `5ae61ae`. Shared tests: 70 passed. Workers/D1 integration tests: 19 passed.
+- Frontend gestures, single-viewport mobile controls, and browser regression coverage are in development. Production has not been updated for this QoL iteration.
