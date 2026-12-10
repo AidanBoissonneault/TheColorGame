@@ -18,8 +18,13 @@ export function submissions(count = 2): RoomState {
 }
 export function playing(count = 2, arena: Arena = createSquareArena(9)): RoomState {
   let state = submissions(count);
-  for (const entry of state.players) state = action(state, entry.id, { type: 'submit_arena', arena: entry.id === 'p1' ? arena : null });
-  return action(state, state.chooserId!, { type: 'choose_order', firstPlayerId: 'p1' });
+  for (const entry of state.players) state = action(state, entry.id, { type: 'submit_arena', arena: entry.id === 'p1' ? createSquareArena(9) : null });
+  state = action(state, state.chooserId!, { type: 'choose_order', firstPlayerId: 'p1' });
+  // Some tests deliberately start from historical snapshots with preset pieces
+  // or legacy dimensions. New submissions themselves are shape-only and <=16.
+  state.arena = structuredClone(arena);
+  state.pieces = structuredClone(arena.pieces);
+  return state;
 }
 export function challenged(count = 2): RoomState {
   let state = playing(count);

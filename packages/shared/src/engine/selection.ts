@@ -18,14 +18,35 @@ export function selectArena(state: RoomState, randomInt: RandomInt): void {
   const submitted = players.filter((player) => state.submissions[player.id] !== null);
   const skipped = players.filter((player) => state.submissions[player.id] === null);
   if (submitted.length === 0) {
-    state.arena = createSquareArena(9 + randomInt(24));
+    state.arena = createSquareArena(9 + randomInt(8));
+    state.arenaOwnerId = null;
     state.chooserId = players[randomInt(players.length)]!.id;
   } else {
     const owner = submitted.length === 1 ? submitted[0]! : submitted[randomInt(submitted.length)]!;
     state.arena = structuredClone(state.submissions[owner.id]!);
+    state.arenaOwnerId = owner.id;
     const eligible = submitted.length === 1 ? skipped : players.filter((player) => player.id !== owner.id);
     state.chooserId = eligible.length === 1 ? eligible[0]!.id : eligible[randomInt(eligible.length)]!.id;
   }
   state.pieces = structuredClone(state.arena.pieces);
   state.phase = 'order_choice';
+}
+
+/** Replace a departing chooser from the same eligible pool without reselection of the arena. */
+export function replaceChooser(state: RoomState, randomInt: RandomInt): void {
+  const active = activePlayers(state);
+  const submitted = Object.entries(state.submissions).filter(([, arena]) => arena !== null);
+  let eligible: typeof active;
+  if (submitted.length === 0) {
+    eligible = active;
+  } else if (submitted.length === 1) {
+    eligible = active.filter((player) => state.submissions[player.id] === null);
+  } else {
+    const ownerId = state.arenaOwnerId ?? submitted.find(([, arena]) => JSON.stringify(arena) === JSON.stringify(state.arena))?.[0];
+    eligible = active.filter((player) => player.id !== ownerId);
+  }
+  // Legacy room snapshots lack arenaOwnerId. If their selected snapshot cannot be
+  // matched to a submission, keep replacement deterministic and exclude the leaver.
+  if (eligible.length === 0) eligible = active;
+  state.chooserId = eligible.length === 1 ? eligible[0]!.id : eligible[randomInt(eligible.length)]!.id;
 }

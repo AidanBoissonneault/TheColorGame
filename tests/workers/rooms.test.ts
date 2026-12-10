@@ -1,6 +1,6 @@
 import { env, exports } from 'cloudflare:workers';
 import { applyD1Migrations, evictDurableObject, type D1Migration } from 'cloudflare:test';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createSquareArena, type Arena, type GameAction, type RoomState } from '@color-link/shared';
 
 declare global {
@@ -52,6 +52,7 @@ async function playing(arena: Arena | null = null) {
 }
 
 beforeAll(async () => { await applyD1Migrations(env.DB, env.TEST_MIGRATIONS); });
+beforeEach(async () => { await env.DB.prepare('DELETE FROM rate_limits').run(); });
 
 describe('Worker, room coordinator and D1', () => {
   it('validates names and requires authentication', async () => {
@@ -76,7 +77,7 @@ describe('Worker, room coordinator and D1', () => {
   it('generates all-skip square arenas and persists selection across eviction', async () => {
     const { host, state } = await playing();
     expect(state.arena!.width).toBeGreaterThan(8);
-    expect(state.arena!.width).toBeLessThanOrEqual(32);
+    expect(state.arena!.width).toBeLessThanOrEqual(16);
     expect(state.arena!.height).toBe(state.arena!.width);
     await evictDurableObject(env.ROOMS.getByName(state.id));
     expect(await snapshot(host)).toEqual(state);
@@ -97,6 +98,25 @@ describe('Worker, room coordinator and D1', () => {
     expect(response.status).toBe(400);
     expect((await snapshot(host)).revision).toBe(state.revision);
     expect((await snapshot(host)).pieces).toEqual([]);
+  });
+
+  it('rejects oversized and preset-piece arenas through the server command path', async () => {
+    const host = await create();
+    const guest = await join(host);
+    await command(host, { type: 'ready', ready: true });
+    await command(guest, { type: 'ready', ready: true });
+    await command(host, { type: 'start' });
+    const state = await snapshot(host);
+    const submit = (arena: Arena) => request(`/rooms/${state.code}/commands`, 'POST', {
+      commandId: crypto.randomUUID(), expectedRevision: state.revision, action: { type: 'submit_arena', arena },
+    }, host.token);
+    expect((await submit(createSquareArena(17))).status).toBe(400);
+    const withPieces = createSquareArena(9);
+    withPieces.pieces = [{ x: 0, y: 0, color: 'A' }];
+    expect((await submit(withPieces)).status).toBe(400);
+    const valid = await submit(createSquareArena(9));
+    expect(valid.status).toBe(200);
+    expect((await snapshot(host)).submissions[host.playerId]?.pieces).toEqual([]);
   });
 
   it('deduplicates retries, rejects changed payloads and rolls back stale turns', async () => {
@@ -124,14 +144,12 @@ describe('Worker, room coordinator and D1', () => {
   });
 
   it('accepts proof and persists elimination, proof paths and winner', async () => {
-    const arena = createSquareArena(9);
-    arena.pieces = [{ x: 0, y: 0, color: 'A' }, { x: 5, y: 0, color: 'A' }];
-    const { host, guest } = await playing(arena);
-    await command(host, { type: 'place', pieces: [{ x: 0, y: 1, color: 'B' }] });
+    const { host, guest } = await playing(createSquareArena(9));
+    await command(host, { type: 'place', pieces: [{ x: 0, y: 0, color: 'A' }] });
     await command(guest, { type: 'challenge' });
     const state = await command(host, { type: 'submit_proof', proof: {
-      partners: [{ x: 5, y: 1, color: 'B' }],
-      paths: ['A', 'B'].map((color, y) => ({ color, cells: Array.from({ length: 6 }, (_, x) => ({ x, y })) })),
+      partners: [{ x: 5, y: 0, color: 'A' }],
+      paths: [{ color: 'A', cells: Array.from({ length: 6 }, (_, x) => ({ x, y: 0 })) }],
     } });
     expect(state.phase).toBe('finished');
     expect(state.winnerId).toBe(host.playerId);
@@ -152,6 +170,104 @@ describe('Worker, room coordinator and D1', () => {
     socket.accept();
     expect((await open()).status).toBe(401);
     socket.close(1000);
+  });
+
+  it('persists host migration, broadcasts lobby withdrawal, and leaves seats available for replacements', async () => {
+    const host = await create('Departing host');
+    const guest = await join(host, 'Remaining player');
+    const ticketResponse = await request(`/rooms/${host.room.code}/ticket`, 'POST', {}, host.token);
+    const { ticket } = await ticketResponse.json() as { ticket: string };
+    const opened = await exports.default.fetch(`https://game.test/api/rooms/${host.room.code}/ws?ticket=${ticket}`, {
+      headers: { upgrade: 'websocket', origin: 'https://game.test' },
+    });
+    expect(opened.status).toBe(101);
+    const socket = opened.webSocket!;
+    socket.accept();
+
+    const before = await snapshot(host);
+    const commandId = crypto.randomUUID();
+    const body = { commandId, expectedRevision: before.revision, action: { type: 'forfeit' } };
+    const broadcast = new Promise<RoomState>((resolve) => {
+      socket.addEventListener('message', (event) => {
+        const message = JSON.parse(String(event.data)) as { type: string; room: RoomState };
+        if (message.type === 'state' && message.room.revision === before.revision + 1) resolve(message.room);
+      });
+    });
+    const response = await request(`/rooms/${before.code}/commands`, 'POST', body, host.token);
+    expect(response.status).toBe(200);
+    const withdrawn = (await response.json() as { room: RoomState }).room;
+    expect(await broadcast).toEqual(withdrawn);
+    expect(withdrawn.phase).toBe('lobby');
+    expect(withdrawn.hostId).toBe(guest.playerId);
+    expect(withdrawn.winnerId).toBeNull();
+    expect(await env.DB.prepare('SELECT host_id FROM rooms WHERE id=?').bind(withdrawn.id).first('host_id')).toBe(guest.playerId);
+    expect(await env.DB.prepare("SELECT COUNT(*) AS count FROM round_events WHERE room_id=? AND event_type='forfeit'")
+      .bind(withdrawn.id).first('count')).toBe(1);
+    expect(await env.DB.prepare('SELECT COUNT(*) AS count FROM command_receipts WHERE room_id=? AND command_id=?')
+      .bind(withdrawn.id, commandId).first('count')).toBe(1);
+    const retry = await request(`/rooms/${before.code}/commands`, 'POST', body, host.token);
+    expect((await retry.json() as { room: RoomState }).room).toEqual(withdrawn);
+
+    const replacement = await join(host, 'Replacement player');
+    const joined = await snapshot(guest);
+    expect(joined.players.map((player) => player.seat)).toEqual([0, 1, 2]);
+    expect(new Set(joined.players.map((player) => player.seat)).size).toBe(3);
+    expect(joined.hostId).toBe(guest.playerId);
+    await command(guest, { type: 'ready', ready: true });
+    await command(replacement, { type: 'ready', ready: true });
+    expect((await command(guest, { type: 'start' })).phase).toBe('arena_submission');
+    socket.close(1000);
+  });
+
+  it('lets the first replacement host an empty lobby after everyone withdraws', async () => {
+    const host = await create('Only original player');
+    const empty = await command(host, { type: 'forfeit' });
+    expect(empty.phase).toBe('lobby');
+    expect(empty.winnerId).toBeNull();
+    expect(empty.players.every((player) => player.eliminated)).toBe(true);
+
+    const replacement = await join(host, 'Replacement host');
+    const newGuest = await join(replacement, 'New guest');
+    const state = await snapshot(replacement);
+    expect(state.hostId).toBe(replacement.playerId);
+    expect(state.players.map((player) => player.seat)).toEqual([0, 1, 2]);
+    expect(await env.DB.prepare('SELECT host_id FROM rooms WHERE id=?').bind(state.id).first('host_id')).toBe(replacement.playerId);
+    await command(replacement, { type: 'ready', ready: true });
+    await command(newGuest, { type: 'ready', ready: true });
+    expect((await command(replacement, { type: 'start' })).phase).toBe('arena_submission');
+  });
+
+  it('keeps an existing 32×32 arena playable and present in replay snapshots', async () => {
+    const { host, guest, state } = await playing(createSquareArena(9));
+    const arena = createSquareArena(32, 'Legacy 32×32');
+    const legacy = { ...state, arena, pieces: [{ x: 0, y: 0, color: 'A' }, { x: 5, y: 0, color: 'A' }] };
+    const legacyJson = JSON.stringify(legacy);
+    await env.DB.batch([
+      env.DB.prepare('UPDATE rooms SET state_json=? WHERE id=?').bind(legacyJson, state.id),
+      env.DB.prepare('UPDATE rounds SET arena_json=? WHERE id=?').bind(JSON.stringify(arena), state.id),
+      env.DB.prepare('DELETE FROM round_pieces WHERE round_id=?').bind(state.id),
+      env.DB.prepare('DELETE FROM round_cells WHERE round_id=?').bind(state.id),
+      env.DB.prepare(`INSERT INTO round_cells(round_id,x,y)
+        SELECT ?,json_extract(value,'$.x'),json_extract(value,'$.y') FROM json_each(?,'$.arena.cells')`).bind(state.id, legacyJson),
+      env.DB.prepare(`INSERT INTO round_pieces(round_id,x,y,color)
+        SELECT ?,json_extract(value,'$.x'),json_extract(value,'$.y'),json_extract(value,'$.color') FROM json_each(?,'$.pieces')`).bind(state.id, legacyJson),
+      env.DB.prepare(`UPDATE round_events SET state_json=? WHERE room_id=? AND revision=?`).bind(legacyJson, state.id, state.revision),
+    ]);
+    const restored = await snapshot(host);
+    expect(restored.arena?.width).toBe(32);
+    const placed = await command(host, { type: 'place', pieces: [{ x: 0, y: 1, color: 'B' }] });
+    expect(placed.pieces).toHaveLength(3);
+    await command(guest, { type: 'challenge' });
+    const finished = await command(host, { type: 'submit_proof', proof: {
+      partners: [{ x: 5, y: 1, color: 'B' }],
+      paths: ['A', 'B'].map((color, y) => ({ color, cells: Array.from({ length: 6 }, (_, x) => ({ x, y })) })),
+    } });
+    expect(finished.phase).toBe('finished');
+    expect(finished.arena?.width).toBe(32);
+    const replayResponse = await request(`/rooms/${state.code}/events?after=${state.revision - 1}&limit=10`, 'GET', undefined, host.token);
+    const replay = await replayResponse.json() as { events: { room: RoomState }[] };
+    expect(replay.events[0]?.room.arena?.width).toBe(32);
+    expect(replay.events.at(-1)?.room.phase).toBe('finished');
   });
 
   it('supports a full eight-player lobby and persists elimination until one survivor', async () => {

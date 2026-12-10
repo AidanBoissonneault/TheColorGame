@@ -83,7 +83,7 @@ describe('persistent deadlines and transactional recovery', () => {
 
   it('rolls back every statement of a truly stale D1 batch, including earlier inserts', async () => {
     const { host, guest, state } = await playing();
-    const staleAction: GameAction = { type: 'place', pieces: [{ x: 4, y: 4, color: 'Z' }] };
+    const staleAction: GameAction = { type: 'place', pieces: [{ x: 4, y: 4, color: 'P' }] };
     const staleAfter = applyCommand(state, host.playerId, staleAction, Date.now());
     await command(host, { type: 'place', pieces: [{ x: 0, y: 0, color: 'A' }] });
     const latest = await command(guest, { type: 'place', pieces: [{ x: 1, y: 0, color: 'B' }, { x: 2, y: 0, color: 'C' }] });

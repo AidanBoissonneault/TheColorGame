@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
-import { applyCommand, commandSchema, createRoomState, expireTurn, type Player, type RoomState } from '@color-link/shared';
+import { applyCommand, commandSchema, createRoomState, expireTurn, MAX_PLAYERS, type Player, type RoomState } from '@color-link/shared';
 import { hash, randomInt, sessionToken } from '../lib/crypto';
 import { errorResponse, HttpError } from '../lib/errors';
 import { readJson } from '../lib/input';
@@ -89,12 +89,19 @@ export class RoomDurableObject extends DurableObject<Env> {
 
   private async join(room: RoomState, input: unknown): Promise<Response> {
     if (room.phase !== 'lobby') throw new HttpError(409, 'ROOM_STARTED', 'This game has already started.');
-    if (room.players.length >= 8) throw new HttpError(409, 'ROOM_FULL', 'This room is full (8 players).');
+    const activePlayers = room.players.filter((candidate) => !candidate.eliminated);
+    if (activePlayers.length >= MAX_PLAYERS) throw new HttpError(409, 'ROOM_FULL', `This room is full (${MAX_PLAYERS} active players).`);
     const data = input as { name: string };
     const now = Date.now();
     const token = sessionToken();
-    const player: Player = { id: crypto.randomUUID(), name: data.name, seat: room.players.length, ready: false, eliminated: false };
-    const next: RoomState = { ...room, players: [...room.players, player], revision: room.revision + 1 };
+    const seat = Math.max(-1, ...room.players.map((candidate) => candidate.seat)) + 1;
+    const player: Player = { id: crypto.randomUUID(), name: data.name, seat, ready: false, eliminated: false };
+    const next: RoomState = {
+      ...room,
+      hostId: activePlayers.length === 0 ? player.id : room.hostId,
+      players: [...room.players, player],
+      revision: room.revision + 1,
+    };
     await commitMutation(this.env.DB, room, next, {
       commandId: crypto.randomUUID(), actorId: player.id, action: { type: 'join' }, fingerprint: '', now,
     }, [

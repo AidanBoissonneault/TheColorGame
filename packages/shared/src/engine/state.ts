@@ -4,7 +4,7 @@ export function createRoomState(id: string, code: string, host: Player): RoomSta
   return {
     id, code, hostId: host.id, revision: 0, phase: 'lobby',
     players: [{ ...host, ready: false, eliminated: false }],
-    submissions: {}, arena: null, chooserId: null, order: [],
+    submissions: {}, arena: null, arenaOwnerId: null, chooserId: null, order: [],
     currentPlayerId: null, previousPlayerId: null, turnNumber: 0,
     pieces: [], challenge: null, proof: null, deadline: null,
     winnerId: null, initialPlayerCount: 0,

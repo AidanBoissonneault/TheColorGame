@@ -57,8 +57,8 @@ export function eventStatements(db: D1Database, state: RoomState, mutation: Muta
 export async function commitMutation(db: D1Database, before: RoomState, after: RoomState, mutation: Mutation, extra: D1PreparedStatement[] = []): Promise<void> {
   await db.batch([
     ...extra,
-    db.prepare('UPDATE rooms SET revision=?,phase=?,state_json=? WHERE id=? AND revision=?')
-      .bind(after.revision, after.phase, JSON.stringify(after), before.id, before.revision),
+    db.prepare('UPDATE rooms SET host_id=?,revision=?,phase=?,state_json=? WHERE id=? AND revision=?')
+      .bind(after.hostId, after.revision, after.phase, JSON.stringify(after), before.id, before.revision),
     // A trigger aborts this entire transaction if the UPDATE did not install the
     // expected revision, so projections and receipts cannot partially commit.
     ...eventStatements(db, after, mutation),

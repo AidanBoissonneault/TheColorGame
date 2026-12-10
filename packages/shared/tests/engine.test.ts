@@ -30,15 +30,62 @@ describe('lobby and setup', () => {
     state.players[1]!.eliminated = true;
     expect(() => action(state, 'p2', { type: 'ready', ready: true })).toThrow(/eliminated/);
   });
-  it('rejects forfeits throughout setup without mutating participants or selections', () => {
-    const orderChoice = submissions();
-    let chosen = action(orderChoice, 'p1', { type: 'submit_arena', arena: createSquareArena(9) });
-    chosen = action(chosen, 'p2', { type: 'submit_arena', arena: null });
-    for (const state of [lobby(), submissions(), chosen]) {
-      const before = structuredClone(state);
-      expect(() => action(state, 'p1', { type: 'forfeit' })).toThrow(/after play starts/);
-      expect(state).toEqual(before);
-    }
+  it('allows lobby withdrawal, migrates the host, and never awards a lobby winner', () => {
+    let state = action(lobby(3), 'p1', { type: 'forfeit' });
+    expect(state.phase).toBe('lobby');
+    expect(state.hostId).toBe('p2');
+    expect(state.winnerId).toBeNull();
+    state = action(state, 'p2', { type: 'forfeit' });
+    expect(state.hostId).toBe('p3');
+    state = action(state, 'p3', { type: 'forfeit' });
+    expect(state.phase).toBe('lobby');
+    expect(state.hostId).toBe('p3');
+    expect(state.players.every((player) => player.eliminated)).toBe(true);
+    expect(state.winnerId).toBeNull();
+  });
+  it('removes setup leavers from selection while keeping their submissions for history', () => {
+    let state = submissions(3);
+    state = action(state, 'p1', { type: 'submit_arena', arena: createSquareArena(9, 'Departed arena') });
+    state = action(state, 'p1', { type: 'forfeit' });
+    state = action(state, 'p2', { type: 'submit_arena', arena: null });
+    state = action(state, 'p3', { type: 'submit_arena', arena: createSquareArena(10, 'Active arena') });
+    expect(state.phase).toBe('order_choice');
+    expect(state.arena?.name).toBe('Active arena');
+    expect(state.arenaOwnerId).toBe('p3');
+    expect(state.chooserId).toBe('p2');
+    expect(state.submissions.p1?.name).toBe('Departed arena');
+    expect(state.players.find((player) => player.id === 'p1')?.eliminated).toBe(true);
+  });
+  it('finishes setup when forfeits leave one active player even without an arena', () => {
+    const state = action(submissions(2), 'p1', { type: 'forfeit' });
+    expect(state.phase).toBe('finished');
+    expect(state.winnerId).toBe('p2');
+    expect(state.arena).toBeNull();
+    expect(state.chooserId).toBeNull();
+  });
+  it('replaces a departing chooser fairly without rerolling the selected arena', () => {
+    let state = submissions(3);
+    state = action(state, 'p1', { type: 'submit_arena', arena: createSquareArena(10, 'Selected') });
+    state = action(state, 'p2', { type: 'submit_arena', arena: null });
+    state = action(state, 'p3', { type: 'submit_arena', arena: null }, () => 0);
+    expect(state.chooserId).toBe('p2');
+    const selected = structuredClone(state.arena);
+    state = action(state, 'p2', { type: 'forfeit' });
+    expect(state.phase).toBe('order_choice');
+    expect(state.arena).toEqual(selected);
+    expect(state.arenaOwnerId).toBe('p1');
+    expect(state.chooserId).toBe('p3');
+  });
+  it('replaces a chooser without selecting the arena owner in multiplayer submissions', () => {
+    let state = submissions(3);
+    state = action(state, 'p1', { type: 'submit_arena', arena: createSquareArena(9, 'First') });
+    state = action(state, 'p2', { type: 'submit_arena', arena: createSquareArena(10, 'Owner') });
+    state = action(state, 'p3', { type: 'submit_arena', arena: createSquareArena(11, 'Third') }, (max) => max === 3 ? 1 : 0);
+    expect(state.arenaOwnerId).toBe('p2');
+    expect(state.chooserId).toBe('p1');
+    state = action(state, 'p1', { type: 'forfeit' }, () => 0);
+    expect(state.arena?.name).toBe('Owner');
+    expect(state.chooserId).toBe('p3');
   });
   it('selects one of two arenas and gives the other owner choice', () => {
     let state = submissions();
@@ -70,7 +117,7 @@ describe('lobby and setup', () => {
     expect(state.arena?.name).toBe('Second');
     expect(state.chooserId).toBe('p1');
   });
-  it.each([0, 23])('generates all-skip square within 9–32 inclusive (rng %i)', (sizeRoll) => {
+  it.each([0, 7])('generates all-skip square within 9–16 inclusive (rng %i)', (sizeRoll) => {
     let state = submissions();
     state = action(state, 'p1', { type: 'submit_arena', arena: null });
     let roll = 0;
@@ -81,7 +128,7 @@ describe('lobby and setup', () => {
   });
   it('preserves selected starting nodes and does not accept submission rerolls', () => {
     const arena = createSquareArena(9);
-    arena.pieces = [{ x: 8, y: 8, color: 'Z' }];
+    arena.pieces = [{ x: 8, y: 8, color: 'P' }];
     const state = playing(2, arena);
     expect(state.pieces).toEqual(arena.pieces);
     expect(() => action(state, 'p1', { type: 'submit_arena', arena })).toThrow(/closed/);
@@ -158,6 +205,14 @@ describe('turns and challenge outcomes', () => {
     expect(expireTurn(state, state.deadline!).winnerId).toBe('p2');
     expect(action(state, 'p2', { type: 'forfeit' }).winnerId).toBe('p1');
   });
+  it('advances after a current player forfeits in a multiplayer turn', () => {
+    const before = playing(3);
+    const state = action(before, 'p1', { type: 'forfeit' });
+    expect(state.players.find((player) => player.id === 'p1')?.eliminated).toBe(true);
+    expect(state.currentPlayerId).toBe('p2');
+    expect(state.phase).toBe('recovery');
+    expect(state.deadline).toBe(NOW + TURN_DURATION_MS);
+  });
   it('rejects game actions once finished', () => {
     const state = action(playing(), 'p1', { type: 'forfeit' });
     expect(() => action(state, 'p2', { type: 'forfeit' })).toThrow(/finished/);
@@ -217,17 +272,17 @@ describe('multiplayer elimination and recovery', () => {
   });
   it('permits removing starting nodes and makes their color inventory available again', () => {
     const arena = createSquareArena(9);
-    arena.pieces = [{ x: 0, y: 0, color: 'Z' }, { x: 1, y: 0, color: 'Z' }];
+    arena.pieces = [{ x: 0, y: 0, color: 'P' }, { x: 1, y: 0, color: 'P' }];
     let state = playing(3, arena);
     state = action(state, 'p1', { type: 'forfeit' });
     state = action(state, 'p2', { type: 'recover', cells: [{ x: 0, y: 0 }] });
-    state = action(state, 'p2', { type: 'place', pieces: [{ x: 2, y: 0, color: 'Z' }, { x: 3, y: 0, color: 'A' }] });
-    expect(state.pieces.filter((piece) => piece.color === 'Z')).toHaveLength(2);
+    state = action(state, 'p2', { type: 'place', pieces: [{ x: 2, y: 0, color: 'P' }, { x: 3, y: 0, color: 'A' }] });
+    expect(state.pieces.filter((piece) => piece.color === 'P')).toHaveLength(2);
   });
-  it('keeps the current player on out-of-turn forfeit and grants recovery without extending time', () => {
+  it('keeps the current turn and deadline on an out-of-turn forfeit', () => {
     const before = playing(3);
     const state = applyCommand(before, 'p3', { type: 'forfeit' }, NOW + 1000);
-    expect(state.phase).toBe('recovery');
+    expect(state.phase).toBe('playing');
     expect(state.currentPlayerId).toBe('p1');
     expect(state.deadline).toBe(before.deadline);
   });
@@ -243,9 +298,15 @@ describe('multiplayer elimination and recovery', () => {
   it('handles either challenge participant forfeiting', () => {
     const defenderForfeit = action(challenged(3), 'p1', { type: 'forfeit' });
     expect(defenderForfeit.currentPlayerId).toBe('p3');
+    expect(defenderForfeit.phase).toBe('recovery');
+    expect(defenderForfeit.challenge).toBeNull();
+    expect(defenderForfeit.deadline).toBe(NOW + TURN_DURATION_MS);
     expect(defenderForfeit.players[0]!.eliminated).toBe(true);
     const challengerForfeit = action(challenged(3), 'p2', { type: 'forfeit' });
     expect(challengerForfeit.currentPlayerId).toBe('p3');
+    expect(challengerForfeit.phase).toBe('recovery');
+    expect(challengerForfeit.challenge).toBeNull();
+    expect(challengerForfeit.deadline).toBe(NOW + TURN_DURATION_MS);
     expect(challengerForfeit.players[1]!.eliminated).toBe(true);
   });
   it('continues to exactly one survivor and never grants recovery after final elimination', () => {

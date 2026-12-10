@@ -1,7 +1,7 @@
 import { ensure } from '../errors';
 import { gameActionSchema } from '../schemas';
 import type { GameAction, RandomInt, RoomState } from '../types';
-import { eliminatePlayer } from './elimination';
+import { eliminatePlayer, forfeitPlayer } from './elimination';
 import { applyPlayAction } from './play';
 import { secureRandomInt } from './selection';
 import { applySetupAction } from './setup';
@@ -15,7 +15,8 @@ export function applyCommand(state: RoomState, actorId: string, action: GameActi
   ensure(state.phase !== 'finished', 'GAME_FINISHED', 'This game has finished.');
   ensure(state.deadline === null || now < state.deadline, 'TURN_EXPIRED', 'The server deadline for this turn has elapsed.');
   const next = structuredClone(state);
-  if (!applySetupAction(next, actorId, parsed.data, now, randomInt)) applyPlayAction(next, actorId, parsed.data, now);
+  if (parsed.data.type === 'forfeit') forfeitPlayer(next, actorId, now, randomInt);
+  else if (!applySetupAction(next, actorId, parsed.data, now, randomInt)) applyPlayAction(next, actorId, parsed.data, now);
   next.revision++;
   return next;
 }

@@ -1,3 +1,4 @@
+import { MAX_NEW_ARENA_SIZE, MIN_PATH_CELLS } from '../constants';
 import { ensure } from '../errors';
 import { cellKey } from '../geometry';
 import { COLOR_IDS } from '../palette';
@@ -18,11 +19,66 @@ export function validateArena(arena: Arena, playerCount: number): void {
   ensure(remaining.reduce((sum, count) => sum + count, 0) >= required, 'INVENTORY_CAPACITY', 'Leave enough unused nodes for every player to take one turn.');
   // Prefer the most abundant colors so scarce colors remain available for later pairs.
   // With at most two pieces per color, this constructs a valid opening cycle without
-  // backtracking. Work is bounded by 8 turns over the fixed 26-color palette.
+  // backtracking. Work is bounded by 8 turns over the fixed 16-color palette.
   for (let turn = 0; turn < playerCount; turn++) {
     remaining.sort((a, b) => b - a);
     const count = turn === 0 ? 1 : 2;
     ensure(remaining[count - 1]! > 0, 'INVENTORY_CAPACITY', 'The available colors cannot support one turn per player.');
     for (let index = 0; index < count; index++) remaining[index]!--;
   }
+}
+
+/** Validate a new shape-only submission while keeping legacy 32×32 snapshots valid. */
+export function validateArenaSubmission(arena: Arena, playerCount: number): void {
+  validateArena(arena, playerCount);
+  ensure(arena.width <= MAX_NEW_ARENA_SIZE && arena.height <= MAX_NEW_ARENA_SIZE,
+    'ARENA_TOO_LARGE', `New arenas must be no larger than ${MAX_NEW_ARENA_SIZE} × ${MAX_NEW_ARENA_SIZE}.`);
+  ensure(arena.pieces.length === 0, 'STARTING_PIECES', 'New arena submissions contain playable shape only; remove all starting nodes.');
+
+  const cells = new Set(arena.cells.map(cellKey));
+  const components: string[][] = [];
+  while (cells.size > 0) {
+    const first = cells.values().next().value as string;
+    const component = [first];
+    const pending = [first];
+    cells.delete(first);
+    while (pending.length > 0) {
+      const key = pending.pop()!;
+      const [x, y] = key.split(',').map(Number) as [number, number];
+      for (const neighbor of [`${x + 1},${y}`, `${x - 1},${y}`, `${x},${y + 1}`, `${x},${y - 1}`]) {
+        if (!cells.delete(neighbor)) continue;
+        component.push(neighbor);
+        pending.push(neighbor);
+      }
+    }
+    components.push(component);
+  }
+
+  const required = 2 * playerCount - 1;
+  for (const [index, component] of components.entries()) {
+    ensure(component.length >= required, 'COMPONENT_CAPACITY',
+      `Connected region ${index + 1} needs at least ${required} playable cells for the opening cycle.`);
+    ensure(hasSimplePath(component, MIN_PATH_CELLS), 'COMPONENT_PATH',
+      `Connected region ${index + 1} must contain a simple path of at least ${MIN_PATH_CELLS} cells.`);
+  }
+}
+
+function hasSimplePath(component: string[], minimumLength: number): boolean {
+  const cells = new Set(component);
+  const neighbors = (key: string): string[] => {
+    const [x, y] = key.split(',').map(Number) as [number, number];
+    return [`${x + 1},${y}`, `${x - 1},${y}`, `${x},${y + 1}`, `${x},${y - 1}`].filter((next) => cells.has(next));
+  };
+  const adjacency = new Map(component.map((key) => [key, neighbors(key)]));
+  const search = (key: string, visited: Set<string>): boolean => {
+    if (visited.size >= minimumLength) return true;
+    for (const next of adjacency.get(key) ?? []) {
+      if (visited.has(next)) continue;
+      visited.add(next);
+      if (search(next, visited)) return true;
+      visited.delete(next);
+    }
+    return false;
+  };
+  return component.some((start) => search(start, new Set([start])));
 }

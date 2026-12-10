@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { COLOR_IDS, PALETTE, commandSchema, createSquareArena, isCellOnBoard, validateArena, validatePlacement, validateProof } from '../src';
+import { COLOR_IDS, PALETTE, colorSchema, commandSchema, createSquareArena, isCellOnBoard, validateArena, validateArenaSubmission, validatePlacement, validateProof } from '../src';
 import type { Arena, Piece, Proof } from '../src';
 
 const line = (y = 0) => Array.from({ length: 6 }, (_, x) => ({ x, y }));
@@ -7,15 +7,49 @@ const single: Piece[] = [{ x: 0, y: 0, color: 'A' }];
 const validProof = (): Proof => ({ partners: [{ x: 5, y: 0, color: 'A' }], paths: [{ color: 'A', cells: line() }] });
 
 describe('palette and map validation', () => {
-  it('provides 26 stable unique labeled colors', () => {
-    expect(PALETTE).toHaveLength(26);
-    expect(new Set(PALETTE.map((entry) => entry.color)).size).toBe(26);
-    expect(COLOR_IDS.join('')).toBe('ABCDEFGHIJKLMNOPQRSTUVWXYZ');
+  it('provides 16 stable unique labeled colors', () => {
+    expect(PALETTE).toHaveLength(16);
+    expect(new Set(PALETTE.map((entry) => entry.color)).size).toBe(16);
+    expect(COLOR_IDS.join('')).toBe('ABCDEFGHIJKLMNOP');
+    for (const entry of PALETTE) {
+      expect(entry.color).toMatch(/^#[0-9a-f]{6}$/i);
+      expect(colorSchema.safeParse(entry.id).success).toBe(true);
+    }
+    expect(colorSchema.safeParse('Q').success).toBe(false);
+    expect(colorSchema.safeParse('Z').success).toBe(false);
   });
   it('supports the full 32 by 32 editor and rejects oversize boards', () => {
     expect(createSquareArena(32).cells).toHaveLength(1024);
     expect(() => createSquareArena(33)).toThrow();
     expect(() => validateArena(createSquareArena(32), 8)).not.toThrow();
+  });
+  it('limits new arenas to 16×16 while preserving legacy 32×32 shape and pieces', () => {
+    const legacy = createSquareArena(32);
+    legacy.pieces = [{ x: 31, y: 31, color: 'A' }];
+    expect(() => validateArena(legacy, 2)).not.toThrow();
+    expect(() => validateArenaSubmission(legacy, 2)).toThrow(/16 × 16/);
+    expect(() => validateArenaSubmission(createSquareArena(17), 2)).toThrow(/16 × 16/);
+  });
+  it('requires new submissions to contain shape only', () => {
+    const arena = createSquareArena(9);
+    arena.pieces = [{ x: 0, y: 0, color: 'A' }];
+    expect(() => validateArenaSubmission(arena, 2)).toThrow(/shape only/);
+    expect(() => validateArenaSubmission(createSquareArena(9), 2)).not.toThrow();
+  });
+  it('checks path and opening capacity independently for each disconnected component', () => {
+    const threeRegions: Arena = {
+      name: 'Three playable regions', width: 11, height: 2,
+      cells: [0, 1, 2, 4, 5, 6, 8, 9, 10].flatMap((x) => [{ x, y: 0 }, { x, y: 1 }]), pieces: [],
+    };
+    expect(() => validateArenaSubmission(threeRegions, 2)).not.toThrow();
+    expect(() => validateArenaSubmission(threeRegions, 8)).toThrow(/region 1 needs at least 15/);
+
+    const pathDeadEnd: Arena = {
+      name: 'Six cells without a six-cell path', width: 4, height: 4,
+      cells: [{ x: 1, y: 1 }, { x: 0, y: 1 }, { x: 2, y: 1 }, { x: 1, y: 0 }, { x: 1, y: 2 }, { x: 1, y: 3 }],
+      pieces: [],
+    };
+    expect(() => validateArenaSubmission(pathDeadEnd, 2)).toThrow(/simple path of at least 6/);
   });
   it('checks playable geometry rather than bounds alone', () => {
     const arena = createSquareArena(9);
@@ -87,10 +121,10 @@ describe('palette and map validation', () => {
   });
   it('allocates a minimal eight-player inventory on a maximum-sized board', () => {
     const arena = createSquareArena(32);
-    arena.pieces = COLOR_IDS.slice(0, 18).flatMap((color, index) => [
+    arena.pieces = COLOR_IDS.slice(0, 8).flatMap((color, index) => [
       { x: index % 32, y: 0, color }, { x: index % 32, y: 1, color },
     ]);
-    arena.pieces.push({ x: 18, y: 0, color: 'S' });
+    arena.pieces.push({ x: 8, y: 0, color: 'I' });
     expect(() => validateArena(arena, 8)).not.toThrow();
   });
 });

@@ -1,7 +1,7 @@
 import { MAX_PLAYERS, TURN_DURATION_MS } from '../constants';
 import { ensure } from '../errors';
 import type { GameAction, RandomInt, RoomState } from '../types';
-import { validateArena } from '../validation/arena';
+import { validateArenaSubmission } from '../validation/arena';
 import { selectArena } from './selection';
 import { activePlayers } from './state';
 
@@ -24,7 +24,7 @@ export function applySetupAction(state: RoomState, actorId: string, action: Game
     case 'submit_arena':
       ensure(state.phase === 'arena_submission', 'WRONG_PHASE', 'Arena submission is closed.');
       ensure(!Object.hasOwn(state.submissions, actorId), 'ALREADY_SUBMITTED', 'Your arena choice has already been submitted.');
-      if (action.arena) validateArena(action.arena, activePlayers(state).length);
+      if (action.arena) validateArenaSubmission(action.arena, activePlayers(state).length);
       state.submissions[actorId] = action.arena ? structuredClone(action.arena) : null;
       if (activePlayers(state).every((player) => Object.hasOwn(state.submissions, player.id))) selectArena(state, randomInt);
       return true;

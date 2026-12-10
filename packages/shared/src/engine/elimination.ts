@@ -1,6 +1,17 @@
 import { TURN_DURATION_MS } from '../constants';
-import type { RoomState } from '../types';
+import type { RandomInt, RoomState } from '../types';
+import { replaceChooser, selectArena } from './selection';
 import { activePlayers, nextActivePlayer } from './state';
+
+function finishRoom(state: RoomState, winnerId: string | null): void {
+  state.phase = 'finished';
+  state.winnerId = winnerId;
+  state.currentPlayerId = null;
+  state.chooserId = null;
+  state.deadline = null;
+  state.challenge = null;
+  state.proof = null;
+}
 
 /** A challenge's next seat is anchored after its challenger, even if the defender loses. */
 export function eliminatePlayer(state: RoomState, loserId: string, now: number, anchorId: string): void {
@@ -8,13 +19,8 @@ export function eliminatePlayer(state: RoomState, loserId: string, now: number, 
   if (!player || player.eliminated) return;
   player.eliminated = true;
   const remaining = activePlayers(state);
-  if (remaining.length === 1) {
-    state.phase = 'finished';
-    state.winnerId = remaining[0]!.id;
-    state.currentPlayerId = null;
-    state.deadline = null;
-    state.challenge = null;
-    state.proof = null;
+  if (remaining.length <= 1) {
+    finishRoom(state, remaining[0]?.id ?? null);
     return;
   }
   state.currentPlayerId = nextActivePlayer(state, anchorId);
@@ -26,33 +32,61 @@ export function eliminatePlayer(state: RoomState, loserId: string, now: number, 
   state.deadline = now + TURN_DURATION_MS;
 }
 
-export function forfeitPlayer(state: RoomState, actorId: string, now: number): void {
+export function forfeitPlayer(state: RoomState, actorId: string, now: number, randomInt: RandomInt): void {
   const challenge = state.challenge;
-  const isUninvolvedProofPlayer = state.phase === 'proof' && challenge
+  const phase = state.phase;
+  const isUninvolvedProofPlayer = phase === 'proof' && challenge
     && actorId !== challenge.challengerId && actorId !== challenge.defenderId;
+
+  const player = state.players.find((candidate) => candidate.id === actorId)!;
+
+  if (phase === 'lobby') {
+    player.eliminated = true;
+    const remaining = activePlayers(state).sort((a, b) => a.seat - b.seat);
+    if (remaining[0]) state.hostId = remaining[0].id;
+    return;
+  }
+
+  if (phase === 'arena_submission') {
+    player.eliminated = true;
+    const remaining = activePlayers(state);
+    if (remaining.length <= 1) {
+      finishRoom(state, remaining[0]?.id ?? null);
+      return;
+    }
+    if (remaining.every((candidate) => Object.hasOwn(state.submissions, candidate.id))) selectArena(state, randomInt);
+    return;
+  }
+  if (phase === 'order_choice') {
+    player.eliminated = true;
+    const remaining = activePlayers(state);
+    if (remaining.length <= 1) {
+      finishRoom(state, remaining[0]?.id ?? null);
+      return;
+    }
+    if (actorId === state.chooserId) replaceChooser(state, randomInt);
+    return;
+  }
   if (isUninvolvedProofPlayer) {
     // Do not cancel or extend another pair's in-progress proof when a third player leaves.
-    state.players.find((player) => player.id === actorId)!.eliminated = true;
-    return;
-  }
-  const anchor = challenge?.challengerId ?? state.currentPlayerId ?? actorId;
-  if (state.phase !== 'proof' && actorId !== state.currentPlayerId) {
-    state.players.find((player) => player.id === actorId)!.eliminated = true;
+    player.eliminated = true;
     const remaining = activePlayers(state);
-    if (remaining.length === 1) {
-      state.phase = 'finished';
-      state.winnerId = remaining[0]!.id;
-      state.currentPlayerId = null;
-      state.deadline = null;
-      state.challenge = null;
-      state.proof = null;
-    } else {
-      // The current turn has not been consumed; grant its player recovery without refreshing the clock.
-      state.phase = 'recovery';
-      state.previousPlayerId = null;
-      state.turnNumber = Math.max(1, state.turnNumber);
-    }
+    if (remaining.length <= 1) finishRoom(state, remaining[0]?.id ?? null);
     return;
   }
-  eliminatePlayer(state, actorId, now, anchor);
+
+  if (phase === 'proof') {
+    eliminatePlayer(state, actorId, now, challenge?.challengerId ?? state.currentPlayerId ?? actorId);
+    return;
+  }
+  if ((phase === 'playing' || phase === 'recovery') && actorId === state.currentPlayerId) {
+    eliminatePlayer(state, actorId, now, actorId);
+    return;
+  }
+  if (phase === 'playing' || phase === 'recovery') {
+    player.eliminated = true;
+    const remaining = activePlayers(state);
+    if (remaining.length <= 1) finishRoom(state, remaining[0]?.id ?? null);
+  }
+  // An off-turn player leaving does not consume the active turn or its deadline.
 }

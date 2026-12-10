@@ -27,6 +27,8 @@ export interface RoomState {
   players: Player[];
   submissions: Record<string, Arena | null>;
   arena: Arena | null;
+  /** Arena owner used to keep chooser replacements outside the selected owner's seat. Missing on legacy snapshots. */
+  arenaOwnerId?: string | null;
   chooserId: string | null;
   order: string[];
   currentPlayerId: string | null;
