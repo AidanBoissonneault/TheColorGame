@@ -153,4 +153,30 @@ describe('Worker, room coordinator and D1', () => {
     expect((await open()).status).toBe(401);
     socket.close(1000);
   });
+
+  it('supports a full eight-player lobby and persists elimination until one survivor', async () => {
+    const host = await create('Player 1');
+    const participants = [host];
+    for (let index = 2; index <= 8; index++) participants.push(await join(host, `Player ${index}`));
+    const overflow = await request(`/rooms/${host.room.code}/join`, 'POST', { name: 'Ninth player' });
+    expect(overflow.status).toBe(409);
+    for (const player of participants) await command(player, { type: 'ready', ready: true });
+    await command(host, { type: 'start' });
+    let state = await snapshot(host);
+    for (const player of participants) state = await command(player, { type: 'submit_arena', arena: null });
+    const chooser = participants.find(player => player.playerId === state.chooserId)!;
+    state = await command(chooser, { type: 'choose_order', firstPlayerId: host.playerId });
+    expect(state.order).toEqual(participants.map(player => player.playerId));
+    for (let eliminated = 0; eliminated < 7; eliminated++) {
+      const current = participants.find(player => player.playerId === state.currentPlayerId)!;
+      state = await command(current, { type: 'forfeit' });
+      expect(state.players.filter(player => player.eliminated)).toHaveLength(eliminated + 1);
+      expect(state.phase).toBe(eliminated === 6 ? 'finished' : 'recovery');
+      expect(state.winnerId).toBe(eliminated === 6 ? participants[7]!.playerId : null);
+    }
+    const saved = await env.DB.prepare('SELECT COUNT(*) AS count FROM room_players WHERE room_id=? AND eliminated=1')
+      .bind(state.id).first<{count:number}>();
+    expect(saved!.count).toBe(7);
+    expect(await snapshot(participants[7]!)).toEqual(state);
+  });
 });

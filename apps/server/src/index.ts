@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { errorResponse } from './lib/errors';
 import { roomRoutes } from './routes/rooms';
+import { cleanExpiredData } from './services/retention';
 
 const app = new Hono<{ Bindings: Env }>();
 app.use('/api/*', async (c, next) => {
@@ -15,4 +16,13 @@ app.onError((error) => errorResponse(error));
 app.notFound((c) => c.json({ error: 'API route not found.', code: 'NOT_FOUND' }, 404));
 
 export { RoomDurableObject } from './coordinator/room-object';
-export default app;
+export default {
+  fetch(request: Request, env: Env, context: ExecutionContext) {
+    return app.fetch(request, env, context);
+  },
+  async scheduled(controller: ScheduledController, env: Env) {
+    const result = await cleanExpiredData(env.DB, controller.scheduledTime);
+    // Counts only: never include names, IP addresses, room codes or credentials.
+    console.info(JSON.stringify({ event: 'retention_cleanup', ...result }));
+  },
+} satisfies ExportedHandler<Env>;

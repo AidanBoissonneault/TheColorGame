@@ -3,6 +3,7 @@ import { applyD1Migrations, evictDurableObject, runDurableObjectAlarm } from 'cl
 import { beforeAll, describe, expect, it } from 'vitest';
 import { applyCommand, createSquareArena, type GameAction, type Proof, type RoomState } from '@color-link/shared';
 import { commitMutation } from '../../apps/server/src/repositories/events';
+import { cleanExpiredData } from '../../apps/server/src/services/retention';
 
 interface Session { room: RoomState; playerId: string; token: string }
 const request = (path: string, method = 'GET', body?: unknown, token?: string) => exports.default.fetch(`https://edge.test/api${path}`, {
@@ -137,5 +138,44 @@ describe('persistent deadlines and transactional recovery', () => {
     expect(second.events[0]!.revision).toBe(2);
     expect(second.nextAfter).toBeNull();
     expect((await request(`/rooms/${state.code}/events?limit=1000`, 'GET', undefined, host.token)).status).toBe(400);
+  });
+
+  it('deletes expired gameplay and credentials while preserving a live room', async () => {
+    const { host, guest } = await playing();
+    await command(host, { type: 'place', pieces: [{ x: 0, y: 0, color: 'A' }] });
+    await command(guest, { type: 'challenge' });
+    const draft = await command(host, { type: 'save_proof', proof: {
+      partners: [{ x: 5, y: 0, color: 'A' }],
+      paths: [{ color: 'A', cells: Array.from({ length: 6 }, (_, x) => ({ x, y: 0 })) }],
+    } });
+    expect((await request(`/rooms/${draft.code}/ticket`, 'POST', {}, host.token)).status).toBe(200);
+    const liveResponse = await request('/rooms', 'POST', { name: 'Retained player' });
+    expect(liveResponse.status).toBe(201);
+    const live = await liveResponse.json() as Session;
+    const orphanId = crypto.randomUUID();
+    const expiredRateKey = crypto.randomUUID();
+    const now = Date.now();
+    await env.DB.batch([
+      env.DB.prepare('UPDATE rooms SET expires_at=? WHERE id=?').bind(now - 1, draft.id),
+      env.DB.prepare('INSERT INTO players(id,name,created_at) VALUES (?,?,?)').bind(orphanId, 'Orphan', now),
+      env.DB.prepare('INSERT INTO rate_limits(key,hits,expires_at) VALUES (?,1,?)').bind(expiredRateKey, now - 1),
+    ]);
+    const result = await cleanExpiredData(env.DB, now);
+    expect(result.roomsDeleted).toBe(1);
+    expect(result.sessionsDeleted).toBeGreaterThanOrEqual(2);
+    expect(result.ticketsDeleted).toBeGreaterThanOrEqual(1);
+    expect(result.playersDeleted).toBeGreaterThanOrEqual(3);
+    for (const table of ['room_players', 'sessions', 'websocket_tickets', 'rounds', 'arena_submissions', 'round_events',
+      'command_receipts', 'turns', 'challenges', 'proof_attempts', 'proof_paths', 'proof_path_cells', 'proof_partners']) {
+      expect(await env.DB.prepare(`SELECT COUNT(*) AS count FROM ${table} WHERE room_id=?`).bind(draft.id).first('count')).toBe(0);
+    }
+    for (const table of ['round_cells', 'round_pieces']) {
+      expect(await env.DB.prepare(`SELECT COUNT(*) AS count FROM ${table} WHERE round_id=?`).bind(draft.id).first('count')).toBe(0);
+    }
+    expect(await env.DB.prepare('SELECT id FROM players WHERE id IN (?,?,?)').bind(host.playerId, guest.playerId, orphanId).first()).toBeNull();
+    expect(await env.DB.prepare('SELECT key FROM rate_limits WHERE key=?').bind(expiredRateKey).first()).toBeNull();
+    expect((await snapshot(live)).players[0]!.id).toBe(live.playerId);
+    expect((await request(`/rooms/${draft.code}`, 'GET', undefined, host.token)).status).toBe(404);
+    expect((await cleanExpiredData(env.DB, now)).roomsDeleted).toBe(0);
   });
 });
