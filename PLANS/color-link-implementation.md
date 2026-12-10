@@ -1,10 +1,10 @@
-# Color Link implementation plan
+# The Color Game ByAidan implementation plan
 
-Status: custom arena, palette, lobby and elimination requirements recorded; remaining edge cases listed below.
+Status: implemented and verified locally for 2–8 players. Migrations `0001_initial`, `0002_proof_geometry`, and `0003_retention_indexes` are applied to local D1 and both remote databases. The production custom domain is configured; publication is pending final validation.
 
 ## Goal and scope
 
-Build an end-to-end multiplayer game inspired by Color Link from The Devil's Plan: Dead Again finale. Deliver a complete two-player version first, with data structures and game transitions designed for more players.
+Build around a 2–8-player multiplayer game inspired by Color Link from The Devil's Plan: Dead Again finale. Make lobby setup, turn order, elimination, recovery, and results work for the full player range from the outset.
 
 - Vue frontend with client-side rendering; no SSR requirement.
 - Hono API on Cloudflare Workers.
@@ -17,9 +17,9 @@ Build an end-to-end multiplayer game inspired by Color Link from The Devil's Pla
 - Arena editor uses a 32 × 32 grid. The selected editor output is the arena used for play, including its playable geometry and placed starting nodes.
 - Players can place nodes using up to 26 unique, predefined colors; colors come from a shared fixed palette rather than user-supplied color values.
 - Multiple devices join a server-hosted, Jackbox-style lobby using a room code or invite link.
-- Basic HTML/CSS, with raised board tiles and pieces, bright arcade colors, and an EIGHTFOLD-inspired sense of depth.
+- Basic HTML/CSS and reusable Vue components, with a dark game menu, raised checkerboard tiles, and vibrant circular poker tokens. Use EIGHTFOLD's font and sense of depth, with no chess artwork or promotional landing-page copy.
 
-This document is a plan. It does not create Cloudflare resources or implement the application.
+Implementation lives in `apps/web`, `apps/server`, and `packages/shared`. See the root README for local development, tests and provisioned Cloudflare resources.
 
 ## Rules baseline
 
@@ -52,14 +52,14 @@ Every player submits an arena or explicitly skips. Selection runs on the server 
 
 | Submissions | Arena played | Player who decides turn order |
 | --- | --- | --- |
-| Both players submit in a two-player game | One of the two arenas, selected uniformly at random | The other player, whose arena was not selected |
-| One submits and one skips | The submitted arena | The player who skipped |
-| One submits and more than one skips | The submitted arena | One of the players who skipped, selected uniformly at random |
+| At least two players submit | One submitted arena, selected uniformly at random | A non-owner selected uniformly; with exactly two submissions, the other submitter |
+| One player submits and one skips in a two-player game | The submitted arena | The player who skipped |
+| One player submits and multiple others skip | The submitted arena | One skipper, selected uniformly at random |
 | Everyone skips | A generated, fully playable square board with a randomly selected side length greater than 8 and at most 32 | A participant selected uniformly at random |
 
 For the all-skip case, interpret the size range as integer side lengths 9 through 32, sampled uniformly, unless a restricted set of standard sizes is later specified. Record the generated board size and chooser in D1. Selecting a skipper selects the order chooser, not a different arena.
 
-The selected chooser explicitly chooses who goes first/second in a two-player game. Persist the decision before accepting any placement. The general engine stores a complete seat order for multiplayer.
+The selected chooser explicitly chooses the opening player. Remaining players keep lobby seat order. Persist the decision before accepting any placement.
 
 ### Elimination and recovery
 
@@ -68,14 +68,15 @@ The selected chooser explicitly chooses who goes first/second in a two-player ga
 - Advance to the next surviving player. That player may remove up to four nodes, consistent with the earlier allowance of four or fewer, before normal placement resumes.
 - End only when one survivor remains. That survivor is the winner.
 
-## Remaining decisions and explicit working assumptions
+## Implemented decisions and edge policies
 
-1. **Multiplayer selection extensions:** Define the eligible order chooser when two or more players submit and at least three players participate. Proposed extension: select an arena uniformly from submissions, then choose a non-owner uniformly. Also define whether the chooser sets the full seat order or only the opening player.
-2. **Recovery details:** Confirm whether recovery precedes the next player's usual two placements, whether starting nodes can be removed, and whether removed pieces return to inventory. Proposed behavior grants recovery after every nonfinal elimination in a game that started with more than two players, including when only two survivors remain.
+1. **Multiplayer selection extensions:** Select an arena uniformly from submissions, then choose a non-owner uniformly. The chooser selects the opening player; remaining seats retain lobby order. Opening-player choice was confirmed by the user; chooser eligibility for multiple submissions in larger lobbies uses the documented extension.
+2. **Recovery details:** Confirmed by the user: remove zero to four nodes, including starting nodes, return pieces to inventory, then place the usual two. Recovery applies after every nonfinal elimination in a game that started with more than two players, including when only two survivors remain.
 3. **Timers:** Use the baseline three-minute placement and five-minute proof deadlines unless changed.
-4. **Exhaustion:** Define behavior when fewer than two legal inventory pieces or empty cells remain. Do not silently permit a partial turn or award an automatic win.
+4. **Exhaustion:** No partial turn or automatic win. The player may challenge the preceding move or forfeit; otherwise the deadline eventually eliminates them.
 5. **Guest identity:** Use guest display names and server-issued reconnect sessions for the Jackbox-style flow. Account registration is outside the initial scope.
-6. **Reference styling:** EIGHTFOLD was not found in the local search. Locate its source or obtain a reference before attempting a close visual match; use the described raised, bright arcade direction meanwhile.
+6. **Reference styling:** EIGHTFOLD is at `C:/Users/aidan/Documents/programming/selfForFun/HTML/KnightsTour`. Copy its Endless Boss Battle font and checkerboard depth treatment. Use dark neutral game chrome and varied vibrant accents; no purple-heavy menu, chess artwork, visible color IDs on tokens, slogans or marketing sections. Final display name: **The Color Game ByAidan**.
+7. **Setup and disconnects:** Seats survive disconnects; active-turn deadlines continue. Setup has no automatic timeout. Start a new room if setup is abandoned. Rooms expire after seven days, then the daily retention job deletes their associated game, history, and session data within 24 hours.
 
 ## Jackbox-style lobby and multiple devices
 
@@ -83,7 +84,7 @@ The selected chooser explicitly chooses who goes first/second in a two-player ga
 - Players open the Vue application on their own phones, tablets or computers and join with the room code and display name.
 - Each participant gets a distinct server-issued session and seat; room codes identify rooms but do not authorize actions as another player.
 - Persist room code mapping, host permissions, membership, readiness, arena submissions, selected chooser and final turn order in D1.
-- Show join/leave/reconnect and readiness updates on every connected screen. The host starts once required players are present and the setup requirements are complete.
+- Show new participants and readiness updates on every connected screen, with local connection/reconnect status. The host starts once required players are present and the setup requirements are complete. Per-player presence and lobby kick/leave management remain future work.
 - Host controls and player identity are separate concepts. The lobby creator does not automatically decide turn order.
 - Each device receives the same committed game state; controls are enabled according to that participant's role and turn.
 - Allow reconnect to the existing seat using its session. A second device must not silently create a duplicate player or gain another player's permissions.
@@ -125,19 +126,18 @@ References:
 
 ## Database and migrations
 
-Create a dedicated D1 database and define the application's tables through versioned SQL migrations. “New schema” is implemented as this application's database and table definitions, rather than assuming PostgreSQL-style schema namespaces.
+Create a dedicated D1 database and define the application's tables through versioned SQL migrations. “New schema” is implemented as this application's database and table definitions, rather than assuming PostgreSQL-style schema namespaces. Migrations `0001_initial`, `0002_proof_geometry`, and `0003_retention_indexes` are applied locally and to both remote D1 databases.
 
 | Tables | Purpose |
 | --- | --- |
 | `players`, `sessions` | Player identity and reconnect credentials; store credential hashes |
-| `arenas`, `arena_versions` | Editable designs and immutable published versions |
-| `arena_cells`, `arena_starting_pieces` | Editor-authored playable geometry and starting nodes using fixed palette IDs |
+| Future `arenas`, `arena_versions` | Optional reusable cross-room arena library; currently editor drafts stay on the device and immutable submissions are stored below |
 | `rooms`, `room_players` | Room code, host, settings, membership, seat order and readiness |
 | `arena_submissions` | Each player's submitted arena version or explicit skip |
-| `matches`, `rounds`, `round_players` | Selected arena snapshot, rules version, phases, deadlines, turn and elimination state |
+| `rounds`, `room_players` | One elimination game per room: arena snapshot, phases, deadlines, turn and player elimination state |
 | `round_cells`, `round_pieces` | Immutable round geometry and current placed pieces |
 | `turns` | Actor, placement/removal details, timing and outcome |
-| `challenges`, `proof_attempts`, `proof_paths`, `proof_path_cells` | Defender/challenger, proof edits, ordered path cells and validation outcomes |
+| `challenges`, `proof_attempts`, `proof_paths`, `proof_path_cells`, `proof_partners` | Defender/challenger, proof edits, ordered path cells, temporary partners and validation outcomes |
 | `round_events` | Ordered durable action history for replay and reconnects |
 | `command_receipts` | Idempotency keys, payload identity and committed command results |
 
@@ -146,6 +146,15 @@ Store the selected arena's immutable snapshot so subsequent editor changes canno
 Use foreign keys, uniqueness constraints and indexes for room membership, round revision/event sequence, command IDs, piece positions and per-color inventory. Retain eliminated players and removed-piece history.
 
 Persist every accepted game mutation, including accepted proof edits, removals, forfeits, deadline outcomes and final results. Client-only hover, drag previews and unsubmitted drafts do not constitute accepted plays.
+
+The production Worker is named `thecolorgame` (lowercase, as required by Wrangler), and its custom domain `https://thecolorgame.byaidan.com` is configured on the owned zone. Production publication remains pending final validation. The default Wrangler D1 binding points at `color-vision-development`; local `wrangler dev` uses the local D1 emulator. The remote databases are `color-vision-development` and `color-vision-production`.
+
+## Privacy and retention
+
+- `/terms` and `/privacy` pages are implemented. The approved contact address is `aidanboissonneault@gmail.com`.
+- Rooms expire seven days after creation. A daily cron runs at 04:17 UTC and deletes expired rooms plus associated live game, history, and session data; deletion therefore occurs within 24 hours after expiry, or about eight days after creation.
+- Browser arena drafts remain on the device until cleared. Application cleanup does not cover Cloudflare platform logs or backups.
+- Durable Object storage contains only the room UUID as metadata; D1 is authoritative for room and game records.
 
 ## Shared validation
 
@@ -199,11 +208,13 @@ Use authenticated WebSockets with the Durable Object hibernation API. Validate c
 
 On reconnect, request events after the last observed sequence or retrieve an authoritative snapshot. Detect event gaps and resynchronize. Retry commands using the same ID; reject reuse of an ID with a different payload. If a commit succeeds but acknowledgement/broadcast fails, the receipt and event log allow recovery without applying the move twice.
 
+Setup commands retry revision conflicts up to eight times. Gameplay commands with a stale revision are rejected for the client to resolve; they are not automatically retried.
+
 Persist deadlines in D1. Use Durable Object alarms as wake-up mechanisms, with idempotent expiry handling and recovery/reconciliation for interrupted alarm scheduling. Every command also checks deadlines. Browser clocks display time remaining but do not decide expiry.
 
 ## Game state and multiplayer support
 
-Proposed phases:
+Implemented phases:
 
 ```text
 lobby → arena_submission → arena_selection → order_choice → playing
@@ -218,49 +229,55 @@ Use a single elimination game by default. Arena selection and order choice are p
 - Freeze a round's settings, arena and participant order when it starts.
 - Challenges target the previous mover and freeze ordinary placement until resolved.
 - Determine victory on the server after each elimination or forfeit. Finish only if exactly one active player remains.
-- Proposed multiplayer continuation advances to the next surviving seat after the challenger/current actor; confirm this order for both challenge outcomes.
+- After an elimination, advance using the next surviving seat; finish only when one player remains.
 - Model recovery as a separate phase with an explicit allowance of zero to four node removals. The server verifies the eligible next player and removal budget.
 - Record elimination reasons and ordering for results and replay.
-- A disconnect does not immediately equal a forfeit. Define reconnect grace and timeout behavior with room settings.
+- A disconnect does not immediately equal a forfeit. Seats persist through disconnects and active turn deadlines continue.
 - Handle forfeits during proof explicitly, especially if a challenger, defender or uninvolved multiplayer participant leaves.
 
-Ship room creation for two players first. Build and test engine transitions for three or more players without enabling an unfinished multiplayer user flow.
+The lobby supports two to eight players. Eight-player room handling passed Workers integration checks; three-device gameplay, elimination, and recovery passed Playwright coverage.
 
 ## Frontend and visual direction
 
 Screens:
 
-1. Host/create room or join using a room code/invite link, with a guest session per player device.
-2. Arena library/editor on a 32 × 32 grid with the fixed 26-color palette.
+1. Host/create room or join using a room code/invite link, with a guest session per player device. Put Create and Join cards side by side on desktop and stack them on mobile.
+2. Arena editor on a 32 × 32 grid with the fixed 26-color palette and local draft persistence. A reusable server-backed arena library is future work.
 3. Arena pitch-or-skip and readiness.
 4. Server-selected arena, order chooser, and explicit turn-order decision.
 5. Game board with piece inventory, turn status, countdown, challenge and forfeit controls.
 6. Proof drawing with missing-partner placement, undo and submit.
 7. Results and action replay.
 
-Use semantic HTML and a small set of CSS variables. Concentrate styling on raised tiles, chunky pieces, distinct bright colors, clear interaction states and readable labels. Include letters or symbols so pieces are identifiable without color alone.
+Use semantic HTML, shared global CSS and reusable Vue components. Prioritize a dark, stripped-back arcade game interface with raised checkerboard tiles, circular poker tokens, and varied vibrant accents. Do not render token color IDs visibly; preserve accessible labels and machine-readable color attributes. No marketing hero, slogans, decorative eyebrows, or web-app landing-page extras. Use the EIGHTFOLD font.
 
 Use a logical cell-coordinate model independent of visual transforms. An SVG overlay can render paths while cells/pieces provide accessible interaction targets. Include touch input, keyboard focus, responsive sizing, and zoom/pan for larger boards. Support reduced motion.
 
 ## Implementation milestones
 
-- [ ] Resolve remaining edge cases and document arena-selection and challenge examples.
-- [ ] Scaffold the TypeScript workspace, Vue SPA, Hono Worker and shared package.
-- [ ] Define versioned game contracts and shared board/placement/proof validation.
-- [ ] Create local D1 migrations and repositories.
-- [ ] Implement the deterministic server game engine and two-player transitions.
-- [ ] Implement Jackbox-style room codes, host controls, guest sessions, membership, readiness and multi-device reconnects backed by D1.
-- [ ] Build the 32 × 32 editor, fixed 26-color palette, immutable submissions, skip handling, server-side selection and chooser decision.
-- [ ] Complete placement, forfeit, impossible challenge, proof and results flows.
-- [ ] Add per-room command coordination, persisted receipts/events and WebSocket broadcasts.
-- [ ] Implement reconnect synchronization, deadline alarms and restart recovery.
-- [ ] Verify multiplayer elimination and recovery transitions in the engine.
-- [ ] Apply the minimal arcade visual treatment and inspect desktop/mobile interactions.
-- [ ] Create separate development/production D1 resources and bindings, apply migrations, generate Worker types, and deploy when requested.
+- [x] Resolve edge cases and document arena-selection and challenge examples.
+- [x] Scaffold the TypeScript workspace, Vue SPA, Hono Worker and shared package.
+- [x] Define game contracts and shared board/placement/proof validation.
+- [x] Create local D1 migrations and repositories.
+- [x] Implement the deterministic server game engine and multiplayer transitions for 2–8 players.
+- [x] Implement Jackbox-style room codes, host controls, guest sessions, membership, readiness and multi-device reconnects backed by D1.
+- [x] Build the 32 × 32 editor, fixed 26-color palette, immutable submissions, skip handling, server-side selection and chooser decision.
+- [x] Complete placement, forfeit, impossible challenge, proof and results flows.
+- [x] Add per-room command coordination, persisted receipts/events and WebSocket broadcasts.
+- [x] Implement reconnect synchronization, deadline alarms and restart recovery.
+- [x] Verify eight-player room handling in Workers integration tests and elimination/recovery in a three-device browser game.
+- [x] Add paginated server-backed action replay.
+- [x] Apply the dark arcade/poker-token visual revision, with no visible token IDs or chess artwork.
+- [ ] Inspect mobile rendering.
+- [x] Create separate development/production D1 resources and bindings, apply migrations, and generate Worker types.
+- [ ] Publish the production Worker after final validation. Packaging can be verified with dry runs for both environments.
+
+Use a local Git repository and commit between major milestones. Vitest covers shared rules, Vue behavior and backend helpers; Workers Vitest exercises actual D1/Durable Objects; Playwright tests the built application against a dedicated local Worker and test database.
 
 ## Verification and acceptance criteria
 
 - Multiple devices can join the same room by code, retain distinct seats, pitch or skip arenas, play and observe matching server state/results.
+- The lobby accepts 2–8 players; eight-player room handling is covered by Workers integration tests and a three-device game is covered by Playwright.
 - The editor supports the full 32 × 32 grid and exactly the allowed predefined palette; the selected editor output is preserved in the played arena.
 - Arena selection and chooser eligibility match every confirmed case, including all-skip generated square boards with sides 9 through 32.
 - Repeated requests and reconnects cannot reroll a committed arena, chooser or turn order.

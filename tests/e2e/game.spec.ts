@@ -16,7 +16,7 @@ test('two separate devices play live, reconnect, challenge and forfeit', async (
     await host.getByTestId('color-A').click();
     await host.getByTestId('board-cell-0-0').click();
     await host.getByTestId('commit-turn').click();
-    await expect(guest.getByTestId('board-cell-0-0')).toContainText('A');
+    await expect(guest.getByTestId('board-cell-0-0').locator('[data-color="A"]')).toBeVisible();
     await expect(guest.getByTestId('commit-turn')).toBeVisible();
     await guest.getByTestId('color-B').click();
     await guest.getByTestId('board-cell-1-0').click();
@@ -24,10 +24,10 @@ test('two separate devices play live, reconnect, challenge and forfeit', async (
     await guest.getByTestId('color-C').click();
     await guest.getByTestId('board-cell-2-0').click();
     await guest.getByTestId('commit-turn').click();
-    await expect(host.getByTestId('board-cell-1-0')).toContainText('B');
-    await expect(host.getByTestId('board-cell-2-0')).toContainText('C');
+    await expect(host.getByTestId('board-cell-1-0').locator('[data-color="B"]')).toBeVisible();
+    await expect(host.getByTestId('board-cell-2-0').locator('[data-color="C"]')).toBeVisible();
     await guest.reload();
-    await expect(guest.getByTestId('board-cell-2-0')).toContainText('C');
+    await expect(guest.getByTestId('board-cell-2-0').locator('[data-color="C"]')).toBeVisible();
     await host.getByTestId('challenge').click();
     await expect(guest.getByTestId('submit-proof')).toBeVisible();
     await guest.getByTestId('forfeit').click();
@@ -57,8 +57,8 @@ test('arena editor preserves shape, predefined colors, and skipper order privile
     await guest.getByTestId(`choose-first-${hostSession.playerId}`).click();
     await expect(host.getByRole('heading', { name: 'The corner cut', exact: true })).toBeVisible();
     await expect(host.getByTestId('board-cell-8-8')).toBeDisabled();
-    await expect(host.getByTestId('board-cell-0-0')).toContainText('Z');
-    await expect(host.getByTestId('board-cell-5-0')).toContainText('Z');
+    await expect(host.getByTestId('board-cell-0-0').locator('[data-color="Z"]')).toBeVisible();
+    await expect(host.getByTestId('board-cell-5-0').locator('[data-color="Z"]')).toBeVisible();
     await host.screenshot({ path: test.info().outputPath('checkerboard-arena.png'), fullPage: true });
     const room = await snapshot(host);
     expect(room.arena!.cells).toHaveLength(80);
@@ -68,7 +68,7 @@ test('arena editor preserves shape, predefined colors, and skipper order privile
 });
 
 test('draws, saves and submits a valid proof through the UI', async ({ browser }) => {
-  const { host, guest, close } = await devices(browser);
+  const { host, guest, close } = await devices(browser, true, true);
   try {
     await start(host, guest);
     const arena = createSquareArena(9, 'Proof practice');
@@ -78,17 +78,18 @@ test('draws, saves and submits a valid proof through the UI', async ({ browser }
     await host.getByTestId('board-cell-0-1').click();
     await host.getByTestId('commit-turn').click();
     await guest.getByTestId('challenge').click();
-    await host.getByTestId('proof-color').selectOption('B');
+    await host.getByTestId('color-B').click();
     await host.getByTestId('place-partner').click();
     await host.getByTestId('board-cell-5-1').click();
     await host.getByTestId('draw-path').click();
     for (let x = 0; x < 6; x++) await host.getByTestId(`board-cell-${x}-1`).click();
-    await host.getByTestId('proof-color').selectOption('A');
+    await host.getByTestId('color-A').click();
     for (let x = 0; x < 6; x++) await host.getByTestId(`board-cell-${x}-0`).click();
     await host.getByTestId('save-proof').click();
-    await expect(guest.getByTestId('board-cell-5-1')).toContainText('B');
+    await expect(guest.getByTestId('board-cell-5-1').locator('[data-color="B"]')).toBeVisible();
+    await host.screenshot({ path: test.info().outputPath('mobile-proof.png'), fullPage: true });
     await host.reload();
-    await expect(host.getByTestId('board-cell-5-1')).toContainText('B');
+    await expect(host.getByTestId('board-cell-5-1').locator('[data-color="B"]')).toBeVisible();
     await expect(host.locator('.path-overlay polyline')).toHaveCount(2);
     await host.getByTestId('submit-proof').click();
     await expect(host.getByTestId('winner')).toHaveText('Ada');
@@ -99,6 +100,28 @@ test('draws, saves and submits a valid proof through the UI', async ({ browser }
     const finalIndex = Number(await host.getByTestId('replay-slider').inputValue());
     await host.getByTestId('replay-previous').click();
     await expect(host.getByTestId('replay-slider')).toHaveValue(String(finalIndex - 1));
+  } finally { await close(); }
+});
+
+test('two ready players can submit arenas concurrently and reach order choice', async ({ browser }) => {
+  const { host, guest, close } = await devices(browser);
+  try {
+    await Promise.all([
+      host.getByTestId('ready-toggle').click(),
+      guest.getByTestId('ready-toggle').click(),
+    ]);
+    await expect(host.getByTestId('start-game')).toBeEnabled();
+    await host.getByTestId('start-game').click();
+    await expect(host.getByTestId('skip-arena')).toBeVisible();
+    await Promise.all([
+      host.getByTestId('skip-arena').click(),
+      guest.getByTestId('skip-arena').click(),
+    ]);
+    await expect(host.getByRole('heading', { name: /chooses who starts|choose who starts/i })).toBeVisible();
+    await expect(guest.getByRole('heading', { name: /chooses who starts|choose who starts/i })).toBeVisible();
+    await expect(host.getByTestId('server-error')).toHaveCount(0);
+    await expect(guest.getByTestId('server-error')).toHaveCount(0);
+    expect((await snapshot(host)).phase).toBe('order_choice');
   } finally { await close(); }
 });
 
@@ -142,7 +165,7 @@ test('three devices continue after elimination with node recovery until one surv
     await third.getByTestId('color-B').click();
     await third.getByTestId('board-cell-0-1').click();
     await third.getByTestId('commit-turn').click();
-    await expect(guest.getByTestId('board-cell-0-1')).toContainText('B');
+    await expect(guest.getByTestId('board-cell-0-1').locator('[data-color="B"]')).toBeVisible();
     await guest.getByTestId('forfeit').click();
     await guest.getByTestId('confirm-forfeit').click();
     await expect(third.getByTestId('winner')).toHaveText('Grace');

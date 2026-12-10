@@ -21,9 +21,11 @@
   "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "RoomDurableObject" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["RoomDurableObject"] }],
   "observability": { "enabled": true, "traces": { "enabled": true } },
+  "triggers": { "crons": ["17 4 * * *"] },
   "env": {
     "production": {
-      "name": "color-vision-production",
+      "name": "thecolorgame",
+      "routes": [{ "pattern": "thecolorgame.byaidan.com", "custom_domain": true }],
       "d1_databases": [{
         "binding": "DB",
         "database_name": "color-vision-production",

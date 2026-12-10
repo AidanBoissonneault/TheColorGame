@@ -21,8 +21,9 @@ export async function command(page: Page, action: GameAction): Promise<RoomState
   expect(response.ok(), await response.text()).toBeTruthy();
   return (await response.json()).room;
 }
-export async function devices(browser: Browser, mobile = false) {
-  const hostContext = await browser.newContext();
+export async function devices(browser: Browser, mobile = false, hostMobile = false) {
+  const mobileOptions = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } as const;
+  const hostContext = await browser.newContext(hostMobile ? mobileOptions : {});
   const guestContext = await browser.newContext(mobile ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } : {});
   const host = await hostContext.newPage();
   const guest = await guestContext.newPage();
