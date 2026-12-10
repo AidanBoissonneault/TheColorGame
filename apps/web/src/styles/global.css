@@ -264,6 +264,10 @@ main { min-height: calc(100vh - 130px); }
 }
 
 @media (max-height: 500px) and (min-width: 701px) and (pointer: coarse) {
+  .phase-action-dock:has(.proof-action-dock) { display: grid; grid-template-columns: minmax(0, 1fr) 140px; gap: 8px; align-items: start; }
+  .proof-action-dock { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.3fr); align-items: start; }
+  .proof-action-dock .error-message { grid-column: 1 / -1; grid-row: 2; }
+  .proof-action-dock .proof-primary-actions { gap: 4px; }
   .room-app-shell > .room-main { padding-right: 16px; padding-left: 16px; }
   .lobby-screen.two-column { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
   .order-screen.two-column { grid-template-columns: minmax(0, 1fr) minmax(250px, .7fr); grid-template-rows: minmax(0, 1fr); }
