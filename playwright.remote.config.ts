@@ -1,8 +1,11 @@
-import { defineConfig } from '@playwright/test';
-import baseConfig from './playwright.config';
+import { defineConfig } from "@playwright/test";
+import baseConfig from "./playwright.config";
 
 const baseURL = process.env.GAME_BASE_URL;
-if (!baseURL) throw new Error('Set GAME_BASE_URL to the deployed game URL before running remote smoke tests.');
+if (!baseURL)
+  throw new Error(
+    "Set GAME_BASE_URL to the deployed game URL before running remote smoke tests.",
+  );
 
 const remoteConfig = defineConfig(baseConfig, {
   webServer: [],

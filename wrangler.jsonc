@@ -9,30 +9,40 @@
     "directory": "apps/web/dist",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*"]
+    "run_worker_first": ["/api/*"],
   },
-  "d1_databases": [{
-    "binding": "DB",
-    "database_name": "color-vision-development",
-    // wrangler dev and test scripts use a local emulator; no remote binding.
-    "database_id": "a610e59c-d480-4f30-8eed-fbab80baf661",
-    "migrations_dir": "migrations"
-  }],
-  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "RoomDurableObject" }] },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "color-vision-development",
+      // wrangler dev and test scripts use a local emulator; no remote binding.
+      "database_id": "a610e59c-d480-4f30-8eed-fbab80baf661",
+      "migrations_dir": "migrations",
+    },
+  ],
+  "durable_objects": {
+    "bindings": [{ "name": "ROOMS", "class_name": "RoomDurableObject" }],
+  },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["RoomDurableObject"] }],
   "observability": { "enabled": true, "traces": { "enabled": true } },
   "triggers": { "crons": ["17 4 * * *"] },
   "env": {
     "production": {
       "name": "thecolorgame",
-      "routes": [{ "pattern": "thecolorgame.byaidan.com", "custom_domain": true }],
-      "d1_databases": [{
-        "binding": "DB",
-        "database_name": "color-vision-production",
-        "database_id": "16d6e768-f1ad-4e85-9f62-64246d67cfe9",
-        "migrations_dir": "migrations"
-      }],
-      "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "RoomDurableObject" }] }
-    }
-  }
+      "routes": [
+        { "pattern": "thecolorgame.byaidan.com", "custom_domain": true },
+      ],
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "color-vision-production",
+          "database_id": "16d6e768-f1ad-4e85-9f62-64246d67cfe9",
+          "migrations_dir": "migrations",
+        },
+      ],
+      "durable_objects": {
+        "bindings": [{ "name": "ROOMS", "class_name": "RoomDurableObject" }],
+      },
+    },
+  },
 }

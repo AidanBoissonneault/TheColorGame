@@ -1,17 +1,17 @@
 @font-face {
-  font-family: 'Endless Boss Battle';
-  src: url('/fonts/endless-boss-battle.ttf') format('truetype');
+  font-family: "Endless Boss Battle";
+  src: url("/fonts/endless-boss-battle.ttf") format("truetype");
   font-display: swap;
 }
 
 :root {
   color-scheme: dark;
-  font-family: 'Endless Boss Battle', monospace;
+  font-family: "Endless Boss Battle", monospace;
   color: #f2f3f3;
   background: #141414;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
-  --font-display: 'Endless Boss Battle', monospace;
+  --font-display: "Endless Boss Battle", monospace;
   --ink: #f2f3f3;
   --muted: #aaa9a6;
   --line: #383838;

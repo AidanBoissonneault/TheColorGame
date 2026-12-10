@@ -1,39 +1,79 @@
-import { MAX_NEW_ARENA_SIZE, MIN_PATH_CELLS } from '../constants';
-import { ensure } from '../errors';
-import { cellKey } from '../geometry';
-import { COLOR_IDS } from '../palette';
-import { arenaSchema } from '../schemas';
-import type { Arena } from '../types';
-import { validatePieceLayout } from './placement';
+import { MAX_NEW_ARENA_SIZE, MIN_PATH_CELLS } from "../constants";
+import { ensure } from "../errors";
+import { cellKey } from "../geometry";
+import { COLOR_IDS } from "../palette";
+import { arenaSchema } from "../schemas";
+import type { Arena } from "../types";
+import { validatePieceLayout } from "./placement";
 
 export function validateArena(arena: Arena, playerCount: number): void {
   const result = arenaSchema.safeParse(arena);
-  ensure(result.success, 'INVALID_ARENA', result.success ? '' : (result.error.issues[0]?.message ?? 'Invalid arena.'));
-  ensure(Number.isInteger(playerCount) && playerCount >= 2 && playerCount <= 8, 'PLAYER_COUNT', 'A game needs 2–8 players.');
-  ensure(new Set(arena.cells.map(cellKey)).size === arena.cells.length, 'DUPLICATE_CELL', 'An arena cannot contain duplicate playable cells.');
-  ensure(arena.cells.every((cell) => cell.x < arena.width && cell.y < arena.height), 'OFF_MAP', 'Playable cells must fit inside the arena dimensions.');
+  ensure(
+    result.success,
+    "INVALID_ARENA",
+    result.success ? "" : (result.error.issues[0]?.message ?? "Invalid arena."),
+  );
+  ensure(
+    Number.isInteger(playerCount) && playerCount >= 2 && playerCount <= 8,
+    "PLAYER_COUNT",
+    "A game needs 2–8 players.",
+  );
+  ensure(
+    new Set(arena.cells.map(cellKey)).size === arena.cells.length,
+    "DUPLICATE_CELL",
+    "An arena cannot contain duplicate playable cells.",
+  );
+  ensure(
+    arena.cells.every((cell) => cell.x < arena.width && cell.y < arena.height),
+    "OFF_MAP",
+    "Playable cells must fit inside the arena dimensions.",
+  );
   validatePieceLayout(arena, arena.pieces);
   const required = 2 * playerCount - 1;
-  ensure(arena.cells.length - arena.pieces.length >= required, 'BOARD_CAPACITY', `Leave at least ${required} empty cells so every player can take one turn.`);
-  const remaining = COLOR_IDS.map((color) => 2 - arena.pieces.filter((piece) => piece.color === color).length);
-  ensure(remaining.reduce((sum, count) => sum + count, 0) >= required, 'INVENTORY_CAPACITY', 'Leave enough unused nodes for every player to take one turn.');
+  ensure(
+    arena.cells.length - arena.pieces.length >= required,
+    "BOARD_CAPACITY",
+    `Leave at least ${required} empty cells so every player can take one turn.`,
+  );
+  const remaining = COLOR_IDS.map(
+    (color) => 2 - arena.pieces.filter((piece) => piece.color === color).length,
+  );
+  ensure(
+    remaining.reduce((sum, count) => sum + count, 0) >= required,
+    "INVENTORY_CAPACITY",
+    "Leave enough unused nodes for every player to take one turn.",
+  );
   // Prefer the most abundant colors so scarce colors remain available for later pairs.
   // With at most two pieces per color, this constructs a valid opening cycle without
   // backtracking. Work is bounded by 8 turns over the fixed 16-color palette.
   for (let turn = 0; turn < playerCount; turn++) {
     remaining.sort((a, b) => b - a);
     const count = turn === 0 ? 1 : 2;
-    ensure(remaining[count - 1]! > 0, 'INVENTORY_CAPACITY', 'The available colors cannot support one turn per player.');
+    ensure(
+      remaining[count - 1]! > 0,
+      "INVENTORY_CAPACITY",
+      "The available colors cannot support one turn per player.",
+    );
     for (let index = 0; index < count; index++) remaining[index]!--;
   }
 }
 
 /** Validate a new shape-only submission while keeping legacy 32×32 snapshots valid. */
-export function validateArenaSubmission(arena: Arena, playerCount: number): void {
+export function validateArenaSubmission(
+  arena: Arena,
+  playerCount: number,
+): void {
   validateArena(arena, playerCount);
-  ensure(arena.width <= MAX_NEW_ARENA_SIZE && arena.height <= MAX_NEW_ARENA_SIZE,
-    'ARENA_TOO_LARGE', `New arenas must be no larger than ${MAX_NEW_ARENA_SIZE} × ${MAX_NEW_ARENA_SIZE}.`);
-  ensure(arena.pieces.length === 0, 'STARTING_PIECES', 'New arena submissions contain playable shape only; remove all starting nodes.');
+  ensure(
+    arena.width <= MAX_NEW_ARENA_SIZE && arena.height <= MAX_NEW_ARENA_SIZE,
+    "ARENA_TOO_LARGE",
+    `New arenas must be no larger than ${MAX_NEW_ARENA_SIZE} × ${MAX_NEW_ARENA_SIZE}.`,
+  );
+  ensure(
+    arena.pieces.length === 0,
+    "STARTING_PIECES",
+    "New arena submissions contain playable shape only; remove all starting nodes.",
+  );
 
   const cells = new Set(arena.cells.map(cellKey));
   const components: string[][] = [];
@@ -44,8 +84,13 @@ export function validateArenaSubmission(arena: Arena, playerCount: number): void
     cells.delete(first);
     while (pending.length > 0) {
       const key = pending.pop()!;
-      const [x, y] = key.split(',').map(Number) as [number, number];
-      for (const neighbor of [`${x + 1},${y}`, `${x - 1},${y}`, `${x},${y + 1}`, `${x},${y - 1}`]) {
+      const [x, y] = key.split(",").map(Number) as [number, number];
+      for (const neighbor of [
+        `${x + 1},${y}`,
+        `${x - 1},${y}`,
+        `${x},${y + 1}`,
+        `${x},${y - 1}`,
+      ]) {
         if (!cells.delete(neighbor)) continue;
         component.push(neighbor);
         pending.push(neighbor);
@@ -56,18 +101,29 @@ export function validateArenaSubmission(arena: Arena, playerCount: number): void
 
   const required = 2 * playerCount - 1;
   for (const [index, component] of components.entries()) {
-    ensure(component.length >= required, 'COMPONENT_CAPACITY',
-      `Connected region ${index + 1} needs at least ${required} playable cells for the opening cycle.`);
-    ensure(hasSimplePath(component, MIN_PATH_CELLS), 'COMPONENT_PATH',
-      `Connected region ${index + 1} must contain a simple path of at least ${MIN_PATH_CELLS} cells.`);
+    ensure(
+      component.length >= required,
+      "COMPONENT_CAPACITY",
+      `Connected region ${index + 1} needs at least ${required} playable cells for the opening cycle.`,
+    );
+    ensure(
+      hasSimplePath(component, MIN_PATH_CELLS),
+      "COMPONENT_PATH",
+      `Connected region ${index + 1} must contain a simple path of at least ${MIN_PATH_CELLS} cells.`,
+    );
   }
 }
 
 function hasSimplePath(component: string[], minimumLength: number): boolean {
   const cells = new Set(component);
   const neighbors = (key: string): string[] => {
-    const [x, y] = key.split(',').map(Number) as [number, number];
-    return [`${x + 1},${y}`, `${x - 1},${y}`, `${x},${y + 1}`, `${x},${y - 1}`].filter((next) => cells.has(next));
+    const [x, y] = key.split(",").map(Number) as [number, number];
+    return [
+      `${x + 1},${y}`,
+      `${x - 1},${y}`,
+      `${x},${y + 1}`,
+      `${x},${y - 1}`,
+    ].filter((next) => cells.has(next));
   };
   const adjacency = new Map(component.map((key) => [key, neighbors(key)]));
   const search = (key: string, visited: Set<string>): boolean => {

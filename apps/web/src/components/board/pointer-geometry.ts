@@ -1,13 +1,30 @@
-import type { Cell } from '@color-link/shared';
+import type { Cell } from "@color-link/shared";
 
-export type BoardRect = Pick<DOMRect, 'left' | 'top' | 'width' | 'height'>;
+export type BoardRect = Pick<DOMRect, "left" | "top" | "width" | "height">;
 
 /** Maps viewport coordinates into zero-based logical board coordinates. */
-export function cellAtPoint(x: number, y: number, rect: BoardRect, columns: number, rows: number): Cell | null {
-  if (rect.width <= 0 || rect.height <= 0 || x < rect.left || y < rect.top || x >= rect.left + rect.width || y >= rect.top + rect.height) return null;
+export function cellAtPoint(
+  x: number,
+  y: number,
+  rect: BoardRect,
+  columns: number,
+  rows: number,
+): Cell | null {
+  if (
+    rect.width <= 0 ||
+    rect.height <= 0 ||
+    x < rect.left ||
+    y < rect.top ||
+    x >= rect.left + rect.width ||
+    y >= rect.top + rect.height
+  )
+    return null;
   return {
-    x: Math.min(columns - 1, Math.floor((x - rect.left) / rect.width * columns)),
-    y: Math.min(rows - 1, Math.floor((y - rect.top) / rect.height * rows)),
+    x: Math.min(
+      columns - 1,
+      Math.floor(((x - rect.left) / rect.width) * columns),
+    ),
+    y: Math.min(rows - 1, Math.floor(((y - rect.top) / rect.height) * rows)),
   };
 }
 

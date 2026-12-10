@@ -1,37 +1,70 @@
-import { computed, ref, watch } from 'vue';
-import { arenaSchema, createSquareArena, validateArenaSubmission, type Arena, type Cell } from '@color-link/shared';
+import { computed, ref, watch } from "vue";
+import {
+  arenaSchema,
+  createSquareArena,
+  validateArenaSubmission,
+  type Arena,
+  type Cell,
+} from "@color-link/shared";
 
-type Stroke = { operation: 'add' | 'remove'; visited: Set<string>; before: Map<string, boolean> };
+type Stroke = {
+  operation: "add" | "remove";
+  visited: Set<string>;
+  before: Map<string, boolean>;
+};
 const cellKey = (cell: Cell) => `${cell.x},${cell.y}`;
 
 export function useArenaEditor(playerCount: () => number, storageKey?: string) {
-  const arena = ref<Arena>(createSquareArena(16, 'My arena'));
-  const migrationNotice = ref('');
+  const arena = ref<Arena>(createSquareArena(16, "My arena"));
+  const migrationNotice = ref("");
   const shapeStorageKey = storageKey ? `${storageKey}.shape-v2` : undefined;
   if (storageKey) {
     try {
       const versionedValue = localStorage.getItem(shapeStorageKey!);
-      const oldValue = versionedValue === null ? localStorage.getItem(storageKey) : null;
-      const parsed = arenaSchema.safeParse(JSON.parse(versionedValue ?? oldValue ?? 'null'));
-      if (parsed.success && parsed.data.width <= 16 && parsed.data.height <= 16) {
+      const oldValue =
+        versionedValue === null ? localStorage.getItem(storageKey) : null;
+      const parsed = arenaSchema.safeParse(
+        JSON.parse(versionedValue ?? oldValue ?? "null"),
+      );
+      if (
+        parsed.success &&
+        parsed.data.width <= 16 &&
+        parsed.data.height <= 16
+      ) {
         // Versioned drafts contain shape only. Migrate old local drafts by
         // retaining their <=16 shape and dropping only obsolete starting pieces.
         arena.value = { ...parsed.data, pieces: [] };
-      } else if (parsed.success && (parsed.data.width > 16 || parsed.data.height > 16)) {
-        migrationNotice.value = 'An older arena draft was larger than 16 × 16 and was left untouched. A new 16 × 16 draft is ready.';
+      } else if (
+        parsed.success &&
+        (parsed.data.width > 16 || parsed.data.height > 16)
+      ) {
+        migrationNotice.value =
+          "An older arena draft was larger than 16 × 16 and was left untouched. A new 16 × 16 draft is ready.";
       } else if (oldValue !== null) {
-        migrationNotice.value = 'An older arena draft could not be loaded. A new 16 × 16 draft is ready.';
+        migrationNotice.value =
+          "An older arena draft could not be loaded. A new 16 × 16 draft is ready.";
       }
     } catch {
-      migrationNotice.value = 'Saved drafts are unavailable. A new 16 × 16 draft is ready.';
+      migrationNotice.value =
+        "Saved drafts are unavailable. A new 16 × 16 draft is ready.";
     }
-    watch(arena, value => {
-      try { localStorage.setItem(shapeStorageKey!, JSON.stringify({ ...value, pieces: [] })); }
-      catch { /* Editing still works with storage disabled. */ }
-    }, { deep: true });
+    watch(
+      arena,
+      (value) => {
+        try {
+          localStorage.setItem(
+            shapeStorageKey!,
+            JSON.stringify({ ...value, pieces: [] }),
+          );
+        } catch {
+          /* Editing still works with storage disabled. */
+        }
+      },
+      { deep: true },
+    );
   }
 
-  const error = ref('');
+  const error = ref("");
   const canUndo = ref(false);
   const activeCells = computed(() => new Set(arena.value.cells.map(cellKey)));
   let activeStroke: Stroke | null = null;
@@ -40,62 +73,84 @@ export function useArenaEditor(playerCount: () => number, storageKey?: string) {
   function resize(size: number) {
     if (!Number.isInteger(size) || size < 1 || size > 16) return;
     arena.value = createSquareArena(size, arena.value.name);
-    error.value = '';
+    error.value = "";
     activeStroke = null;
     previousStroke = null;
     canUndo.value = false;
   }
   function saveBefore(cell: Cell) {
     const key = cellKey(cell);
-    if (!activeStroke!.before.has(key)) activeStroke!.before.set(key, activeCells.value.has(key));
+    if (!activeStroke!.before.has(key))
+      activeStroke!.before.set(key, activeCells.value.has(key));
   }
   function applyStrokeCell(cell: Cell) {
-    if (!activeStroke || cell.x < 0 || cell.y < 0 || cell.x >= arena.value.width || cell.y >= arena.value.height) return;
+    if (
+      !activeStroke ||
+      cell.x < 0 ||
+      cell.y < 0 ||
+      cell.x >= arena.value.width ||
+      cell.y >= arena.value.height
+    )
+      return;
     const key = cellKey(cell);
     if (activeStroke.visited.has(key)) return;
     activeStroke.visited.add(key);
     saveBefore(cell);
-    if (activeStroke.operation === 'add') {
+    if (activeStroke.operation === "add") {
       if (!activeCells.value.has(key)) arena.value.cells.push({ ...cell });
     } else {
-      arena.value.cells = arena.value.cells.filter(other => cellKey(other) !== key);
+      arena.value.cells = arena.value.cells.filter(
+        (other) => cellKey(other) !== key,
+      );
     }
     arena.value.pieces = [];
   }
   function beginShapeStroke(cell: Cell) {
-    error.value = '';
+    error.value = "";
     const key = cellKey(cell);
-    activeStroke = { operation: activeCells.value.has(key) ? 'remove' : 'add', visited: new Set(), before: new Map() };
+    activeStroke = {
+      operation: activeCells.value.has(key) ? "remove" : "add",
+      visited: new Set(),
+      before: new Map(),
+    };
     applyStrokeCell(cell);
   }
-  function moveShapeStroke(cell: Cell) { applyStrokeCell(cell); }
+  function moveShapeStroke(cell: Cell) {
+    applyStrokeCell(cell);
+  }
   function endShapeStroke() {
     if (!activeStroke) return;
-    previousStroke = activeStroke.before.size ? new Map(activeStroke.before) : null;
+    previousStroke = activeStroke.before.size
+      ? new Map(activeStroke.before)
+      : null;
     canUndo.value = previousStroke !== null;
     activeStroke = null;
     validate();
   }
   function restoreStroke(before: Map<string, boolean>) {
     for (const [key, wasActive] of before) {
-      const [x, y] = key.split(',').map(Number);
+      const [x, y] = key.split(",").map(Number);
       const cell = { x: x!, y: y! };
-      if (wasActive && !activeCells.value.has(key)) arena.value.cells.push(cell);
-      else if (!wasActive && activeCells.value.has(key)) arena.value.cells = arena.value.cells.filter(other => cellKey(other) !== key);
+      if (wasActive && !activeCells.value.has(key))
+        arena.value.cells.push(cell);
+      else if (!wasActive && activeCells.value.has(key))
+        arena.value.cells = arena.value.cells.filter(
+          (other) => cellKey(other) !== key,
+        );
     }
     arena.value.pieces = [];
   }
   function cancelShapeStroke() {
     if (activeStroke) restoreStroke(activeStroke.before);
     activeStroke = null;
-    error.value = '';
+    error.value = "";
   }
   function undoShapeStroke() {
     if (!previousStroke) return;
     restoreStroke(previousStroke);
     previousStroke = null;
     canUndo.value = false;
-    error.value = '';
+    error.value = "";
     validate();
   }
   function click(cell: Cell) {
@@ -105,12 +160,27 @@ export function useArenaEditor(playerCount: () => number, storageKey?: string) {
   function validate(): boolean {
     try {
       validateArenaSubmission({ ...arena.value, pieces: [] }, playerCount());
-      error.value = '';
+      error.value = "";
       return true;
     } catch (cause) {
-      error.value = cause instanceof Error ? cause.message : 'Check your arena.';
+      error.value =
+        cause instanceof Error ? cause.message : "Check your arena.";
       return false;
     }
   }
-  return { arena, error, migrationNotice, activeCells, canUndo, resize, click, beginShapeStroke, moveShapeStroke, endShapeStroke, cancelShapeStroke, undoShapeStroke, validate };
+  return {
+    arena,
+    error,
+    migrationNotice,
+    activeCells,
+    canUndo,
+    resize,
+    click,
+    beginShapeStroke,
+    moveShapeStroke,
+    endShapeStroke,
+    cancelShapeStroke,
+    undoShapeStroke,
+    validate,
+  };
 }

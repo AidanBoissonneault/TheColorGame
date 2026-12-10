@@ -1,46 +1,80 @@
-import { computed, ref } from 'vue';
-import type { GameAction, RoomState } from '@color-link/shared';
-import * as api from '../services/api';
-import { readSession, storeSession } from '../services/session';
-import { connectRoom, type LivePreview } from '../services/live-room';
-import { dispatchCommand } from '../services/setup-command';
+import { computed, ref } from "vue";
+import type { GameAction, RoomState } from "@color-link/shared";
+import * as api from "../services/api";
+import { readSession, storeSession } from "../services/session";
+import { connectRoom, type LivePreview } from "../services/live-room";
+import { dispatchCommand } from "../services/setup-command";
 
 const room = ref<RoomState | null>(null);
 const session = ref(readSession());
-const error = ref('');
+const error = ref("");
 const busy = ref(false);
-const connection = ref('Offline');
+const connection = ref("Offline");
 const preview = ref<LivePreview | null>(null);
 let stopLive: (() => void) | undefined;
 let initialized = false;
 
 function accept(next: RoomState) {
-  if (!room.value || room.value.id !== next.id || next.revision >= room.value.revision) {
+  if (
+    !room.value ||
+    room.value.id !== next.id ||
+    next.revision >= room.value.revision
+  ) {
     if (preview.value?.revision !== next.revision) preview.value = null;
     room.value = next;
   }
 }
 function attach(response: api.SessionResponse) {
-  session.value = { code: response.room.code, playerId: response.playerId, token: response.token, ...(response.viewer ? { viewer: true } : {}) };
+  session.value = {
+    code: response.room.code,
+    playerId: response.playerId,
+    token: response.token,
+    ...(response.viewer ? { viewer: true } : {}),
+  };
   storeSession(session.value);
   accept(response.room);
   stopLive?.();
-  stopLive = connectRoom(session.value, accept, value => { connection.value = value; }, value => {
-    if (!value || (value.revision === room.value?.revision && value.actorId === room.value?.currentPlayerId)) preview.value = value;
-  });
+  stopLive = connectRoom(
+    session.value,
+    accept,
+    (value) => {
+      connection.value = value;
+    },
+    (value) => {
+      if (
+        !value ||
+        (value.revision === room.value?.revision &&
+          value.actorId === room.value?.currentPlayerId)
+      )
+        preview.value = value;
+    },
+  );
 }
 async function run(task: () => Promise<void>): Promise<boolean> {
   if (busy.value) return false;
   busy.value = true;
-  error.value = '';
-  try { await task(); return true; }
-  catch (cause) {
-    error.value = cause instanceof Error ? cause.message : 'Something went wrong.';
-    if (cause instanceof api.ApiError && cause.status === 409 && session.value) {
-      try { accept((await api.loadRoom(session.value)).room); } catch { /* Keep the original useful error. */ }
+  error.value = "";
+  try {
+    await task();
+    return true;
+  } catch (cause) {
+    error.value =
+      cause instanceof Error ? cause.message : "Something went wrong.";
+    if (
+      cause instanceof api.ApiError &&
+      cause.status === 409 &&
+      session.value
+    ) {
+      try {
+        accept((await api.loadRoom(session.value)).room);
+      } catch {
+        /* Keep the original useful error. */
+      }
     }
     return false;
-  } finally { busy.value = false; }
+  } finally {
+    busy.value = false;
+  }
 }
 
 export function useRoom() {
@@ -50,26 +84,72 @@ export function useRoom() {
     if (!session.value) return;
     await run(async () => {
       const existing = session.value!;
-      try { const { room } = await api.loadRoom(existing); attach({ room, playerId: existing.playerId, token: existing.token, viewer: existing.viewer }); }
-      catch (cause) { if (cause instanceof api.ApiError && [401, 403, 404].includes(cause.status)) { storeSession(null); session.value = null; } throw cause; }
+      try {
+        const { room } = await api.loadRoom(existing);
+        attach({
+          room,
+          playerId: existing.playerId,
+          token: existing.token,
+          viewer: existing.viewer,
+        });
+      } catch (cause) {
+        if (
+          cause instanceof api.ApiError &&
+          [401, 403, 404].includes(cause.status)
+        ) {
+          storeSession(null);
+          session.value = null;
+        }
+        throw cause;
+      }
     });
   }
-  const command = (action: GameAction) => run(async () => {
-    if (!room.value || !session.value) throw new Error('Join a room first.');
-    if (session.value.viewer) throw new Error('This screen is watching. Join as a player to play.');
-    await dispatchCommand(session.value, room.value, action, accept);
-  });
+  const command = (action: GameAction) =>
+    run(async () => {
+      if (!room.value || !session.value) throw new Error("Join a room first.");
+      if (session.value.viewer)
+        throw new Error("This screen is watching. Join as a player to play.");
+      await dispatchCommand(session.value, room.value, action, accept);
+    });
   function leave() {
-    stopLive?.(); stopLive = undefined; room.value = null; session.value = null; storeSession(null); connection.value = 'Offline'; error.value = '';
+    stopLive?.();
+    stopLive = undefined;
+    room.value = null;
+    session.value = null;
+    storeSession(null);
+    connection.value = "Offline";
+    error.value = "";
   }
   return {
-    room, session, busy, error, connection, preview,
-    me: computed(() => room.value?.players.find(player => player.id === session.value?.playerId)),
+    room,
+    session,
+    busy,
+    error,
+    connection,
+    preview,
+    me: computed(() =>
+      room.value?.players.find(
+        (player) => player.id === session.value?.playerId,
+      ),
+    ),
     isHost: computed(() => room.value?.hostId === session.value?.playerId),
-    isMyTurn: computed(() => room.value?.currentPlayerId === session.value?.playerId),
-    create: (name: string) => run(async () => { attach(await api.createRoom(name)); }),
-    join: (code: string, name: string) => run(async () => { attach(await api.joinRoom(code.trim().toUpperCase(), name)); }),
-    watchRoom: (code: string) => run(async () => { attach(await api.watchRoom(code.trim().toUpperCase())); }),
-    command, restore, leave,
+    isMyTurn: computed(
+      () => room.value?.currentPlayerId === session.value?.playerId,
+    ),
+    create: (name: string) =>
+      run(async () => {
+        attach(await api.createRoom(name));
+      }),
+    join: (code: string, name: string) =>
+      run(async () => {
+        attach(await api.joinRoom(code.trim().toUpperCase(), name));
+      }),
+    watchRoom: (code: string) =>
+      run(async () => {
+        attach(await api.watchRoom(code.trim().toUpperCase()));
+      }),
+    command,
+    restore,
+    leave,
   };
 }

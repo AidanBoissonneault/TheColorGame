@@ -1,5 +1,10 @@
-export interface Cell { x: number; y: number }
-export interface Piece extends Cell { color: string }
+export interface Cell {
+  x: number;
+  y: number;
+}
+export interface Piece extends Cell {
+  color: string;
+}
 export interface Arena {
   name: string;
   width: number;
@@ -14,10 +19,26 @@ export interface Player {
   ready: boolean;
   eliminated: boolean;
 }
-export interface ProofPath { color: string; cells: Cell[] }
-export interface Proof { partners: Piece[]; paths: ProofPath[] }
-export interface Challenge { challengerId: string; defenderId: string }
-export type Phase = 'lobby' | 'arena_submission' | 'order_choice' | 'playing' | 'proof' | 'recovery' | 'finished';
+export interface ProofPath {
+  color: string;
+  cells: Cell[];
+}
+export interface Proof {
+  partners: Piece[];
+  paths: ProofPath[];
+}
+export interface Challenge {
+  challengerId: string;
+  defenderId: string;
+}
+export type Phase =
+  | "lobby"
+  | "arena_submission"
+  | "order_choice"
+  | "playing"
+  | "proof"
+  | "recovery"
+  | "finished";
 export interface RoomState {
   id: string;
   code: string;
@@ -43,17 +64,21 @@ export interface RoomState {
   initialPlayerCount: number;
 }
 export type GameAction =
-  | { type: 'play_again' }
-  | { type: 'leave_room' }
-  | { type: 'ready'; ready: boolean }
-  | { type: 'start' }
-  | { type: 'submit_arena'; arena: Arena | null }
-  | { type: 'choose_order'; firstPlayerId: string }
-  | { type: 'place'; pieces: Piece[] }
-  | { type: 'challenge' }
-  | { type: 'save_proof'; proof: Proof }
-  | { type: 'submit_proof'; proof: Proof }
-  | { type: 'recover'; cells: Cell[] }
-  | { type: 'forfeit' };
-export interface Command { commandId: string; expectedRevision: number; action: GameAction }
+  | { type: "play_again" }
+  | { type: "leave_room" }
+  | { type: "ready"; ready: boolean }
+  | { type: "start" }
+  | { type: "submit_arena"; arena: Arena | null }
+  | { type: "choose_order"; firstPlayerId: string }
+  | { type: "place"; pieces: Piece[] }
+  | { type: "challenge" }
+  | { type: "save_proof"; proof: Proof }
+  | { type: "submit_proof"; proof: Proof }
+  | { type: "recover"; cells: Cell[] }
+  | { type: "forfeit" };
+export interface Command {
+  commandId: string;
+  expectedRevision: number;
+  action: GameAction;
+}
 export type RandomInt = (maxExclusive: number) => number;

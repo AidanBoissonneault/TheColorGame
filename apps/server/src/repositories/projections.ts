@@ -1,38 +1,93 @@
-import type { RoomState } from '@color-link/shared';
+import type { RoomState } from "@color-link/shared";
 
 // Each projection is committed in the same batch as the authoritative snapshot/event.
 // JSON table functions keep statement counts bounded for 32x32 boards.
-export function projectionStatements(db: D1Database, state: RoomState, previous?: RoomState): D1PreparedStatement[] {
+export function projectionStatements(
+  db: D1Database,
+  state: RoomState,
+  previous?: RoomState,
+): D1PreparedStatement[] {
   const json = JSON.stringify(state);
   const statements = [
-    db.prepare('DELETE FROM room_players WHERE room_id = ?').bind(state.id),
-    db.prepare(`INSERT INTO room_players(room_id,player_id,seat,ready,eliminated)
+    db.prepare("DELETE FROM room_players WHERE room_id = ?").bind(state.id),
+    db
+      .prepare(
+        `INSERT INTO room_players(room_id,player_id,seat,ready,eliminated)
       SELECT ?,json_extract(value,'$.id'),json_extract(value,'$.seat'),json_extract(value,'$.ready'),json_extract(value,'$.eliminated')
-      FROM json_each(?,'$.players')`).bind(state.id, json),
-    db.prepare(`INSERT INTO rounds(id,room_id,phase,turn_number,current_player_id,previous_player_id,chooser_id,deadline,winner_id,arena_json,order_json,initial_player_count)
+      FROM json_each(?,'$.players')`,
+      )
+      .bind(state.id, json),
+    db
+      .prepare(
+        `INSERT INTO rounds(id,room_id,phase,turn_number,current_player_id,previous_player_id,chooser_id,deadline,winner_id,arena_json,order_json,initial_player_count)
       VALUES (?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET phase=excluded.phase,turn_number=excluded.turn_number,
       current_player_id=excluded.current_player_id,previous_player_id=excluded.previous_player_id,chooser_id=excluded.chooser_id,
-      deadline=excluded.deadline,winner_id=excluded.winner_id,arena_json=excluded.arena_json,order_json=excluded.order_json,initial_player_count=excluded.initial_player_count`)
-      .bind(state.id, state.id, state.phase, state.turnNumber, state.currentPlayerId, state.previousPlayerId,
-        state.chooserId, state.deadline, state.winnerId, state.arena ? JSON.stringify(state.arena) : null, JSON.stringify(state.order), state.initialPlayerCount),
+      deadline=excluded.deadline,winner_id=excluded.winner_id,arena_json=excluded.arena_json,order_json=excluded.order_json,initial_player_count=excluded.initial_player_count`,
+      )
+      .bind(
+        state.id,
+        state.id,
+        state.phase,
+        state.turnNumber,
+        state.currentPlayerId,
+        state.previousPlayerId,
+        state.chooserId,
+        state.deadline,
+        state.winnerId,
+        state.arena ? JSON.stringify(state.arena) : null,
+        JSON.stringify(state.order),
+        state.initialPlayerCount,
+      ),
   ];
   // Remove pieces before replacing geometry to satisfy the composite FK.
-  statements.push(db.prepare('DELETE FROM round_pieces WHERE round_id = ?').bind(state.id));
-  if (!previous || JSON.stringify(previous.arena) !== JSON.stringify(state.arena)) {
+  statements.push(
+    db.prepare("DELETE FROM round_pieces WHERE round_id = ?").bind(state.id),
+  );
+  if (
+    !previous ||
+    JSON.stringify(previous.arena) !== JSON.stringify(state.arena)
+  ) {
     statements.push(
-      db.prepare('DELETE FROM round_cells WHERE round_id = ?').bind(state.id),
-      db.prepare(`INSERT INTO round_cells(round_id,x,y)
-        SELECT ?,json_extract(value,'$.x'),json_extract(value,'$.y') FROM json_each(?,'$.arena.cells')`).bind(state.id, json),
+      db.prepare("DELETE FROM round_cells WHERE round_id = ?").bind(state.id),
+      db
+        .prepare(
+          `INSERT INTO round_cells(round_id,x,y)
+        SELECT ?,json_extract(value,'$.x'),json_extract(value,'$.y') FROM json_each(?,'$.arena.cells')`,
+        )
+        .bind(state.id, json),
     );
   }
-  statements.push(db.prepare(`INSERT INTO round_pieces(round_id,x,y,color)
-    SELECT ?,json_extract(value,'$.x'),json_extract(value,'$.y'),json_extract(value,'$.color') FROM json_each(?,'$.pieces')`).bind(state.id, json));
-  if (!previous || JSON.stringify(previous.submissions) !== JSON.stringify(state.submissions)) {
+  statements.push(
+    db
+      .prepare(
+        `INSERT INTO round_pieces(round_id,x,y,color)
+    SELECT ?,json_extract(value,'$.x'),json_extract(value,'$.y'),json_extract(value,'$.color') FROM json_each(?,'$.pieces')`,
+      )
+      .bind(state.id, json),
+  );
+  if (
+    !previous ||
+    JSON.stringify(previous.submissions) !== JSON.stringify(state.submissions)
+  ) {
     // A player's submission becomes immutable once setup leaves arena_submission.
-    statements.push(db.prepare('DELETE FROM arena_submissions WHERE room_id = ?').bind(state.id));
+    statements.push(
+      db
+        .prepare("DELETE FROM arena_submissions WHERE room_id = ?")
+        .bind(state.id),
+    );
     for (const [playerId, arena] of Object.entries(state.submissions)) {
-      statements.push(db.prepare('INSERT INTO arena_submissions(room_id,player_id,skipped,arena_json) VALUES (?,?,?,?)')
-        .bind(state.id, playerId, arena === null ? 1 : 0, arena === null ? null : JSON.stringify(arena)));
+      statements.push(
+        db
+          .prepare(
+            "INSERT INTO arena_submissions(room_id,player_id,skipped,arena_json) VALUES (?,?,?,?)",
+          )
+          .bind(
+            state.id,
+            playerId,
+            arena === null ? 1 : 0,
+            arena === null ? null : JSON.stringify(arena),
+          ),
+      );
     }
   }
   return statements;

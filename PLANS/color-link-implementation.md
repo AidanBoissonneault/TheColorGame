@@ -50,12 +50,12 @@ Do not automatically reject a structurally valid placement because a solver dete
 
 Every player submits an arena or explicitly skips. Selection runs on the server after all participants respond.
 
-| Submissions | Arena played | Player who decides turn order |
-| --- | --- | --- |
-| At least two players submit | One submitted arena, selected uniformly at random | A non-owner selected uniformly; with exactly two submissions, the other submitter |
-| One player submits and one skips in a two-player game | The submitted arena | The player who skipped |
-| One player submits and multiple others skip | The submitted arena | One skipper, selected uniformly at random |
-| Everyone skips | A generated, fully playable square board with a randomly selected side length greater than 8 and at most 32 | A participant selected uniformly at random |
+| Submissions                                           | Arena played                                                                                                | Player who decides turn order                                                     |
+| ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| At least two players submit                           | One submitted arena, selected uniformly at random                                                           | A non-owner selected uniformly; with exactly two submissions, the other submitter |
+| One player submits and one skips in a two-player game | The submitted arena                                                                                         | The player who skipped                                                            |
+| One player submits and multiple others skip           | The submitted arena                                                                                         | One skipper, selected uniformly at random                                         |
+| Everyone skips                                        | A generated, fully playable square board with a randomly selected side length greater than 8 and at most 32 | A participant selected uniformly at random                                        |
 
 For the all-skip case, interpret the size range as integer side lengths 9 through 32, sampled uniformly, unless a restricted set of standard sizes is later specified. Record the generated board size and chooser in D1. Selecting a skipper selects the order chooser, not a different arena.
 
@@ -93,14 +93,14 @@ The selected chooser explicitly chooses the opening player. Remaining players ke
 
 ## Architecture
 
-| Component | Responsibility |
-| --- | --- |
-| Vue + Vite + TypeScript | Lobby, arena editor, board interaction, proof drawing and results |
-| Worker Static Assets | Serve the compiled Vue SPA |
-| Hono Worker API | Sessions, room and arena APIs, authenticated game commands |
+| Component                   | Responsibility                                                                                  |
+| --------------------------- | ----------------------------------------------------------------------------------------------- |
+| Vue + Vite + TypeScript     | Lobby, arena editor, board interaction, proof drawing and results                               |
+| Worker Static Assets        | Serve the compiled Vue SPA                                                                      |
+| Hono Worker API             | Sessions, room and arena APIs, authenticated game commands                                      |
 | One Durable Object per room | Serialize commands, coordinate turns, manage WebSocket connections and schedule deadline checks |
-| D1 | Authoritative application and round records, history and recovery |
-| Shared TypeScript package | Input schemas, geometry helpers, pure game rules, proof validation and protocol types |
+| D1                          | Authoritative application and round records, history and recovery                               |
+| Shared TypeScript package   | Input schemas, geometry helpers, pure game rules, proof validation and protocol types           |
 
 Suggested workspace:
 
@@ -128,18 +128,18 @@ References:
 
 Create a dedicated D1 database and define the application's tables through versioned SQL migrations. “New schema” is implemented as this application's database and table definitions, rather than assuming PostgreSQL-style schema namespaces. Migrations `0001_initial`, `0002_proof_geometry`, and `0003_retention_indexes` are applied locally and to both remote D1 databases.
 
-| Tables | Purpose |
-| --- | --- |
-| `players`, `sessions` | Player identity and reconnect credentials; store credential hashes |
-| Future `arenas`, `arena_versions` | Optional reusable cross-room arena library; currently editor drafts stay on the device and immutable submissions are stored below |
-| `rooms`, `room_players` | Room code, host, settings, membership, seat order and readiness |
-| `arena_submissions` | Each player's submitted arena version or explicit skip |
-| `rounds`, `room_players` | One elimination game per room: arena snapshot, phases, deadlines, turn and player elimination state |
-| `round_cells`, `round_pieces` | Immutable round geometry and current placed pieces |
-| `turns` | Actor, placement/removal details, timing and outcome |
-| `challenges`, `proof_attempts`, `proof_paths`, `proof_path_cells`, `proof_partners` | Defender/challenger, proof edits, ordered path cells, temporary partners and validation outcomes |
-| `round_events` | Ordered durable action history for replay and reconnects |
-| `command_receipts` | Idempotency keys, payload identity and committed command results |
+| Tables                                                                              | Purpose                                                                                                                           |
+| ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `players`, `sessions`                                                               | Player identity and reconnect credentials; store credential hashes                                                                |
+| Future `arenas`, `arena_versions`                                                   | Optional reusable cross-room arena library; currently editor drafts stay on the device and immutable submissions are stored below |
+| `rooms`, `room_players`                                                             | Room code, host, settings, membership, seat order and readiness                                                                   |
+| `arena_submissions`                                                                 | Each player's submitted arena version or explicit skip                                                                            |
+| `rounds`, `room_players`                                                            | One elimination game per room: arena snapshot, phases, deadlines, turn and player elimination state                               |
+| `round_cells`, `round_pieces`                                                       | Immutable round geometry and current placed pieces                                                                                |
+| `turns`                                                                             | Actor, placement/removal details, timing and outcome                                                                              |
+| `challenges`, `proof_attempts`, `proof_paths`, `proof_path_cells`, `proof_partners` | Defender/challenger, proof edits, ordered path cells, temporary partners and validation outcomes                                  |
+| `round_events`                                                                      | Ordered durable action history for replay and reconnects                                                                          |
+| `command_receipts`                                                                  | Idempotency keys, payload identity and committed command results                                                                  |
 
 Store the selected arena's immutable snapshot so subsequent editor changes cannot modify an existing round. Record arena selection, eligible chooser pool, selected chooser, generated board size when applicable, and chosen order on the server. Persist these once so reconnects or retries cannot reroll the arena or order chooser.
 

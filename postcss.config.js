@@ -1,3 +1,3 @@
-import nesting from 'postcss-nesting';
+import nesting from "postcss-nesting";
 
 export default { plugins: [nesting()] };

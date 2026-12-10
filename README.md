@@ -108,10 +108,10 @@ PostCSS nesting is configured in `postcss.config.js`. Global styles and small re
 
 Migrations `0001_initial`, `0002_proof_geometry`, and `0003_retention_indexes` are applied to the local D1 emulator and both remote databases:
 
-| Target | D1 database | Worker / route / status |
-| --- | --- | --- |
-| Development | `color-vision-development` | Default `wrangler.jsonc` bindings; local `wrangler dev` uses an emulator |
-| Production | `color-vision-production` | Worker `thecolorgame`, deployed at [https://thecolorgame.byaidan.com](https://thecolorgame.byaidan.com); version `051db629-a328-41f1-841a-b4853351c481` |
+| Target      | D1 database                | Worker / route / status                                                                                                                                 |
+| ----------- | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Development | `color-vision-development` | Default `wrangler.jsonc` bindings; local `wrangler dev` uses an emulator                                                                                |
+| Production  | `color-vision-production`  | Worker `thecolorgame`, deployed at [https://thecolorgame.byaidan.com](https://thecolorgame.byaidan.com); version `051db629-a328-41f1-841a-b4853351c481` |
 
 Production deployment and custom domain are verified. Migration `0004_viewer_sessions.sql` is also applied to the production D1 database. The Worker uses the required lowercase name `thecolorgame`. Public multiplayer and shared-viewer smoke tests passed 2/2 without local servers; the site root, `/api/health`, `/privacy`, and `/terms` returned HTTP 200, and a finished test room was verified in remote D1. The scheduled cleanup runs at 04:17 UTC (`17 4 * * *`).
 
