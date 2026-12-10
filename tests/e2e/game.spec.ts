@@ -16,6 +16,7 @@ test('two separate devices play live, reconnect, challenge and forfeit', async (
     await host.getByTestId('skip-arena').click();
     await guest.getByTestId('skip-arena').click();
     const hostId = (await session(host)).playerId;
+    await expect.poll(async () => (await snapshot(host)).phase).toBe('order_choice');
     const selected = await snapshot(host);
     const chooser = selected.chooserId === hostId ? host : guest;
     await chooser.getByTestId(`choose-first-${hostId}`).click();

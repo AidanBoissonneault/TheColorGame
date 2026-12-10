@@ -1,6 +1,6 @@
 # Mobile and editor QoL implementation plan
 
-Status: confirmed implementation plan. The existing Vue/Hono/D1/RoomDO game is deployed at https://thecolorgame.byaidan.com. Commit this plan before implementation; release only after the verification gate below.
+Status: completed and deployed at https://thecolorgame.byaidan.com. The verification gate below passed.
 
 ## Confirmed rules
 
@@ -80,4 +80,7 @@ Each milestone gets its focused test gate before the next begins; keep the produ
 
 - Plan committed in `04d490d`; concurrent token-work boundary recorded in `f047baf`.
 - Shared submission validation and room-wide forfeit lifecycle committed in `5ae61ae`. Shared tests: 70 passed. Workers/D1 integration tests: 19 passed.
-- Frontend gestures, single-viewport mobile controls, and browser regression coverage are in development. Production has not been updated for this QoL iteration.
+- Frontend gestures and single-viewport mobile controls committed in `1214cb8`, preserving the concurrent 16-color/pixel-token changes. Type checking, 130 Vitest tests, and 19 Workers/D1 integration tests pass.
+- Browser regression coverage and landscape proof-control fix committed in `41713f3`. All 17 Playwright tests pass, including full-board/no-scroll/touch-target checks in editor, placement, proof, and recovery at 320 × 568, 390 × 844, and 844 × 390. Landscape proof controls use a horizontal arrangement so the board retains usable height.
+- Published production version `4c17a0e1-6c49-4da0-b9fc-0dc62c6386ca`. Public two-device gameplay, reconnect, challenge, and forfeit smoke test passed. Home, health, privacy, and terms returned HTTP 200. Public smoke coverage also identified a test-only arena-selection timing race; its chooser lookup now waits for the server's order-choice phase.
+- No D1 migration was needed. Concurrent token changes were preserved. Physical-device testing remains outside the browser-emulation verification performed here.

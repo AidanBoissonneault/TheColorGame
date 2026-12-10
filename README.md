@@ -1,6 +1,6 @@
 # The Color Game ByAidan
 
-A multiplayer-first Color Link game for 2–8 players, built with a Vue SPA, a Hono API on Cloudflare Workers, D1 persistence, and a Durable Object per room for ordered commands and WebSocket updates. The interface uses a stripped-back dark arcade style. Vivid OKLCH accent colors on buttons, headings, and panels vary by page refresh; the fixed 26-color game palette stays identical across clients. Tokens and proof-picker chips show matching colors without visible IDs. Create and Join cards sit side by side on desktop and stack on mobile, with Rules below them.
+A multiplayer-first Color Link game for 2–8 players, built with a Vue SPA, a Hono API on Cloudflare Workers, D1 persistence, and a Durable Object per room for ordered commands and WebSocket updates. The interface uses a stripped-back dark arcade style. Vivid OKLCH accent colors on buttons, headings, and panels vary by page refresh; the fixed 16-color game palette stays identical across clients. Tokens and proof-picker chips show matching colors without visible IDs. Create and Join cards sit side by side on desktop and stack on mobile, with Rules below them.
 
 ## Run locally
 
@@ -20,8 +20,9 @@ Everyone marks ready, then the host starts arena submission. Each player submits
 ## Rules implemented
 
 - Two to eight players; eight-player room handling is covered by Workers integration tests, and three-device gameplay is covered by browser tests.
-- Arena editor up to 32 × 32 with small-board presets, holes, and starting tokens.
-- Fixed 26-color palette, with two tokens per color including arena starting tokens.
+- Shape-only arena editor up to 16 × 16. Drag from an existing square to erase, or an empty square to add; undo restores the last stroke. New arenas start without tokens.
+- Disconnected regions are allowed when each independently supports a six-cell path and a complete opening cycle for the active players.
+- Fixed 16-color palette, with two tokens per color.
 - Opening turn places one token; later turns place two of different colors.
 - Three minutes per placement turn; recovery and its following placement share this deadline.
 - Declare impossible on your turn to challenge the preceding mover. The defender gets five minutes to prove all represented colors.
@@ -31,8 +32,11 @@ Everyone marks ready, then the host starts arena submission. Each player submits
 - Every nonfinal elimination in a game that started with more than two players gives the next player an optional zero-to-four-token removal action. Starting tokens can be removed, and removed colors return to inventory.
 - One remaining player wins. The same board remains in play after eliminations.
 - Structural placement validation does not solve the puzzle or prevent an impossible position from being played.
+- Players can withdraw from the lobby or forfeit during any active setup/game phase. Lobby hosts are replaced automatically; a selected arena is preserved when its owner leaves.
+- Draw proof paths with a continuous mouse or touch drag. Crossing another path removes that entire path; other colors' endpoints remain blocked. Tokens support drag-and-drop and select-then-tap placement.
+- Mobile editor/game screens show the full board without zoom, with the current turn at top left, controls at the bottom, and a token-picker overlay. Existing larger stored boards remain readable and playable.
 
-With two submitted arenas, select one at random and let the other player choose order. With one arena and any number of skips, choose an order chooser from the skippers. If everyone skips, generate a square board with a uniformly random side length from 9 through 32 and select a random chooser. For multiple submissions in a larger lobby, select an arena randomly and select a chooser from players other than its owner.
+With two submitted arenas, select one at random and let the other player choose order. With one arena and any number of skips, choose an order chooser from the skippers. If everyone skips, generate a square board with a uniformly random side length from 9 through 16 and select a random chooser. For multiple submissions in a larger lobby, select an arena randomly and select a chooser from players other than its owner.
 
 When no two-token placement is available, the player can still challenge a preceding move or forfeit; there is no automatic win for filling the board. Disconnects preserve seats and do not stop the server deadline. Setup has no automatic timeout; an abandoned setup can be replaced with a new room.
 
@@ -40,7 +44,7 @@ When no two-token placement is available, the player can still challenge a prece
 
 ```text
 apps/web/src/
-  components/     Reusable board, poker tokens/palette, panels, game controls and replay
+  components/     Reusable board, pixel tokens/palette, panels, game controls and replay
   composables/    Arena editing, placement, proof, room and countdown state
   services/       API, reconnecting WebSockets and device session persistence
   views/          Thin screens selected by room phase
@@ -92,7 +96,7 @@ npm run check           # All of the above
 
 Playwright builds the SPA and starts a local Worker on `http://localhost:8788`, with its own D1 storage in `.wrangler/e2e`. It does not use the development server or remote D1. Traces, screenshots and reports are ignored by Git. The editor/game screenshot is written into the test's output directory for visual inspection.
 
-Release verification passed: 104 Vitest tests, 15 Workers integration tests, eight Playwright browser tests, and type checking. Desktop menu, 390 px mobile menu and proof views were visually inspected; viewport and touch checks at 320 px and 390 px showed no overflow. Browser emulation covered two-device guest gameplay, reconnect, challenge and forfeit; this does not claim testing on physical phones.
+QoL release verification passed: 130 Vitest tests, 19 Workers integration tests, 17 Playwright browser tests, type checking, and the production build. Editor, placement, proof, and recovery fit at 320 × 568, 390 × 844, and 844 × 390 with full boards, no document scrolling, and primary controls at least 44 px high. Landscape proof controls were visually inspected. Browser tests cover continuous touch strokes, path replacement, token drops, multiplayer forfeits, reconnect, and replay; physical phones have not been tested.
 
 PostCSS nesting is configured in `postcss.config.js`. Global styles and small reusable Vue components keep repeated CSS and markup limited.
 
@@ -103,7 +107,7 @@ Migrations `0001_initial`, `0002_proof_geometry`, and `0003_retention_indexes` a
 | Target | D1 database | Worker / route / status |
 | --- | --- | --- |
 | Development | `color-vision-development` | Default `wrangler.jsonc` bindings; local `wrangler dev` uses an emulator |
-| Production | `color-vision-production` | Worker `thecolorgame`, deployed at [https://thecolorgame.byaidan.com](https://thecolorgame.byaidan.com); version `df8f12aa-f44a-4a05-a3fe-b2094ffea148` |
+| Production | `color-vision-production` | Worker `thecolorgame`, deployed at [https://thecolorgame.byaidan.com](https://thecolorgame.byaidan.com); version `4c17a0e1-6c49-4da0-b9fc-0dc62c6386ca` |
 
 Production deployment and custom domain are verified. The Worker uses the required lowercase name `thecolorgame`. A public smoke test passed 1/1 without local servers; the site root, `/api/health`, `/privacy`, and `/terms` returned HTTP 200, and a finished test room was verified in remote D1. The scheduled cleanup runs at 04:17 UTC (`17 4 * * *`).
 
