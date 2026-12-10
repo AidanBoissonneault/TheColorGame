@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { useLivePreview } from '../../composables/useLivePreview';
-import { PALETTE } from '@color-link/shared';
+import { PALETTE, colorHex } from '@color-link/shared';
 import { useRoom } from '../../composables/useRoom';
 import { usePlacement } from '../../composables/usePlacement';
 import { useCompactLayout } from '../../composables/useCompactLayout';
@@ -10,7 +10,7 @@ import TokenPicker from './TokenPicker.vue';
 import GameBoard from '../board/GameBoard.vue';
 
 const compact = useCompactLayout();
-const { room, command, busy, isMyTurn, preview } = useRoom();
+const { room, command, busy, isMyTurn, preview, me } = useRoom();
 const { color, draft, error, required, pieces, counts, click, dropToken, validate, reset } = usePlacement(room);
 const available = computed(() => PALETTE.filter(item => (counts.value[item.id] ?? 0) < 2 && !draft.value.some(piece => piece.color === item.id)).map(item => item.id));
 const shownPieces = computed(() => isMyTurn.value ? pieces.value : [...(room.value?.pieces ?? []), ...(preview.value?.pieces ?? [])]);
@@ -31,12 +31,14 @@ async function commit() { if (validate() && await command({ type: 'place', piece
             <div class="placement-token-state"><TokenPicker v-model="color" topbar :ids="available" :counts="counts" :disabled="busy" drag-to-board /><p class="small">{{ draft.length }} / {{ required }} placed</p></div>
             <p v-if="error" class="error-message placement-error" role="alert">{{ error }}</p>
             <div class="placement-actions" data-testid="placement-actions">
-              <button class="button primary" data-testid="commit-turn" :disabled="busy || draft.length !== required" @click="commit" :aria-label="compact ? 'Confirm turn' : undefined">{{ compact ? '✓' : 'Confirm turn' }}</button>
+              <button class="button secondary" data-testid="clear-draft" :disabled="busy || !draft.length" @click="reset">Clear</button>
+              <button class="button primary" data-testid="commit-turn" :style="{ '--selected-token-color': colorHex(color) }" :disabled="busy || draft.length !== required" @click="commit" :aria-label="compact ? 'Confirm turn' : undefined">{{ compact ? '✓' : 'Confirm turn' }}</button>
             </div>
           </div>
         </Teleport>
-      <Teleport to="#topbar-tools" :disabled="!compact"><details class="turn-tools" :open="!compact"><summary aria-label="Turn options">•••</summary><div class="turn-tools-menu" @click="compact && ($event.target as Element).closest('button:not(:disabled)') && ($event.currentTarget as Element).closest('details')?.removeAttribute('open')"><button class="button secondary" data-testid="clear-draft" :disabled="busy || !draft.length" @click="reset">Clear draft</button><button class="button warning" data-testid="challenge" :disabled="busy || !room.previousPlayerId" @click="command({ type: 'challenge' })">Challenge</button></div></details></Teleport>
+
       </template>
+      <Teleport to="#phase-action-dock" :disabled="!compact"><button v-if="!me?.eliminated" class="button warning challenge-action" data-testid="challenge" :disabled="busy || !room.previousPlayerId || room.previousPlayerId === me?.id" @click="command({ type: 'challenge' })">Challenge</button></Teleport>
       <div class="notice small phase-instructions">Connect matching colors with paths of at least 6 cells. Paths may never cross or share a tile.</div>
     </ArcadePanel>
   </div>

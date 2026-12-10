@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 import { PALETTE, type Arena, type Cell, type Piece } from '@color-link/shared';
 import { cellAtPoint, orthogonalCellsBetween } from './pointer-geometry';
 import { TOKEN_DRAG_START_EVENT, type TokenDragStartDetail } from '../../services/token-drag';
+import { useCompactLayout } from '../../composables/useCompactLayout';
 
 const props = withDefaults(defineProps<{
   arena: Arena;
@@ -25,6 +26,9 @@ const emit = defineEmits<{
   'token-drop': [drop: { color: string; cell: Cell | null }];
 }>();
 
+const compact = useCompactLayout();
+const pathMask = `path-mask-${useId()}`;
+const inMobileOptions = computed(() => compact.value && !!document.getElementById('topbar-view'));
 const stage = ref<HTMLElement>();
 const grid = ref<HTMLElement>();
 const scrollBox = ref<HTMLElement>();
@@ -227,23 +231,25 @@ watch(() => [props.interactive, props.tokenDrops], ([interactive, tokenDrops]) =
 
 <template>
   <div class="board-container">
-    <div class="board-toolbar">
-      <span class="muted">{{ arena.cells.length }} tiles</span><button class="button quiet view-toggle" data-testid="corner-view" :aria-pressed="corner" @click="corner = !corner">{{ corner ? 'Corner view' : 'Overhead' }}</button>
+    <div class="board-toolbar" :class="{ 'toolbar-moved': inMobileOptions }">
+      <span class="muted">{{ arena.cells.length }} tiles</span><Teleport to="#topbar-view" :disabled="!inMobileOptions"><button class="button quiet view-toggle" data-testid="corner-view" :aria-pressed="corner" @click="corner = !corner">{{ corner ? 'Corner view' : 'Overhead' }}</button></Teleport>
     </div>
     <div ref="scrollBox" class="board-scroll" :class="{ 'corner-view': corner }">
       <div ref="stage" class="board-stage" :class="{ 'gesture-board': interactive && gestures }" :style="{ '--columns': bounds.width, '--rows': bounds.height, '--cell-size': `${cellSize}px` }" data-testid="board-stage" @pointerdown="pointerDown" @pointermove="pointerMove" @pointerup="pointerUp" @pointercancel="pointerCancel" @lostpointercapture="lostCapture">
         <div ref="grid" class="checkerboard" role="group" aria-label="Arena board" data-testid="game-board-grid">
-          <button v-for="cell in cells" :key="key(cell)" type="button" class="board-cell" :class="{ dark: (cell.x + cell.y) % 2 === 1, inactive: !active.has(key(cell)), selected: selectedCells.has(key(cell)), 'show-inactive': showInactive }" :disabled="!interactive || (!showInactive && !active.has(key(cell)) && !gestures)" :aria-label="`Cell ${cell.x + 1}, ${cell.y + 1}${piecesByCell.get(key(cell)) ? `, color ${piecesByCell.get(key(cell))!.color}` : ''}${!active.has(key(cell)) ? ', outside arena' : ''}`" :data-testid="`board-cell-${cell.x}-${cell.y}`" :data-cell-x="cell.x" :data-cell-y="cell.y" @click="cellClick($event, cell)">
-            <Transition name="node"><span v-if="piecesByCell.has(key(cell))" :key="piecesByCell.get(key(cell))!.color" class="board-piece" :data-color="piecesByCell.get(key(cell))!.color" :style="{ '--piece-color': colors.get(piecesByCell.get(key(cell))!.color) }" aria-hidden="true"><template v-if="corner"><span class="piece-face piece-front"></span><span class="piece-face piece-right"></span><span class="piece-face piece-top"></span></template></span></Transition>
+          <button v-for="cell in cells" :key="key(cell)" type="button" class="board-cell" :class="{ dark: (cell.x + cell.y) % 2 === 1, inactive: !active.has(key(cell)), selected: selectedCells.has(key(cell)), 'show-inactive': showInactive, 'exposed-bottom': !active.has(key({ x: cell.x, y: cell.y + 1 })), 'exposed-right': !active.has(key({ x: cell.x + 1, y: cell.y })) }" :disabled="!interactive || (!showInactive && !active.has(key(cell)) && !gestures)" :aria-label="`Cell ${cell.x + 1}, ${cell.y + 1}${piecesByCell.get(key(cell)) ? `, color ${piecesByCell.get(key(cell))!.color}` : ''}${!active.has(key(cell)) ? ', outside arena' : ''}`" :data-testid="`board-cell-${cell.x}-${cell.y}`" :data-cell-x="cell.x" :data-cell-y="cell.y" @click="cellClick($event, cell)">
+            <Transition name="node"><span v-if="piecesByCell.has(key(cell))" :key="piecesByCell.get(key(cell))!.color" class="board-piece" :data-color="piecesByCell.get(key(cell))!.color" :style="{ '--piece-color': colors.get(piecesByCell.get(key(cell))!.color) }" aria-hidden="true"><template v-if="corner"><span v-for="layer in 8" :key="layer" class="piece-layer" :style="{ '--layer': layer }"></span><span class="piece-face piece-top"></span></template></span></Transition>
             <span v-if="tokenPreview?.cell && key(tokenPreview.cell) === key(cell)" class="token-drop-preview" :class="{ invalid: !active.has(key(cell)) }" :style="{ '--piece-color': colors.get(tokenPreview.color) }" aria-hidden="true"></span>
             <span v-else-if="showInactive && !active.has(key(cell))" class="inactive-marker" aria-hidden="true">·</span>
           </button>
         </div>
         <svg class="path-overlay" :viewBox="`${bounds.x} ${bounds.y} ${bounds.width} ${bounds.height}`" preserveAspectRatio="none" aria-label="Connection paths">
-          <polyline class="path-shadow" v-for="path in paths" :key="`shadow-${path.color}`" :points="path.cells.map(cell => `${cell.x + .5},${cell.y + .59}`).join(' ')" stroke="#09272b" fill="none" stroke-width="0.27" stroke-linecap="round" stroke-linejoin="round" />
+          <defs><mask :id="pathMask" maskUnits="userSpaceOnUse" :x="bounds.x" :y="bounds.y" :width="bounds.width" :height="bounds.height"><rect :x="bounds.x" :y="bounds.y" :width="bounds.width" :height="bounds.height" fill="white" /><circle v-for="piece in pieces" :key="key(piece)" :cx="piece.x + .5" :cy="piece.y + .5" r=".36" fill="black" /></mask></defs>
+          <g :mask="`url(#${pathMask})`"><polyline class="path-shadow" v-for="path in paths" :key="`shadow-${path.color}`" :points="path.cells.map(cell => `${cell.x + .5},${cell.y + .59}`).join(' ')" :stroke="`color-mix(in srgb, ${colors.get(path.color)}, black 55%)`" fill="none" stroke-width="0.27" stroke-linecap="round" stroke-linejoin="round" />
           <polyline class="path-rail" v-for="path in paths" :key="path.color" :points="path.cells.map(cell => `${cell.x + .5},${cell.y + .5}`).join(' ')" :stroke="colors.get(path.color)" fill="none" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round" />
           <g v-for="path in paths" :key="`highlights-${path.color}`" :style="{ color: colors.get(path.color) }">
             <line v-for="(cell, index) in path.cells.slice(1)" :key="`${cell.x},${cell.y}`" class="path-highlight" :x1="path.cells[index]!.x + .5" :y1="path.cells[index]!.y + .5" :x2="cell.x + .5" :y2="cell.y + .5" pathLength="1" stroke-width="0.06" stroke-linecap="round" />
+          </g>
           </g>
         </svg>
       </div>

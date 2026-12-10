@@ -6,20 +6,20 @@
 
 :root {
   color-scheme: dark;
-  font-family: 'Segoe UI', system-ui, sans-serif;
+  font-family: 'Endless Boss Battle', monospace;
   color: #f2f3f3;
-  background: #121416;
+  background: #141414;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   --font-display: 'Endless Boss Battle', monospace;
   --ink: #f2f3f3;
-  --muted: #a8afb6;
-  --line: #373c42;
-  --panel: #191c20;
-  --cyan: #61dded;
-  --lime: #cef071;
-  --coral: #ff8c7d;
-  --yellow: #ffda78;
+  --muted: #aaa9a6;
+  --line: #383838;
+  --panel: #202020;
+  --cyan: #00b9ef;
+  --lime: #42dc55;
+  --coral: #ff453a;
+  --yellow: #ffd400;
   --accent: var(--cyan);
   --accent-shadow: #27727d;
   --radius: 3px;

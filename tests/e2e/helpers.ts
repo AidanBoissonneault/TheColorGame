@@ -27,6 +27,7 @@ function contextOptions(mobile = false) {
 export const forfeitButton = (page: Page) => page.getByTestId('forfeit');
 export const confirmForfeitButton = (page: Page) => page.getByTestId('confirm-forfeit');
 export async function forfeitAndConfirm(page: Page) {
+  if (!await forfeitButton(page).isVisible()) await page.getByLabel('Game options').click();
   await forfeitButton(page).click();
   await expect(confirmForfeitButton(page)).toBeInViewport({ ratio: 1 });
   await confirmForfeitButton(page).click();
@@ -213,6 +214,6 @@ export async function setupArena(host: Page, guest: Page, arena: Arena | null) {
 export async function turnTool(page: Page, id: string) {
   const button = page.getByTestId(id);
   await expect(button).toBeAttached();
-  if (!await button.isVisible()) await page.locator('#topbar-tools .turn-tools > summary').click();
+  if (!await button.isVisible()) await page.getByLabel('Game options').click();
   await button.click();
 }

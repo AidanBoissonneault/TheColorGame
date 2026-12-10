@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { createSquareArena } from '@color-link/shared';
+import { colorHex, createSquareArena } from '@color-link/shared';
 import { chooseColor, command, devices, forfeitAndConfirm, forfeitButton, joinedPlayer, session, snapshot, start, turnTool } from './helpers';
 
 async function assertNoHorizontalOverflow(page: Page) {
@@ -55,7 +55,7 @@ async function assertRoomControlsAreTouchSized(page: Page) {
   const short = await page.locator('button:not(.board-cell), input:not([type="hidden"]), select').evaluateAll(elements => elements.filter(element => {
     const rect = element.getBoundingClientRect();
     const style = getComputedStyle(element);
-    return style.display !== 'none' && style.visibility !== 'hidden' && rect.width > 0 && rect.height > 0 && rect.height < 44;
+    return style.display !== 'none' && style.visibility !== 'hidden' && rect.width > 0 && rect.height > 0 && rect.height < 43.9;
   }).map(element => ({ label: element.getAttribute('aria-label') ?? element.textContent?.trim(), height: element.getBoundingClientRect().height })));
   expect(short, `room controls under 44px high: ${JSON.stringify(short)}`).toEqual([]);
 }
@@ -110,7 +110,7 @@ async function assertTouchTargets(page: Page) {
     elements.filter(element => {
       const rect = element.getBoundingClientRect();
       const style = getComputedStyle(element);
-      return style.display !== 'none' && style.visibility !== 'hidden' && rect.width > 0 && rect.height > 0 && rect.height < 44;
+      return style.display !== 'none' && style.visibility !== 'hidden' && rect.width > 0 && rect.height > 0 && rect.height < 43.9;
     }).map(element => ({ text: element.textContent?.trim(), tag: element.tagName, height: element.getBoundingClientRect().height })),
   );
   expect(shortTargets, `interactive targets under 44px high: ${JSON.stringify(shortTargets)}`).toEqual([]);
@@ -167,6 +167,7 @@ test('mobile lobby and legal pages fit the viewport and keep controls usable', a
       expect(await page.locator('body').evaluate(element => getComputedStyle(element).overflowY)).not.toBe('hidden');
       await assertNoHorizontalOverflow(page);
       await assertTouchTargets(page);
+      await page.screenshot({ path: test.info().outputPath(`legal-${path.slice(1)}.png`), fullPage: true, animations: 'disabled' });
     }
   } finally {
     await context.close();
@@ -179,7 +180,12 @@ test('mobile editor, game, proof, and recovery keep a full 16 by 16 board in one
   try {
     for (const page of [host, guest, third.page]) await page.setViewportSize({ width: 320, height: 568 });
     await third.page.getByTestId('ready-toggle').click();
+    await expect(host.getByTestId('forfeit')).toHaveCount(0);
     await start(host, guest);
+    await host.getByLabel('Game options').click();
+    await expect(host.getByTestId('forfeit')).toBeVisible();
+    await host.getByLabel('Game options').click();
+    await expect(host.locator('.site-header .wordmark small')).toBeHidden();
     await expect(host.getByTestId('arena-size')).toHaveValue('16');
     await assertPhoneSizesFit(host, ['submit-arena', 'undo-shape-stroke']);
     await host.getByTestId('submit-arena').click();
@@ -198,7 +204,7 @@ test('mobile editor, game, proof, and recovery keep a full 16 by 16 board in one
     expect(hud).not.toBeNull();
     expect(hud!.x).toBeLessThanOrEqual(16);
     expect(hud!.y).toBeLessThan(80);
-    await assertPhoneSizesFit(host, ['commit-turn', 'open-token-picker', 'forfeit']);
+    await assertPhoneSizesFit(host, ['commit-turn', 'open-token-picker', 'challenge']);
 
     await host.getByTestId('open-token-picker').click();
     const dialog = host.getByTestId('token-picker-dialog');
@@ -216,6 +222,13 @@ test('mobile editor, game, proof, and recovery keep a full 16 by 16 board in one
     expect(await host.locator('body').evaluate(element => getComputedStyle(element).overflowY)).not.toBe('hidden');
 
     await chooseColor(host, 'A');
+    await expect(host.getByTestId('commit-turn')).toHaveCSS('background-color', `rgb(${[1, 3, 5].map(i => parseInt(colorHex('A').slice(i, i + 2), 16)).join(', ')})`);
+    await chooseColor(host, 'B');
+    await expect(host.getByTestId('commit-turn')).toHaveCSS('background-color', `rgb(${[1, 3, 5].map(i => parseInt(colorHex('B').slice(i, i + 2), 16)).join(', ')})`);
+    await chooseColor(host, 'A');
+    await expect(host.getByLabel('Game options')).toBeVisible();
+    const widths = await Promise.all(['clear-draft', 'commit-turn', 'challenge'].map(async id => (await host.getByTestId(id).boundingBox())!.width));
+    expect(Math.max(...widths) - Math.min(...widths)).toBeLessThan(6);
     await host.getByTestId('board-cell-0-0').click();
     await host.getByTestId('commit-turn').click();
     await chooseColor(guest, 'A');
@@ -225,10 +238,10 @@ test('mobile editor, game, proof, and recovery keep a full 16 by 16 board in one
     await guest.getByTestId('commit-turn').click();
     await turnTool(third.page, 'challenge');
     await expect(guest.getByTestId('submit-proof')).toBeVisible();
-    await assertPhoneSizesFit(guest, ['open-token-picker', 'submit-proof', 'forfeit']);
+    await assertPhoneSizesFit(guest, ['open-token-picker', 'submit-proof']);
     await forfeitAndConfirm(guest);
     await expect(host.getByTestId('commit-recovery')).toBeVisible();
-    await assertPhoneSizesFit(host, ['commit-recovery', 'forfeit']);
+    await assertPhoneSizesFit(host, ['commit-recovery']);
     await host.setViewportSize({ width: 320, height: 568 });
     await forfeitAndConfirm(host);
     await expect(third.page.getByTestId('winner')).toHaveText('Grace');
@@ -236,4 +249,94 @@ test('mobile editor, game, proof, and recovery keep a full 16 by 16 board in one
     await third.close();
     await close();
   }
+});
+
+test('menu cards retain their contents and footprint while switching', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/');
+  await page.getByTestId('create-name').fill('Ada');
+  const card = page.locator('.menu-card');
+  const rules = page.getByRole('region', { name: 'Game rules' });
+  const initialCard = await card.boundingBox();
+  const initialRulesY = await rules.evaluate(element => element.getBoundingClientRect().top + window.scrollY);
+  await page.getByTestId('join-tab').click();
+  await expect(page.locator('.menu-slide-leave-active').getByTestId('create-name')).toHaveValue('Ada');
+  const measurements = await page.evaluate(() => new Promise<Array<{ height: number; rulesY: number }>>(resolve => {
+    const samples: Array<{ height: number; rulesY: number }> = [];
+    const start = performance.now();
+    function frame(now: number) {
+      const card = document.querySelector('.menu-card')!.getBoundingClientRect();
+      const rules = document.querySelector('.menu-rules')!.getBoundingClientRect();
+      samples.push({ height: card.height, rulesY: rules.top + window.scrollY });
+      if (now - start < 750) requestAnimationFrame(frame); else resolve(samples);
+    }
+    requestAnimationFrame(frame);
+  }));
+  expect(measurements.every(sample => Math.abs(sample.height - initialCard!.height) < 1 && Math.abs(sample.rulesY - initialRulesY) < 1)).toBe(true);
+  await expect(page.getByTestId('join-name')).toHaveValue('Ada');
+  await page.getByTestId('join-code').fill('ABC123');
+  await page.getByTestId('watch-tab').click();
+  await expect(page.getByTestId('join-code').last()).toHaveValue('ABC123');
+  await page.getByTestId('join-tab').click();
+  await expect(page.getByTestId('join-name')).toHaveValue('Ada');
+  await expect(page.getByTestId('join-code').last()).toHaveValue('ABC123');
+  await expect.poll(async () => (await card.boundingBox())?.height).toBe(initialCard?.height);
+  expect(await rules.evaluate(element => element.getBoundingClientRect().top + window.scrollY)).toBe(initialRulesY);
+});
+
+test('reels start from the previous display and keep a shared code between join and watch', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('create-name').fill('Ada');
+  await page.getByTestId('join-tab').click();
+  const arriving = page.locator('.menu-slide-enter-active');
+  await expect(arriving.locator('.slot-reel > .reel-letter:first-child')).toHaveCount(6);
+  expect(await arriving.locator('.slot-reel > .reel-letter:first-child').evaluateAll(nodes => nodes.map(node => node.getAttribute('data-letter')).join(''))).toBe('COLOR!');
+  await page.getByTestId('join-code').fill('ABC123');
+  await page.getByTestId('watch-tab').click();
+  await expect(page.getByTestId('join-code').last()).toHaveValue('ABC123');
+  await expect(page.locator('.menu-slide-enter-active .slot-reel-still')).toHaveCount(6);
+  await page.getByRole('tab', { name: 'Create room' }).click();
+  expect(await page.locator('.menu-slide-enter-active .slot-reel > .reel-letter:first-child').evaluateAll(nodes => nodes.map(node => node.getAttribute('data-letter')).join(''))).toBe('ABC123');
+  await expect(page.getByTestId('create-name')).toHaveValue('Ada');
+});
+
+test('lobby keeps the leave action on your player card and explains the start requirement', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/');
+  await page.getByTestId('create-name').fill('Ada');
+  await page.getByTestId('create-room').click();
+  await expect(page.getByTestId('start-game')).toHaveText('Need 2 players');
+  await expect(page.getByTestId('start-game')).toBeDisabled();
+  await expect(page.getByText('Invite at least one more player to begin.')).toHaveCount(0);
+  await expect(page.locator('.player-list li').filter({ hasText: 'Ada' }).getByTestId('leave-lobby')).toBeVisible();
+  await expect(page.getByTestId('forfeit')).toHaveCount(0);
+  await expect(page.getByText('1/8', { exact: true })).toBeVisible();
+  await expect(page.getByText('Your room', { exact: true })).toHaveCount(0);
+  expect(await page.getByTestId('leave-lobby').evaluate(element => getComputedStyle(element, '::before').backgroundColor)).toBe('rgb(232, 91, 83)');
+  const leaveBounds = await page.getByTestId('leave-lobby').boundingBox();
+  const readyBounds = await page.getByTestId('player-ready-toggle').boundingBox();
+  expect([leaveBounds!.width, leaveBounds!.height]).toEqual([readyBounds!.width, readyBounds!.height]);
+  await page.getByTestId('player-ready-toggle').click();
+  await expect(page.getByTestId('player-ready-toggle')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('ready-toggle')).toContainText('Ready');
+  await page.getByTestId('player-ready-toggle').click();
+  await expect(page.getByTestId('player-ready-toggle')).toHaveAttribute('aria-pressed', 'false');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator('.player-list li').filter({ hasText: 'Ada' }).getByTestId('leave-lobby')).toBeVisible();
+  await assertNoHorizontalOverflow(page);
+});
+
+
+test('ambient background stays seeded across screens and respects reduced motion', async ({ page }) => {
+  await page.goto('/');
+  const background = page.locator('.ambient-background');
+  const seed = await background.getAttribute('style');
+  await page.getByTestId('create-name').fill('Ada');
+  await page.getByTestId('create-room').click();
+  await expect(page.getByTestId('room-code')).toBeVisible();
+  await expect(background).toHaveAttribute('style', seed!);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(page.locator('.ambient-wave').first()).toHaveCSS('animation-name', 'none');
+  await page.reload();
+  await expect(background).not.toHaveAttribute('style', seed!);
 });

@@ -57,6 +57,13 @@ export function useProof(room: Ref<RoomState | null>) {
     if (!activePathStroke) return;
     error.value = '';
     extendPath(activePathStroke.color, cell);
+    const current = draft.value.paths.find(path => path.color === activePathStroke!.color);
+    for (const oldPath of activePathStroke.snapshot.paths) {
+      if (oldPath.color === activePathStroke.color || draft.value.paths.some(path => path.color === oldPath.color)) continue;
+      if (!oldPath.cells.some(oldCell => current?.cells.some(newCell => sameCell(oldCell, newCell)))) {
+        draft.value.paths.push(copy({ partners: [], paths: [oldPath] }).paths[0]!);
+      }
+    }
   }
   function endPathStroke() { activePathStroke = null; }
   function cancelPathStroke() {

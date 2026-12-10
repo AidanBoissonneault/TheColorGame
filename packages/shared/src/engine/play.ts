@@ -9,7 +9,7 @@ import { nextActivePlayer } from './state';
 
 export function applyPlayAction(state: RoomState, actorId: string, action: GameAction, now: number): void {
   ensure(state.arena, 'NO_ARENA', 'The arena has not been selected.');
-  ensure(actorId === state.currentPlayerId, 'NOT_YOUR_TURN', 'Wait for your turn.');
+  if (action.type !== 'challenge') ensure(actorId === state.currentPlayerId, 'NOT_YOUR_TURN', 'Wait for your turn.');
   switch (action.type) {
     case 'place':
       ensure(state.phase === 'playing', 'WRONG_PHASE', 'Nodes can only be placed during a placement turn.');

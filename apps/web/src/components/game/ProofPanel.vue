@@ -10,13 +10,12 @@ import TokenPicker from './TokenPicker.vue';
 import GameBoard from '../board/GameBoard.vue';
 const { room, session, command, busy, preview } = useRoom();
 const compact = useCompactLayout();
-const { draft, color, mode, error, dirty, pieces, represented, counts, click, beginPathStroke, movePathStroke, endPathStroke, cancelPathStroke, dropPartner, clearColor, reset, validate } = useProof(room);
+const { draft, color, mode, error, pieces, represented, counts, click, beginPathStroke, movePathStroke, endPathStroke, cancelPathStroke, dropPartner, clearColor, reset, validate } = useProof(room);
 const defending = computed(() => room.value?.challenge?.defenderId === session.value?.playerId);
 const shownProof = computed(() => defending.value ? draft.value : preview.value?.proof ?? room.value?.proof);
 const shownPieces = computed(() => defending.value ? pieces.value : [...(room.value?.pieces ?? []), ...(shownProof.value?.partners ?? [])]);
 const available = computed(() => mode.value === 'path' ? represented.value : represented.value.filter(id => (counts.value[id] ?? 0) < 2));
 useLivePreview(() => defending.value && room.value?.phase === 'proof', () => ({ proof: draft.value }));
-async function save() { if (await command({ type: 'save_proof', proof: draft.value })) dirty.value = false; }
 async function submit() { if (validate()) await command({ type: 'submit_proof', proof: draft.value }); }
 </script>
 <template>
@@ -27,8 +26,9 @@ async function submit() { if (validate()) await command({ type: 'submit_proof', 
         <p class="muted phase-instructions">Place missing partners, then draw each path tile by tile. Every path needs at least 6 cells. Your rival sees your proof as you draw.</p>
         <Teleport to="#phase-action-dock" :disabled="!compact">
           <div class="phase-dock-content proof-action-dock" data-testid="phase-controls">
-            <TokenPicker v-model="color" topbar :ids="available" :disabled="busy" drag-to-board />
-            <Teleport to="#topbar-tools" :disabled="!compact"><details class="turn-tools" :open="!compact"><summary aria-label="Proof options">•••</summary><div class="turn-tools-menu" @click="compact && ($event.target as Element).closest('button:not(:disabled)') && ($event.currentTarget as Element).closest('details')?.removeAttribute('open')"><div class="segmented proof-tools" role="group" aria-label="Proof tool"><button :aria-pressed="mode === 'path'" data-testid="draw-path" @click="mode = 'path'">Draw path</button><button :aria-pressed="mode === 'partner'" data-testid="place-partner" @click="mode = 'partner'">Place partner</button></div><button class="button secondary" data-testid="save-proof" :disabled="busy" @click="save">Save checkpoint</button><button class="button quiet" @click="clearColor">Clear path</button><button class="button quiet" @click="reset">Reset proof</button></div></details></Teleport>
+            <TokenPicker v-model="color" :ids="available" :disabled="busy" drag-to-board />
+            <div class="segmented proof-tools" role="group" aria-label="Proof tool"><button :aria-pressed="mode === 'path'" data-testid="draw-path" @click="mode = 'path'">Draw path</button><button :aria-pressed="mode === 'partner'" data-testid="place-partner" @click="mode = 'partner'">Place partner</button></div>
+            <button class="button quiet" @click="clearColor">Clear path</button><button class="button quiet" @click="reset">Reset proof</button>
             <p v-if="error" class="error-message" role="alert">{{ error }}</p>
             <div class="proof-primary-actions"><button class="button primary" data-testid="submit-proof" :disabled="busy" @click="submit" :aria-label="compact ? 'Submit proof' : undefined">{{ compact ? '✓' : 'Submit proof' }}</button></div>
           </div>

@@ -287,28 +287,34 @@ describe('multiplayer elimination and recovery', () => {
     expect(state.currentPlayerId).toBe('p1');
     expect(state.deadline).toBe(before.deadline);
   });
-  it('does not interrupt a proof when an uninvolved player forfeits', () => {
+  it('permits only the defender to forfeit during a challenge', () => {
     const before = challenged(3);
-    const state = action(before, 'p3', { type: 'forfeit' });
-    expect(state.phase).toBe('proof');
-    expect(state.challenge).toEqual(before.challenge);
-    expect(state.deadline).toBe(before.deadline);
-    expect(state.currentPlayerId).toBe('p1');
-    expect(action(state, 'p1', { type: 'submit_proof', proof }).winnerId).toBe('p1');
+    expect(() => action(before, 'p3', { type: 'forfeit' })).toThrow('Only the defending player');
+    expect(() => action(before, 'p2', { type: 'forfeit' })).toThrow('Only the defending player');
+    const state = action(before, 'p1', { type: 'forfeit' });
+    expect(state.currentPlayerId).toBe('p3');
+    expect(state.phase).toBe('recovery');
+    expect(state.challenge).toBeNull();
+    expect(state.players[0]!.eliminated).toBe(true);
   });
-  it('handles either challenge participant forfeiting', () => {
-    const defenderForfeit = action(challenged(3), 'p1', { type: 'forfeit' });
-    expect(defenderForfeit.currentPlayerId).toBe('p3');
-    expect(defenderForfeit.phase).toBe('recovery');
-    expect(defenderForfeit.challenge).toBeNull();
-    expect(defenderForfeit.deadline).toBe(NOW + TURN_DURATION_MS);
-    expect(defenderForfeit.players[0]!.eliminated).toBe(true);
-    const challengerForfeit = action(challenged(3), 'p2', { type: 'forfeit' });
-    expect(challengerForfeit.currentPlayerId).toBe('p3');
-    expect(challengerForfeit.phase).toBe('recovery');
-    expect(challengerForfeit.challenge).toBeNull();
-    expect(challengerForfeit.deadline).toBe(NOW + TURN_DURATION_MS);
-    expect(challengerForfeit.players[1]!.eliminated).toBe(true);
+  it('allows a waiting player to challenge the previous move', () => {
+    let state = playing(3);
+    state = action(state, 'p1', { type: 'place', pieces: [{ x: 0, y: 0, color: 'A' }] });
+    state = action(state, 'p3', { type: 'challenge' });
+    expect(state.challenge).toEqual({ challengerId: 'p3', defenderId: 'p1' });
+    expect(() => action(state, 'p2', { type: 'challenge' })).toThrow();
+  });
+  it('returns remaining players to a fresh lobby and permits eliminated players to restart', () => {
+    const finished = action(playing(3), 'p1', { type: 'forfeit' });
+    const result = action(finished, 'p2', { type: 'forfeit' });
+    const left = action(result, 'p3', { type: 'leave_room' });
+    const again = action(left, 'p1', { type: 'play_again' });
+    expect(again.phase).toBe('lobby');
+    expect(again.players.map(player => player.id)).toEqual(['p1', 'p2']);
+    expect(again.players.every(player => !player.eliminated && !player.ready)).toBe(true);
+    expect(again.arena).toBeNull();
+    expect(again.pieces).toEqual([]);
+    expect(again.revision).toBe(left.revision + 1);
   });
   it('continues to exactly one survivor and never grants recovery after final elimination', () => {
     let state = playing(3);

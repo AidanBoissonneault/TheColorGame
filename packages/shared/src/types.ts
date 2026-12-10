@@ -43,6 +43,8 @@ export interface RoomState {
   initialPlayerCount: number;
 }
 export type GameAction =
+  | { type: 'play_again' }
+  | { type: 'leave_room' }
   | { type: 'ready'; ready: boolean }
   | { type: 'start' }
   | { type: 'submit_arena'; arena: Arena | null }

@@ -1,4 +1,5 @@
 import { TURN_DURATION_MS } from '../constants';
+import { ensure } from '../errors';
 import type { RandomInt, RoomState } from '../types';
 import { replaceChooser, selectArena } from './selection';
 import { activePlayers, nextActivePlayer } from './state';
@@ -35,8 +36,7 @@ export function eliminatePlayer(state: RoomState, loserId: string, now: number, 
 export function forfeitPlayer(state: RoomState, actorId: string, now: number, randomInt: RandomInt): void {
   const challenge = state.challenge;
   const phase = state.phase;
-  const isUninvolvedProofPlayer = phase === 'proof' && challenge
-    && actorId !== challenge.challengerId && actorId !== challenge.defenderId;
+  if (phase === 'proof') ensure(actorId === challenge?.defenderId, 'CHALLENGE_IN_PROGRESS', 'Only the defending player may forfeit during a challenge.');
 
   const player = state.players.find((candidate) => candidate.id === actorId)!;
 
@@ -67,14 +67,6 @@ export function forfeitPlayer(state: RoomState, actorId: string, now: number, ra
     if (actorId === state.chooserId) replaceChooser(state, randomInt);
     return;
   }
-  if (isUninvolvedProofPlayer) {
-    // Do not cancel or extend another pair's in-progress proof when a third player leaves.
-    player.eliminated = true;
-    const remaining = activePlayers(state);
-    if (remaining.length <= 1) finishRoom(state, remaining[0]?.id ?? null);
-    return;
-  }
-
   if (phase === 'proof') {
     eliminatePlayer(state, actorId, now, challenge?.challengerId ?? state.currentPlayerId ?? actorId);
     return;

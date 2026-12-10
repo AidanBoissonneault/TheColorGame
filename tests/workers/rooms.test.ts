@@ -55,6 +55,20 @@ beforeAll(async () => { await applyD1Migrations(env.DB, env.TEST_MIGRATIONS); })
 beforeEach(async () => { await env.DB.prepare('DELETE FROM rate_limits').run(); });
 
 describe('Worker, room coordinator and D1', () => {
+  it('persists a rematch and retains the players who remain', async () => {
+    const { host, guest } = await playing(createSquareArena(6));
+    const finished = await command(host, { type: 'forfeit' });
+    expect(finished.phase).toBe('finished');
+    const lobby = await command(host, { type: 'play_again' });
+    expect(lobby.phase).toBe('lobby');
+    expect(lobby.players).toHaveLength(2);
+    expect(lobby.players.every(player => !player.eliminated)).toBe(true);
+    expect(await snapshot(guest)).toEqual(lobby);
+    const left = await command(guest, { type: 'leave_room' });
+    expect(left.players.map(player => player.id)).toEqual([host.playerId]);
+    expect(await snapshot(host)).toEqual(left);
+  });
+
   it('admits a read-only shared screen to full or running rooms without taking a seat', async () => {
     const host = await create();
     for (let index = 1; index < 8; index++) await join(host, `Player ${index + 1}`);

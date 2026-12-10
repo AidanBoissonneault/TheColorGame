@@ -157,10 +157,7 @@ test('draws a valid proof through normal gameplay using continuous touch strokes
     await chooseColor(guest, 'B');
     await touchDragCells(guest, [{ x: 0, y: 1 }, { x: 5, y: 1 }]);
     await expect(guest.locator('.path-overlay .path-rail')).toHaveCount(2);
-    await turnTool(guest, 'save-proof');
     await expect(host.getByTestId('board-cell-5-1').locator('[data-color="B"]')).toBeVisible();
-    await guest.reload();
-    await expect(guest.locator('.path-overlay .path-rail')).toHaveCount(2);
     await guest.getByTestId('submit-proof').click();
     await expect(host.getByTestId('winner')).toHaveText('Lin');
     await expect(guest.getByTestId('winner')).toHaveText('Lin');
@@ -276,13 +273,15 @@ test('lobby withdrawal reassigns host without awarding a winner and admits a rep
   let replacement: Awaited<ReturnType<typeof joinedPlayer>> | undefined;
   try {
     const roomCode = (await session(host)).code;
-    await forfeitAndConfirm(host);
-    await expect(host.getByTestId('winner')).toHaveCount(0);
+    await expect(forfeitButton(host)).toHaveCount(0);
+    await host.getByTestId('leave-lobby').click();
+    await host.getByTestId('confirm-leave-lobby').click();
+    await expect(host.getByTestId('create-room')).toBeVisible();
     const afterLeave = await snapshot(guest);
     expect(afterLeave.phase).toBe('lobby');
     expect(afterLeave.winnerId).toBeNull();
     expect(afterLeave.hostId).toBe((await session(guest)).playerId);
-    expect(afterLeave.players.find(player => player.name === 'Ada')?.eliminated).toBeTruthy();
+    expect(afterLeave.players.find(player => player.name === 'Ada')).toBeUndefined();
 
     replacement = await joinedPlayer(browser, roomCode, 'Grace');
     await expect(guest.getByText('Grace', { exact: true })).toBeVisible();
@@ -396,7 +395,10 @@ test('three devices enter recovery after a proof forfeit and finish on the last 
     await guest.getByTestId('board-cell-0-1').click();
     await guest.getByTestId('commit-turn').click();
     await expect(third.getByTestId('commit-turn')).toBeVisible();
+    await expect(host.getByTestId('challenge')).toBeEnabled();
     await turnTool(third, 'challenge');
+    await expect(host.getByTestId('forfeit')).toHaveCount(0);
+    await expect(guest.getByTestId('forfeit')).toBeVisible();
     await forfeitAndConfirm(guest);
     await expect(host.getByTestId('commit-recovery')).toBeVisible();
     await host.getByTestId('board-cell-0-0').click();
@@ -410,6 +412,9 @@ test('three devices enter recovery after a proof forfeit and finish on the last 
     await forfeitAndConfirm(third);
     await expect(host.getByTestId('winner')).toHaveText('Ada');
     expect((await snapshot(third)).phase).toBe('finished');
+    await host.getByTestId('play-again').click();
+    await expect(guest.getByTestId('ready-toggle')).toBeVisible();
+    expect((await snapshot(third)).players).toHaveLength(3);
   } finally { await thirdContext.close(); await close(); }
 });
 
@@ -428,7 +433,7 @@ test('eight-player mobile lobby keeps the whole roster available', async ({ brow
     const bounds = await host.locator('.lobby-screen .player-list').boundingBox();
     expect(bounds).not.toBeNull();
     expect(bounds!.width).toBeLessThanOrEqual(390);
-    await expect(forfeitButton(host)).toBeInViewport({ ratio: 1 });
+    await expect(forfeitButton(host)).toHaveCount(0);
   } finally { await Promise.all(extraPlayers.map(player => player.close())); await close(); }
 });
 

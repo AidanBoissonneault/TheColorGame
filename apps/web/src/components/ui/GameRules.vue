@@ -1,10 +1,10 @@
 <template>
 <section class="menu-rules" aria-label="Game rules"><h2>How to play</h2><ol>
-<li><strong>Gather your people.</strong> 2–8 players, each on their own device.</li>
-<li><strong>Shape the board.</strong> Build an arena or skip. The chosen player picks who starts.</li>
-<li><strong>Make your move.</strong> One node on the first turn, then two different colors each turn.</li>
-<li><strong>Leave a way through.</strong> Matching colors need a path of at least six cells. Paths cannot cross or share cells.</li>
-<li><strong>Call the bluff.</strong> Challenge the previous move. They have five minutes to prove every connection.</li>
-<li><strong>Stay in the game.</strong> The loser is out. The next player may remove up to four nodes. Last player standing wins.</li>
+<li>Create a room for 2–8 players and share the code. The host starts when everyone is in.</li>
+<li>Each player submits a board or skips. One submitted board is chosen at random; if everyone skips, a square board is generated. A chosen player picks who goes first.</li>
+<li>The first player places one piece. After that, place two different colors on empty spaces each turn. Each color has two pieces in total. You have three minutes per turn.</li>
+<li>Matching pieces must be connectable horizontally or vertically in a path of at least six spaces, including both ends. Paths cannot cross, share spaces, or pass through another color’s piece.</li>
+<li>Challenge the previous player if you think the board cannot be solved, even while waiting for your turn. They have five minutes to add missing partners and prove a path for every color.</li>
+<li>A successful proof eliminates the challenger; a failed proof eliminates the defender. If more than one player remains, the next player may remove up to four pieces before their turn. Last player standing wins.</li>
 </ol></section>
 </template>

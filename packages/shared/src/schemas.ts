@@ -23,6 +23,8 @@ export const previewSchema = z.object({
   proof: proofSchema.optional(),
 }).strict();
 export const gameActionSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('play_again') }).strict(),
+  z.object({ type: z.literal('leave_room') }).strict(),
   z.object({ type: z.literal('ready'), ready: z.boolean() }).strict(),
   z.object({ type: z.literal('start') }).strict(),
   z.object({ type: z.literal('submit_arena'), arena: arenaSchema.nullable() }).strict(),

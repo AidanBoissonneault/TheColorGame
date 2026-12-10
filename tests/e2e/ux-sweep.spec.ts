@@ -81,10 +81,11 @@ test('cropped corner boards share drafts and proofs live, including reconnect an
     await display.getByTestId('watch-room').click();
     await expect(display.getByTestId('viewer-screen')).toBeVisible();
     await expect(host.locator('.board-cell')).toHaveCount(36);
-    await expect(host.getByTestId('board-cell-2-3')).toHaveCSS('background-color', 'rgb(21, 23, 26)');
+    await expect(host.getByTestId('board-cell-2-3')).toHaveCSS('background-color', 'rgb(32, 32, 32)');
     await expect(host.getByTestId('board-cell-3-3')).toHaveCSS('background-color', 'rgb(245, 245, 241)');
     await expect(host.getByTestId('board-cell-0-0')).toHaveCount(0);
     await expect(host.locator('.arena-name')).toHaveCount(0);
+    await host.getByLabel('Game options').click();
     await host.getByTestId('corner-view').click();
     await expect(host.getByTestId('corner-view')).toHaveAttribute('aria-pressed', 'true');
     await expect.poll(() => host.getByTestId('board-stage').evaluate(element => element.getAnimations().every(animation => animation.playState === 'finished'))).toBe(true);
@@ -92,7 +93,9 @@ test('cropped corner boards share drafts and proofs live, including reconnect an
     await mouseDragFromColor(host, 'A', [{ x: 2, y: 3 }]);
     await host.getByTestId('close-token-picker').click();
     await expect(guest.getByTestId('board-cell-2-3').locator('[data-color="A"]')).toBeVisible();
-    await expect(host.getByTestId('board-cell-2-3').locator('.piece-face')).toHaveCount(3);
+    await expect(host.getByTestId('board-cell-2-3').locator('.piece-layer')).toHaveCount(8);
+    await expect(host.getByTestId('board-cell-2-3').locator('.piece-top')).toHaveCSS('border-radius', '50%');
+    await host.screenshot({ path: test.info().outputPath('round-token-corner.png'), animations: 'disabled' });
     expect((await snapshot(host)).pieces).toHaveLength(0);
     await turnTool(host, 'clear-draft');
     await expect(guest.getByTestId('board-cell-2-3').locator('[data-color="A"]')).toHaveCount(0);
@@ -113,6 +116,7 @@ test('cropped corner boards share drafts and proofs live, including reconnect an
     await host.getByLabel('Show turn order').click();
     await turnTool(host, 'challenge');
     await expect(guest.getByTestId('submit-proof')).toBeVisible();
+    await guest.getByLabel('Game options').click();
     await guest.getByTestId('corner-view').click();
     await expect.poll(() => guest.getByTestId('board-stage').evaluate(element => element.getAnimations().every(animation => animation.playState === 'finished'))).toBe(true);
     await turnTool(guest, 'place-partner');

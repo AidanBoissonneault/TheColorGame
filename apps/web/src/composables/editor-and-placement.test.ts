@@ -154,6 +154,9 @@ describe('proof drafts', () => {
     proof.movePathStroke({ x: 2, y: 2 });
     expect(proof.draft.value.paths.map(path => path.color)).toEqual(['A']);
     expect(proof.draft.value.paths[0]?.cells.at(-1)).toEqual({ x: 2, y: 2 });
+    proof.movePathStroke({ x: 1, y: 2 });
+    expect(proof.draft.value.paths.map(path => path.color)).toContain('B');
+    proof.movePathStroke({ x: 2, y: 2 });
     proof.movePathStroke({ x: 2, y: 3 });
     proof.movePathStroke({ x: 2, y: 4 });
     expect(proof.error.value).toContain('another color');

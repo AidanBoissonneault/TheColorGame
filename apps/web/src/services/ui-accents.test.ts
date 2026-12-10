@@ -9,7 +9,7 @@ describe('per-load UI accents', () => {
     const colors = Array.from({ length: 30 }, () => first());
     expect(colors).toEqual(Array.from({ length: 30 }, () => second()));
     expect(new Set(colors.map(color => color.hue)).size).toBe(30);
-    expect(colors.every(color => color.lightness >= .8 && color.lightness <= .86 && color.chroma >= .12 && color.chroma <= .16)).toBe(true);
+    expect(colors.every(color => color.lightness >= .67 && color.lightness <= .73 && color.chroma >= .18 && color.chroma <= .22)).toBe(true);
     expect(createAccentSequence(43)().color).not.toBe(colors[0]!.color);
   });
   it('obtains new seeds without a secure-context UUID', () => {
