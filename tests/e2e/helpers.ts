@@ -24,8 +24,8 @@ function contextOptions(mobile = false) {
   };
 }
 
-export const forfeitButton = (page: Page) => page.getByTestId('room-bottom-dock').getByTestId('forfeit');
-export const confirmForfeitButton = (page: Page) => page.getByTestId('room-bottom-dock').getByTestId('confirm-forfeit');
+export const forfeitButton = (page: Page) => page.getByTestId('forfeit');
+export const confirmForfeitButton = (page: Page) => page.getByTestId('confirm-forfeit');
 export async function forfeitAndConfirm(page: Page) {
   await forfeitButton(page).click();
   await expect(confirmForfeitButton(page)).toBeInViewport({ ratio: 1 });
@@ -55,6 +55,7 @@ export async function openTokenPicker(page: Page) {
   const inlineToken = page.getByTestId('color-A');
   await expect.poll(async () => await openPicker.isVisible() || await inlineToken.isVisible()).toBe(true);
   if (await openPicker.isVisible() && !(await picker.isVisible())) await openPicker.click();
+  await expect.poll(() => picker.evaluate(element => element.getAnimations().every(animation => animation.playState === 'finished'))).toBe(true);
 }
 
 export async function boardCellCenter(page: Page, x: number, y: number) {
@@ -166,8 +167,9 @@ export async function devices(browser: Browser, mobile = false, hostMobile = fal
   await host.getByTestId('create-name').fill('Ada');
   await host.getByTestId('create-room').click();
   await expect(host.getByTestId('room-code')).toBeVisible();
-  const code = await host.getByTestId('room-code').innerText();
+  const code = (await host.getByTestId('room-code').textContent())!;
   await guest.goto('/');
+  await guest.getByTestId('join-tab').click();
   await guest.getByTestId('join-name').fill('Lin');
   await guest.getByTestId('join-code').fill(code);
   await guest.getByTestId('join-room').click();
@@ -184,6 +186,7 @@ export async function joinedPlayer(browser: Browser, code: string, name: string,
   const context = await browser.newContext(contextOptions(mobile));
   const page = await context.newPage();
   await page.goto('/');
+  await page.getByTestId('join-tab').click();
   await page.getByTestId('join-name').fill(name);
   await page.getByTestId('join-code').fill(code);
   await page.getByTestId('join-room').click();
@@ -205,4 +208,11 @@ export async function setupArena(host: Page, guest: Page, arena: Arena | null) {
   const chooser = room.chooserId === hostSession.playerId ? host : guest;
   await expect(chooser.getByTestId(`choose-first-${hostSession.playerId}`)).toBeVisible();
   await chooser.getByTestId(`choose-first-${hostSession.playerId}`).click();
+}
+
+export async function turnTool(page: Page, id: string) {
+  const button = page.getByTestId(id);
+  await expect(button).toBeAttached();
+  if (!await button.isVisible()) await page.locator('#topbar-tools .turn-tools > summary').click();
+  await button.click();
 }

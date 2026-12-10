@@ -34,7 +34,6 @@ async function submit() {
         <ArcadePanel title="Arena settings" class="shape-editor" data-testid="shape-editor">
           <Teleport to="#phase-action-dock" :disabled="!compact"><div class="phase-dock-content arena-editor-controls" data-testid="phase-controls">
             <div class="arena-editor-fields">
-            <label>Arena name<input v-model="arena.name" data-testid="arena-name" maxlength="60" /></label>
             <label>Square preset<select :value="arena.width" data-testid="arena-size" @change="resize(Number(($event.target as HTMLSelectElement).value))"><option v-for="size in [3, 5, 7, 9, 12, 16]" :key="size" :value="size">{{ size }} × {{ size }}</option></select></label>
             </div>
             <p class="small muted arena-editor-help">Arena limit: 16 × 16. Each island must support a six-tile path and a complete opening cycle.</p>

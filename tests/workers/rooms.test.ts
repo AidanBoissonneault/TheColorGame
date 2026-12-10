@@ -55,6 +55,73 @@ beforeAll(async () => { await applyD1Migrations(env.DB, env.TEST_MIGRATIONS); })
 beforeEach(async () => { await env.DB.prepare('DELETE FROM rate_limits').run(); });
 
 describe('Worker, room coordinator and D1', () => {
+  it('admits a read-only shared screen to full or running rooms without taking a seat', async () => {
+    const host = await create();
+    for (let index = 1; index < 8; index++) await join(host, `Player ${index + 1}`);
+    const before = await snapshot(host);
+    const response = await request(`/rooms/${before.code}/watch`, 'POST', {});
+    expect(response.status).toBe(201);
+    const viewer = await response.json() as Session & { viewer: boolean };
+    expect(viewer.viewer).toBe(true);
+    expect(viewer.room).toEqual(before);
+    expect(viewer.room.players).toHaveLength(8);
+    expect(await snapshot(viewer)).toEqual(before);
+    const forbidden = await request(`/rooms/${before.code}/commands`, 'POST', {
+      commandId: crypto.randomUUID(), expectedRevision: before.revision, action: { type: 'forfeit' },
+    }, viewer.token);
+    expect(forbidden.status).toBe(403);
+    const otherRoom = await create('Another host');
+    expect((await request(`/rooms/${otherRoom.room.code}`, 'GET', undefined, viewer.token)).status).toBe(401);
+    const ticketResponse = await request(`/rooms/${before.code}/ticket`, 'POST', {}, viewer.token);
+    const { ticket } = await ticketResponse.json() as { ticket: string };
+    const opened = await exports.default.fetch(`https://game.test/api/rooms/${before.code}/ws?ticket=${ticket}`, {
+      headers: { upgrade: 'websocket', origin: 'https://game.test' },
+    });
+    expect(opened.status).toBe(101);
+    const socket = opened.webSocket!;
+    socket.accept();
+    try {
+      const broadcast = new Promise<RoomState>(resolve => socket.addEventListener('message', event => {
+        const frame = JSON.parse(String(event.data));
+        if (frame.type === 'state' && frame.room.revision > before.revision) resolve(frame.room);
+      }));
+      const started = await command(host, { type: 'start' });
+      expect(await broadcast).toEqual(started);
+      expect(started.players).toHaveLength(8);
+      expect((await request(`/rooms/${before.code}/watch`, 'POST', {})).status).toBe(201);
+    } finally { socket.close(1000); }
+  });
+
+  it('shares only valid active-turn previews without committing or advancing the room', async () => {
+    const { host, guest, state } = await playing(createSquareArena(6));
+    async function connect(session: Session) {
+      const ticketResponse = await request(`/rooms/${host.room.code}/ticket`, 'POST', {}, session.token);
+      const { ticket } = await ticketResponse.json() as { ticket: string };
+      const response = await exports.default.fetch(`https://game.test/api/rooms/${host.room.code}/ws?ticket=${ticket}`, {
+        headers: { upgrade: 'websocket', origin: 'https://game.test' },
+      });
+      const socket = response.webSocket!;
+      socket.accept();
+      return socket;
+    }
+    const sender = await connect(host);
+    const observer = await connect(guest);
+    try {
+      const received = new Promise<unknown>(resolve => {
+        observer.addEventListener('message', event => {
+          const frame = JSON.parse(String(event.data));
+          if (frame.type === 'preview') resolve(frame);
+        });
+      });
+      sender.send(JSON.stringify({ type: 'preview', revision: state.revision - 1, pieces: [{ x: 0, y: 0, color: 'A' }] }));
+      sender.send(JSON.stringify({ type: 'preview', revision: state.revision, pieces: [{ x: 8, y: 8, color: 'A' }] }));
+      sender.send(JSON.stringify({ type: 'preview', revision: state.revision, pieces: [{ x: 0, y: 0, color: 'A' }, { x: 1, y: 0, color: 'B' }] }));
+      sender.send(JSON.stringify({ type: 'preview', revision: state.revision, pieces: [{ x: 2, y: 1, color: 'B' }] }));
+      expect(await received).toEqual({ type: 'preview', revision: state.revision, actorId: host.playerId, pieces: [{ x: 2, y: 1, color: 'B' }] });
+      expect(await snapshot(host)).toEqual(state);
+    } finally { sender.close(1000); observer.close(1000); }
+  });
+
   it('validates names and requires authentication', async () => {
     expect((await request('/rooms', 'POST', { name: ' ' })).status).toBe(400);
     const host = await create();

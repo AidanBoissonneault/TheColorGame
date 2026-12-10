@@ -9,8 +9,8 @@ const proof: Proof = {
 };
 
 describe('lobby and setup', () => {
-  it('requires host, two or more players and readiness', () => {
-    expect(() => action(lobby(), 'p1', { type: 'start' })).toThrow(/ready/);
+  it('requires host and two or more players; readiness is optional', () => {
+    expect(action(lobby(), 'p1', { type: 'start' }).phase).toBe('arena_submission');
     const state = lobby();
     state.players.forEach((player) => { player.ready = true; });
     expect(() => action(state, 'p2', { type: 'start' })).toThrow(/host/);
@@ -184,6 +184,7 @@ describe('turns and challenge outcomes', () => {
     const state = action(challenged(), 'p1', { type: 'submit_proof', proof });
     expect(state.phase).toBe('finished');
     expect(state.winnerId).toBe('p1');
+    expect(state.submittedProof?.proof).toEqual(proof);
     expect(state.players.find((player) => player.id === 'p2')?.eliminated).toBe(true);
     expect(state.pieces).toHaveLength(1);
     expect(state.deadline).toBeNull();

@@ -41,6 +41,6 @@ describe('ReplayViewer', () => {
     final.room.proof = null;
     vi.mocked(loadEvents).mockResolvedValue({ events: [final], nextAfter: null });
     const wrapper = mount(ReplayViewer, { props: { session } }); await flushPromises();
-    expect(wrapper.get('polyline').attributes('points')).toBe('0.5,0.5 1.5,0.5');
+    expect(wrapper.get('.path-rail').attributes('points')).toBe('0.5,0.5 1.5,0.5');
   });
 });

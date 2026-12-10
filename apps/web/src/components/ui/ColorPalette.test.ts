@@ -16,9 +16,7 @@ describe('ColorPalette', () => {
   });
   it('prevents selection once both pieces are on the board', async () => {
     const wrapper = mount(ColorPalette, { props: { modelValue: 'A', counts: { B: 2 } } });
-    await wrapper.get('[data-testid="color-B"]').trigger('click');
-    expect(wrapper.emitted('update:modelValue')).toBeUndefined();
-    expect(wrapper.get('[data-testid="color-B"]').attributes('disabled')).toBeDefined();
+    expect(wrapper.find('[data-testid="color-B"]').exists()).toBe(false);
     expect(wrapper.get('[data-testid="color-C"]').attributes('disabled')).toBeUndefined();
   });
   it('offers only represented colors for proof drawing and keeps pairs selectable', async () => {

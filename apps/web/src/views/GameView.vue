@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import { useCompactLayout } from '../composables/useCompactLayout';
 import { useRoom } from '../composables/useRoom';
 import { useCountdown } from '../composables/useCountdown';
 import PlayerList from '../components/lobby/PlayerList.vue';
@@ -7,6 +8,7 @@ import PlacementPanel from '../components/game/PlacementPanel.vue';
 import ProofPanel from '../components/game/ProofPanel.vue';
 import RecoveryPanel from '../components/game/RecoveryPanel.vue';
 
+const compact = useCompactLayout();
 const { room, session, me } = useRoom();
 const countdown = useCountdown(computed(() => room.value?.deadline));
 const activePlayer = computed(() => room.value?.phase === 'proof'
@@ -22,9 +24,9 @@ const actorMessage = computed(() => {
   <div v-if="room" class="room-phase-screen game-screen">
     <header class="turn-hud" data-testid="turn-hud">
       <div class="turn-hud-left">
-        <div class="timer" data-testid="countdown" aria-label="Time remaining">{{ countdown }}</div>
+        <Teleport to="#topbar-timer" :disabled="!compact"><div class="timer" data-testid="countdown" aria-label="Time remaining">{{ countdown }}</div></Teleport>
         <div>
-          <h1>{{ room.arena?.name }}</h1>
+          <h1>{{ room.phase === 'proof' ? 'Prove the paths' : room.phase === 'recovery' ? 'Make some space' : 'Make your move' }}</h1>
           <p class="muted">{{ actorMessage }}<span v-if="room.phase === 'proof'"> · proof challenge</span><span v-else-if="me?.eliminated"> · spectating</span></p>
         </div>
       </div>

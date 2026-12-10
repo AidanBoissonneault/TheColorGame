@@ -11,6 +11,6 @@ const showReplay = ref(false);
 <template>
   <div v-if="room" class="room-phase-screen results-screen"><div class="two-column">
     <ArcadePanel title="Winner"><p data-testid="winner" class="winner-name">{{ winner?.name }}</p><button class="button primary" data-testid="new-game" @click="leave">Main menu</button></ArcadePanel>
-    <ArcadePanel v-if="room.arena" title="The final board"><GameBoard :arena="room.arena" :pieces="room.pieces" :paths="room.proof?.paths ?? []" /></ArcadePanel>
+    <ArcadePanel v-if="room.arena" title="The final board"><GameBoard :arena="room.arena" :pieces="room.submittedProof ? [...room.submittedProof.pieces, ...room.submittedProof.proof.partners] : room.pieces" :paths="room.submittedProof?.proof.paths ?? []" /></ArcadePanel>
   </div><ArcadePanel title="Replay"><button class="button secondary" data-testid="open-replay" @click="showReplay = !showReplay">{{ showReplay ? 'Hide replay' : 'Watch replay' }}</button><ReplayViewer v-if="showReplay && session" :session="session" /></ArcadePanel></div>
 </template>

@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { createSquareArena } from '@color-link/shared';
-import { chooseColor, command, devices, forfeitAndConfirm, forfeitButton, joinedPlayer, session, snapshot, start } from './helpers';
+import { chooseColor, command, devices, forfeitAndConfirm, forfeitButton, joinedPlayer, session, snapshot, start, turnTool } from './helpers';
 
 async function assertNoHorizontalOverflow(page: Page) {
   const dimensions = await page.evaluate(() => ({
@@ -116,26 +116,22 @@ async function assertTouchTargets(page: Page) {
   expect(shortTargets, `interactive targets under 44px high: ${JSON.stringify(shortTargets)}`).toEqual([]);
 }
 
-test('desktop lobby shows side-by-side create and join cards, with rules below', async ({ page }) => {
+test('desktop menu uses one tabbed card with rules beside it', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('/');
   await expect(page).toHaveTitle('The Color Game ByAidan');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('The Color Game ByAidan');
-  const cards = page.locator('.menu-options > .panel');
-  await expect(cards).toHaveCount(2);
-  await expect(cards.nth(0).getByRole('heading', { name: 'Create room' })).toBeVisible();
-  await expect(cards.nth(1).getByRole('heading', { name: 'Join room' })).toBeVisible();
-  const [create, join, rules] = await Promise.all([
-    cards.nth(0).boundingBox(),
-    cards.nth(1).boundingBox(),
-    page.getByRole('region', { name: 'Game rules' }).boundingBox(),
-  ]);
-  expect(create).not.toBeNull();
-  expect(join).not.toBeNull();
-  expect(rules).not.toBeNull();
-  expect(Math.abs(create!.y - join!.y)).toBeLessThanOrEqual(1);
-  expect(create!.x + create!.width).toBeLessThan(join!.x);
-  expect(rules!.y).toBeGreaterThanOrEqual(Math.max(create!.y + create!.height, join!.y + join!.height));
+  const card = page.locator('.menu-card');
+  await expect(card).toHaveCount(1);
+  const [form, rules] = await Promise.all([card.boundingBox(), page.getByRole('region', { name: 'Game rules' }).boundingBox()]);
+  expect(rules!.x).toBeGreaterThan(form!.x + form!.width);
+  await page.getByTestId('create-name').fill('Ada');
+  await page.getByTestId('join-tab').click();
+  await expect(page.getByTestId('join-name')).toHaveValue('Ada');
+  await expect(page.getByTestId('join-code')).toBeVisible();
+  const joined = await card.boundingBox();
+  expect(joined!.x).toBe(form!.x);
+  expect(joined!.y).toBe(form!.y);
+  await expect.poll(() => page.locator('.slot-letter').evaluateAll(elements => elements.every(element => element.getAnimations().every(animation => animation.playState === 'finished')))).toBe(true);
   await page.screenshot({ path: test.info().outputPath('desktop-menu.png'), fullPage: true });
 });
 
@@ -147,27 +143,16 @@ test('mobile lobby and legal pages fit the viewport and keep controls usable', a
     await expect(page).toHaveTitle('The Color Game ByAidan');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('The Color Game ByAidan');
     expect(await page.locator('body').evaluate(element => getComputedStyle(element).overflowY)).not.toBe('hidden');
-    const cards = page.locator('.menu-options > .panel');
-    await expect(cards).toHaveCount(2);
-    const [create, join, rules] = await Promise.all([
-      cards.nth(0).boundingBox(),
-      cards.nth(1).boundingBox(),
-      page.getByRole('region', { name: 'Game rules' }).boundingBox(),
-    ]);
-    expect(create).not.toBeNull();
-    expect(join).not.toBeNull();
-    expect(rules).not.toBeNull();
-    expect(join!.y).toBeGreaterThan(create!.y + create!.height);
-    expect(rules!.y).toBeGreaterThanOrEqual(join!.y + join!.height);
+    const card = page.locator('.menu-card');
+    await expect(card).toHaveCount(1);
+    const [form, rules] = await Promise.all([card.boundingBox(), page.getByRole('region', { name: 'Game rules' }).boundingBox()]);
+    expect(rules!.y).toBeGreaterThanOrEqual(form!.y + form!.height);
     await assertNoHorizontalOverflow(page);
     await assertTouchTargets(page);
     await page.screenshot({ path: test.info().outputPath('mobile-menu-390.png'), fullPage: true });
-
     await page.setViewportSize({ width: 320, height: 780 });
     await expect.poll(() => page.evaluate(() => document.documentElement.clientWidth)).toBe(320);
     await assertNoHorizontalOverflow(page);
-    const narrowCards = await Promise.all([cards.nth(0).boundingBox(), cards.nth(1).boundingBox()]);
-    expect(narrowCards[1]!.y).toBeGreaterThan(narrowCards[0]!.y + narrowCards[0]!.height);
     await assertTouchTargets(page);
 
     for (const [path, heading] of [['/privacy', 'Privacy policy'], ['/terms', 'Terms of use']] as const) {
@@ -205,15 +190,15 @@ test('mobile editor, game, proof, and recovery keep a full 16 by 16 board in one
     const chooser = selected.chooserId === (await session(guest)).playerId ? guest : third.page;
     await chooser.getByTestId(`choose-first-${hostId}`).click();
 
-    await expect(host.getByTestId('turn-hud')).toBeVisible();
+    await expect(host.getByTestId('room-topbar')).toBeVisible();
     await expect(host.getByTestId('countdown')).toBeVisible();
     await expect(host.getByTestId('room-bottom-dock')).toBeVisible();
     await expect(host.locator('.site-header')).toBeHidden();
-    const hud = await host.getByTestId('turn-hud').boundingBox();
+    const hud = await host.getByTestId('room-topbar').boundingBox();
     expect(hud).not.toBeNull();
     expect(hud!.x).toBeLessThanOrEqual(16);
     expect(hud!.y).toBeLessThan(80);
-    await assertPhoneSizesFit(host, ['commit-turn', 'open-token-picker', 'challenge', 'forfeit']);
+    await assertPhoneSizesFit(host, ['commit-turn', 'open-token-picker', 'forfeit']);
 
     await host.getByTestId('open-token-picker').click();
     const dialog = host.getByTestId('token-picker-dialog');
@@ -238,9 +223,9 @@ test('mobile editor, game, proof, and recovery keep a full 16 by 16 board in one
     await chooseColor(guest, 'B');
     await guest.getByTestId('board-cell-0-1').click();
     await guest.getByTestId('commit-turn').click();
-    await third.page.getByTestId('challenge').click();
+    await turnTool(third.page, 'challenge');
     await expect(guest.getByTestId('submit-proof')).toBeVisible();
-    await assertPhoneSizesFit(guest, ['open-token-picker', 'draw-path', 'submit-proof', 'save-proof', 'forfeit']);
+    await assertPhoneSizesFit(guest, ['open-token-picker', 'submit-proof', 'forfeit']);
     await forfeitAndConfirm(guest);
     await expect(host.getByTestId('commit-recovery')).toBeVisible();
     await assertPhoneSizesFit(host, ['commit-recovery', 'forfeit']);

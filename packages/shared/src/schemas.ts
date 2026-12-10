@@ -16,6 +16,12 @@ export const arenaSchema = z.object({
 }).strict();
 export const proofPathSchema = z.object({ color: colorSchema, cells: z.array(cellSchema).max(MAX_BOARD_SIZE * MAX_BOARD_SIZE) }).strict();
 export const proofSchema = z.object({ partners: z.array(pieceSchema).max(COLOR_IDS.length), paths: z.array(proofPathSchema).max(COLOR_IDS.length) }).strict();
+export const previewSchema = z.object({
+  type: z.literal('preview'),
+  revision: z.number().int().nonnegative(),
+  pieces: z.array(pieceSchema).max(2).optional(),
+  proof: proofSchema.optional(),
+}).strict();
 export const gameActionSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('ready'), ready: z.boolean() }).strict(),
   z.object({ type: z.literal('start') }).strict(),

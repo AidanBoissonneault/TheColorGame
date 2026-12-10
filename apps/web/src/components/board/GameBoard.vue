@@ -14,7 +14,8 @@ const props = withDefaults(defineProps<{
   gestures?: boolean;
   allowInactiveGestures?: boolean;
   tokenDrops?: boolean;
-}>(), { pieces: () => [], selected: () => [], paths: () => [], interactive: false, showInactive: false, gestures: false, allowInactiveGestures: false, tokenDrops: false });
+  maxCellSize?: number;
+}>(), { pieces: () => [], selected: () => [], paths: () => [], interactive: false, showInactive: false, gestures: false, allowInactiveGestures: false, tokenDrops: false, maxCellSize: 56 });
 const emit = defineEmits<{
   cell: [cell: Cell];
   'stroke-start': [cell: Cell];
@@ -28,6 +29,19 @@ const stage = ref<HTMLElement>();
 const grid = ref<HTMLElement>();
 const scrollBox = ref<HTMLElement>();
 const cellSize = ref(32);
+const corner = ref(false);
+try { corner.value = localStorage.getItem('color-link.corner-view') === 'true'; } catch { /* Viewing still works without storage. */ }
+const bounds = computed(() => {
+  const cells = props.arena.cells;
+  if (props.showInactive || !cells.length) return { x: 0, y: 0, width: props.arena.width, height: props.arena.height };
+  const x = Math.min(...cells.map(cell => cell.x));
+  const y = Math.min(...cells.map(cell => cell.y));
+  return { x, y, width: Math.max(...cells.map(cell => cell.x)) - x + 1, height: Math.max(...cells.map(cell => cell.y)) - y + 1 };
+});
+watch(corner, value => {
+  try { localStorage.setItem('color-link.corner-view', String(value)); } catch { /* The setting remains available for this session. */ }
+  cancelGesture(); clearTokenDrag(); scheduleFit();
+});
 const tokenPreview = ref<{ color: string; cell: Cell | null } | null>(null);
 let resizeObserver: ResizeObserver | undefined;
 let fitFrame = 0;
@@ -42,7 +56,10 @@ function fitBoard() {
   const width = box.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - 8;
   const height = box.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom) - 8;
   if (width <= 0 || height <= 0) return;
-  const nextSize = Math.min(48, width / props.arena.width, height / props.arena.height);
+  const b = bounds.value;
+  const projectedWidth = corner.value ? (b.width + b.height) * Math.SQRT1_2 : b.width;
+  const projectedHeight = corner.value ? (b.width + b.height) * Math.SQRT1_2 * Math.cos(50 * Math.PI / 180) : b.height;
+  const nextSize = Math.min(props.maxCellSize, (width - 16) / projectedWidth, (height - 24) / projectedHeight);
   if (Math.abs(cellSize.value - nextSize) > 0.25) {
     if (Math.abs(cellSize.value - nextSize) > 0.5) { cancelGesture(); clearTokenDrag(); }
     cellSize.value = nextSize;
@@ -59,20 +76,29 @@ const active = computed(() => new Set(props.arena.cells.map(key)));
 const piecesByCell = computed(() => new Map(props.pieces.map(piece => [key(piece), piece])));
 const selectedCells = computed(() => new Set(props.selected.map(key)));
 const colors = new Map(PALETTE.map(color => [color.id, color.color]));
-const cells = computed(() => Array.from({ length: props.arena.width * props.arena.height }, (_, index) => ({ x: index % props.arena.width, y: Math.floor(index / props.arena.width) })));
+const cells = computed(() => Array.from({ length: bounds.value.width * bounds.value.height }, (_, index) => ({ x: bounds.value.x + index % bounds.value.width, y: bounds.value.y + Math.floor(index / bounds.value.width) })));
 
 function targetCell(target: EventTarget | null): Cell | null {
   const button = target instanceof Element ? target.closest<HTMLElement>('[data-cell-x][data-cell-y]') : null;
   if (!button) return null;
   return { x: Number(button.dataset.cellX), y: Number(button.dataset.cellY) };
 }
-function pointCell(event: PointerEvent): Cell | null {
+function mappedPoint(clientX: number, clientY: number): Cell | null {
   const rect = grid.value?.getBoundingClientRect();
-  if (rect) {
-    const mapped = cellAtPoint(event.clientX, event.clientY, rect, props.arena.width, props.arena.height);
-    if (mapped) return mapped;
+  if (!rect) return null;
+  const b = bounds.value;
+  if (!corner.value) {
+    const cell = cellAtPoint(clientX, clientY, rect, b.width, b.height);
+    return cell ? { x: cell.x + b.x, y: cell.y + b.y } : null;
   }
-  return targetCell(event.target);
+  const dx = clientX - (rect.left + rect.width / 2);
+  const dy = (clientY - (rect.top + rect.height / 2)) / Math.cos(50 * Math.PI / 180);
+  const x = Math.floor(((dx - dy) * Math.SQRT1_2 + b.width * cellSize.value / 2) / cellSize.value);
+  const y = Math.floor(((dx + dy) * Math.SQRT1_2 + b.height * cellSize.value / 2) / cellSize.value);
+  return x >= 0 && y >= 0 && x < b.width && y < b.height ? { x: x + b.x, y: y + b.y } : null;
+}
+function pointCell(event: PointerEvent): Cell | null {
+  return mappedPoint(event.clientX, event.clientY) ?? targetCell(event.target);
 }
 function canVisit(cell: Cell) {
   return cell.x >= 0 && cell.y >= 0 && cell.x < props.arena.width && cell.y < props.arena.height
@@ -133,10 +159,7 @@ function cellClick(event: MouseEvent, cell: Cell) {
   if (!props.interactive || (props.gestures && event.detail !== 0)) return;
   emit('cell', cell);
 }
-function tokenPoint(event: PointerEvent): Cell | null {
-  const rect = grid.value?.getBoundingClientRect();
-  return rect ? cellAtPoint(event.clientX, event.clientY, rect, props.arena.width, props.arena.height) : null;
-}
+function tokenPoint(event: PointerEvent): Cell | null { return mappedPoint(event.clientX, event.clientY); }
 function beginTokenDrag(event: Event) {
   if (!props.tokenDrops || !props.interactive) return;
   const detail = (event as CustomEvent<TokenDragStartDetail>).detail;
@@ -195,7 +218,7 @@ onMounted(async () => {
   window.addEventListener('pointerup', endTokenDrag);
   window.addEventListener('pointercancel', cancelTokenDrag);
 });
-watch(() => [props.arena.width, props.arena.height], async () => { cancelGesture(); clearTokenDrag(); await nextTick(); fitBoard(); });
+watch([() => bounds.value.x, () => bounds.value.y, () => bounds.value.width, () => bounds.value.height], async () => { cancelGesture(); clearTokenDrag(); await nextTick(); fitBoard(); });
 watch(() => [props.interactive, props.tokenDrops], ([interactive, tokenDrops]) => {
   if (!interactive) cancelGesture();
   if (!interactive || !tokenDrops) clearTokenDrag();
@@ -205,19 +228,23 @@ watch(() => [props.interactive, props.tokenDrops], ([interactive, tokenDrops]) =
 <template>
   <div class="board-container">
     <div class="board-toolbar">
-      <span class="muted">{{ arena.width }} × {{ arena.height }} <span aria-hidden="true">·</span> {{ arena.cells.length }} tiles</span>
+      <span class="muted">{{ arena.cells.length }} tiles</span><button class="button quiet view-toggle" data-testid="corner-view" :aria-pressed="corner" @click="corner = !corner">{{ corner ? 'Corner view' : 'Overhead' }}</button>
     </div>
-    <div ref="scrollBox" class="board-scroll">
-      <div ref="stage" class="board-stage" :class="{ 'gesture-board': interactive && gestures }" :style="{ '--columns': arena.width, '--rows': arena.height, '--cell-size': `${cellSize}px` }" data-testid="board-stage" @pointerdown="pointerDown" @pointermove="pointerMove" @pointerup="pointerUp" @pointercancel="pointerCancel" @lostpointercapture="lostCapture">
+    <div ref="scrollBox" class="board-scroll" :class="{ 'corner-view': corner }">
+      <div ref="stage" class="board-stage" :class="{ 'gesture-board': interactive && gestures }" :style="{ '--columns': bounds.width, '--rows': bounds.height, '--cell-size': `${cellSize}px` }" data-testid="board-stage" @pointerdown="pointerDown" @pointermove="pointerMove" @pointerup="pointerUp" @pointercancel="pointerCancel" @lostpointercapture="lostCapture">
         <div ref="grid" class="checkerboard" role="group" aria-label="Arena board" data-testid="game-board-grid">
           <button v-for="cell in cells" :key="key(cell)" type="button" class="board-cell" :class="{ dark: (cell.x + cell.y) % 2 === 1, inactive: !active.has(key(cell)), selected: selectedCells.has(key(cell)), 'show-inactive': showInactive }" :disabled="!interactive || (!showInactive && !active.has(key(cell)) && !gestures)" :aria-label="`Cell ${cell.x + 1}, ${cell.y + 1}${piecesByCell.get(key(cell)) ? `, color ${piecesByCell.get(key(cell))!.color}` : ''}${!active.has(key(cell)) ? ', outside arena' : ''}`" :data-testid="`board-cell-${cell.x}-${cell.y}`" :data-cell-x="cell.x" :data-cell-y="cell.y" @click="cellClick($event, cell)">
-            <span v-if="piecesByCell.has(key(cell))" class="board-piece" :data-color="piecesByCell.get(key(cell))!.color" :style="{ '--piece-color': colors.get(piecesByCell.get(key(cell))!.color) }" aria-hidden="true"></span>
+            <Transition name="node"><span v-if="piecesByCell.has(key(cell))" :key="piecesByCell.get(key(cell))!.color" class="board-piece" :data-color="piecesByCell.get(key(cell))!.color" :style="{ '--piece-color': colors.get(piecesByCell.get(key(cell))!.color) }" aria-hidden="true"><template v-if="corner"><span class="piece-face piece-front"></span><span class="piece-face piece-right"></span><span class="piece-face piece-top"></span></template></span></Transition>
             <span v-if="tokenPreview?.cell && key(tokenPreview.cell) === key(cell)" class="token-drop-preview" :class="{ invalid: !active.has(key(cell)) }" :style="{ '--piece-color': colors.get(tokenPreview.color) }" aria-hidden="true"></span>
             <span v-else-if="showInactive && !active.has(key(cell))" class="inactive-marker" aria-hidden="true">·</span>
           </button>
         </div>
-        <svg class="path-overlay" :viewBox="`0 0 ${arena.width} ${arena.height}`" preserveAspectRatio="none" aria-label="Connection paths">
-          <polyline v-for="path in paths" :key="path.color" :points="path.cells.map(cell => `${cell.x + .5},${cell.y + .5}`).join(' ')" :stroke="colors.get(path.color)" fill="none" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round" />
+        <svg class="path-overlay" :viewBox="`${bounds.x} ${bounds.y} ${bounds.width} ${bounds.height}`" preserveAspectRatio="none" aria-label="Connection paths">
+          <polyline class="path-shadow" v-for="path in paths" :key="`shadow-${path.color}`" :points="path.cells.map(cell => `${cell.x + .5},${cell.y + .59}`).join(' ')" stroke="#09272b" fill="none" stroke-width="0.27" stroke-linecap="round" stroke-linejoin="round" />
+          <polyline class="path-rail" v-for="path in paths" :key="path.color" :points="path.cells.map(cell => `${cell.x + .5},${cell.y + .5}`).join(' ')" :stroke="colors.get(path.color)" fill="none" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round" />
+          <g v-for="path in paths" :key="`highlights-${path.color}`" :style="{ color: colors.get(path.color) }">
+            <line v-for="(cell, index) in path.cells.slice(1)" :key="`${cell.x},${cell.y}`" class="path-highlight" :x1="path.cells[index]!.x + .5" :y1="path.cells[index]!.y + .5" :x2="cell.x + .5" :y2="cell.y + .5" pathLength="1" stroke-width="0.06" stroke-linecap="round" />
+          </g>
         </svg>
       </div>
     </div>

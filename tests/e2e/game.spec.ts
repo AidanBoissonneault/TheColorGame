@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { colorHex, createSquareArena, PALETTE } from '@color-link/shared';
 import {
   boardCellCenter, chooseColor, command, devices, forfeitAndConfirm, forfeitButton, joinedPlayer, mouseDragCells,
-  mouseDragFromColor, openTokenPicker, session, setupArena, snapshot, start, touchDragCells, touchDragFromColor,
+  mouseDragFromColor, openTokenPicker, session, setupArena, snapshot, start, touchDragCells, touchDragFromColor, turnTool,
 } from './helpers';
 
 async function expectCellInactive(page: import('@playwright/test').Page, x: number, y: number, inactive: boolean) {
@@ -35,7 +35,7 @@ test('two separate devices play live, reconnect, challenge and forfeit', async (
     await guest.reload();
     await expect(guest.getByTestId('board-cell-5-0').locator('[data-color="A"]')).toBeVisible();
 
-    await host.getByTestId('challenge').click();
+    await turnTool(host, 'challenge');
     await expect(guest.getByTestId('submit-proof')).toBeVisible();
     await forfeitAndConfirm(guest);
     await expect(host.getByTestId('winner')).toHaveText('Ada');
@@ -145,27 +145,27 @@ test('draws a valid proof through normal gameplay using continuous touch strokes
     await chooseColor(guest, 'B');
     await guest.getByTestId('board-cell-0-1').click();
     await guest.getByTestId('commit-turn').click();
-    await host.getByTestId('challenge').click();
+    await turnTool(host, 'challenge');
     await expect(guest.getByTestId('submit-proof')).toBeVisible();
 
     await chooseColor(guest, 'B');
-    await guest.getByTestId('place-partner').click();
+    await turnTool(guest, 'place-partner');
     await guest.getByTestId('board-cell-5-1').click();
-    await guest.getByTestId('draw-path').click();
+    await turnTool(guest, 'draw-path');
     await chooseColor(guest, 'A');
     await touchDragCells(guest, [{ x: 0, y: 0 }, { x: 5, y: 0 }]);
     await chooseColor(guest, 'B');
     await touchDragCells(guest, [{ x: 0, y: 1 }, { x: 5, y: 1 }]);
-    await expect(guest.locator('.path-overlay polyline')).toHaveCount(2);
-    await guest.getByTestId('save-proof').click();
+    await expect(guest.locator('.path-overlay .path-rail')).toHaveCount(2);
+    await turnTool(guest, 'save-proof');
     await expect(host.getByTestId('board-cell-5-1').locator('[data-color="B"]')).toBeVisible();
     await guest.reload();
-    await expect(guest.locator('.path-overlay polyline')).toHaveCount(2);
+    await expect(guest.locator('.path-overlay .path-rail')).toHaveCount(2);
     await guest.getByTestId('submit-proof').click();
     await expect(host.getByTestId('winner')).toHaveText('Lin');
     await expect(guest.getByTestId('winner')).toHaveText('Lin');
     await host.getByTestId('open-replay').click();
-    await expect(host.locator('[aria-label="Game replay"] .path-overlay polyline')).toHaveCount(2);
+    await expect(host.locator('[aria-label="Game replay"] .path-overlay .path-rail')).toHaveCount(2);
   } finally { await close(); }
 });
 
@@ -182,15 +182,15 @@ test('crossing a saved path removes the whole older path and the new path contin
     await chooseColor(guest, 'B');
     await guest.getByTestId('board-cell-0-3').click();
     await guest.getByTestId('commit-turn').click();
-    await host.getByTestId('challenge').click();
+    await turnTool(host, 'challenge');
 
     await chooseColor(guest, 'B');
-    await guest.getByTestId('place-partner').click();
+    await turnTool(guest, 'place-partner');
     await guest.getByTestId('board-cell-5-3').click();
-    await guest.getByTestId('draw-path').click();
+    await turnTool(guest, 'draw-path');
     await chooseColor(guest, 'A');
     await mouseDragCells(guest, [{ x: 0, y: 1 }, { x: 5, y: 1 }]);
-    await expect(guest.locator('.path-overlay polyline')).toHaveCount(1);
+    await expect(guest.locator('.path-overlay .path-rail')).toHaveCount(1);
     await expect(guest.locator('.path-list')).toContainText('6 cells');
 
     await chooseColor(guest, 'B');
@@ -200,7 +200,7 @@ test('crossing a saved path removes the whole older path and the new path contin
       { x: 2, y: 0 }, { x: 3, y: 0 }, { x: 4, y: 0 }, { x: 5, y: 0 },
       { x: 6, y: 0 }, { x: 6, y: 1 }, { x: 6, y: 2 }, { x: 6, y: 3 }, { x: 5, y: 3 },
     ]);
-    const replacementPath = guest.locator('.path-overlay polyline');
+    const replacementPath = guest.locator('.path-overlay .path-rail');
     await expect(replacementPath).toHaveCount(1);
     await expect(replacementPath).toHaveAttribute('stroke', colorHex('B'));
     await expect(guest.locator('.path-list')).toContainText('14 cells');
@@ -223,13 +223,13 @@ test('proof strokes stop at holes and another color endpoint', async ({ browser 
     await chooseColor(guest, 'B');
     await guest.getByTestId('board-cell-2-2').click();
     await guest.getByTestId('commit-turn').click();
-    await host.getByTestId('challenge').click();
+    await turnTool(host, 'challenge');
 
     await chooseColor(guest, 'A');
-    await guest.getByTestId('draw-path').click();
+    await turnTool(guest, 'draw-path');
     await mouseDragCells(guest, [{ x: 1, y: 3 }, { x: 6, y: 3 }]);
     await expect(guest.locator('.path-list')).toContainText('2 cells');
-    const holeStoppedPath = await guest.locator('.path-overlay polyline').getAttribute('points');
+    const holeStoppedPath = await guest.locator('.path-overlay .path-rail').getAttribute('points');
     expect(holeStoppedPath).toContain('2.5,3.5');
     expect(holeStoppedPath).not.toContain('4.5,3.5');
 
@@ -239,7 +239,7 @@ test('proof strokes stop at holes and another color endpoint', async ({ browser 
       { x: 3, y: 2 }, { x: 4, y: 2 }, { x: 5, y: 2 }, { x: 6, y: 2 }, { x: 6, y: 3 },
     ]);
     await expect(guest.locator('.path-list')).toContainText('2 cells');
-    const endpointStoppedPath = await guest.locator('.path-overlay polyline').getAttribute('points');
+    const endpointStoppedPath = await guest.locator('.path-overlay .path-rail').getAttribute('points');
     expect(endpointStoppedPath).not.toContain('3.5,2.5');
     expect(endpointStoppedPath).not.toContain('6.5,3.5');
   } finally { await close(); }
@@ -396,7 +396,7 @@ test('three devices enter recovery after a proof forfeit and finish on the last 
     await guest.getByTestId('board-cell-0-1').click();
     await guest.getByTestId('commit-turn').click();
     await expect(third.getByTestId('commit-turn')).toBeVisible();
-    await third.getByTestId('challenge').click();
+    await turnTool(third, 'challenge');
     await forfeitAndConfirm(guest);
     await expect(host.getByTestId('commit-recovery')).toBeVisible();
     await host.getByTestId('board-cell-0-0').click();
@@ -421,11 +421,11 @@ test('eight-player mobile lobby keeps the whole roster available', async ({ brow
     for (const name of ['Grace', 'Alan', 'Katherine', 'Margaret', 'Dorothy', 'Nia']) {
       extraPlayers.push(await joinedPlayer(browser, code, `${name}${extraPlayers.length + 1}`, true));
     }
-    await expect(host.getByTestId('room-bottom-dock').locator('.dock-player-list li')).toHaveCount(8);
+    await expect(host.locator('.lobby-screen .player-list li')).toHaveCount(8);
     const roster = await snapshot(host);
     expect(roster.players).toHaveLength(8);
-    await expect(host.getByTestId('start-game')).toBeDisabled();
-    const bounds = await host.getByTestId('room-bottom-dock').locator('.dock-player-list').boundingBox();
+    await expect(host.getByTestId('start-game')).toBeEnabled();
+    const bounds = await host.locator('.lobby-screen .player-list').boundingBox();
     expect(bounds).not.toBeNull();
     expect(bounds!.width).toBeLessThanOrEqual(390);
     await expect(forfeitButton(host)).toBeInViewport({ ratio: 1 });

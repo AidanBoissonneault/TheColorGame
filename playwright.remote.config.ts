@@ -7,7 +7,7 @@ if (!baseURL) throw new Error('Set GAME_BASE_URL to the deployed game URL before
 const remoteConfig = defineConfig(baseConfig, {
   webServer: [],
   use: { ...baseConfig.use, baseURL },
-  grep: /two separate devices play live/,
+  grep: /two separate devices play live|a shared viewer screen/,
 });
 
 remoteConfig.webServer = undefined;

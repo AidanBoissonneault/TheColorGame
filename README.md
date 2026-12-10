@@ -1,6 +1,6 @@
 # The Color Game ByAidan
 
-A multiplayer-first Color Link game for 2–8 players, built with a Vue SPA, a Hono API on Cloudflare Workers, D1 persistence, and a Durable Object per room for ordered commands and WebSocket updates. The interface uses a stripped-back dark arcade style. Vivid OKLCH accent colors on buttons, headings, and panels vary by page refresh; the fixed 16-color game palette stays identical across clients. Tokens and proof-picker chips show matching colors without visible IDs. Create and Join cards sit side by side on desktop and stack on mobile, with Rules below them.
+A multiplayer-first Color Link game for 2–8 players, built with a Vue SPA, a Hono API on Cloudflare Workers, D1 persistence, and a Durable Object per room for ordered commands and WebSocket updates. The interface uses a stripped-back dark arcade style. Vivid OKLCH accent colors on buttons and headings vary by page refresh; the fixed 16-color game palette stays identical across clients. Tokens and proof-picker chips show matching colors without visible IDs. Create, Join, and Watch share one tabbed menu, with rules beside it on desktop and below on phones. Boards use stark black and white tiles, outlined pieces, and an optional isometric view with solid piece depth. Surfaces use flat colors and raised edges without gradients or separator borders.
 
 ## Run locally
 
@@ -15,7 +15,9 @@ Open `http://localhost:5173`. The API runs on port 8787. The development command
 
 To play on multiple devices, open `http://<this-computer's-LAN-IP>:5173` on devices on the same network. Create a room, share its six-character code or invite link, and join from the other devices. Each device has its own guest session. Refreshing restores the same seat; separate browser profiles can simulate separate devices.
 
-Everyone marks ready, then the host starts arena submission. Each player submits an arena or skips. The server selects the arena and order chooser. The chooser picks the first player; remaining players retain lobby seat order.
+The host can start arena submission with at least two players; ready checks are optional. Each player submits an arena or skips. The server selects the arena and order chooser. The chooser picks the first player; remaining players retain lobby seat order.
+
+Choose **Watch room** on a shared screen or TV to follow a room without taking a player seat. Viewers can join a full or running room and see setup, turn order, live placement drafts, proof drawing, and results. Viewer sessions are read-only at the API and WebSocket layers. Use Fullscreen for a room display; Leave screen returns to the menu without forfeiting a player.
 
 ## Rules implemented
 
@@ -34,7 +36,7 @@ Everyone marks ready, then the host starts arena submission. Each player submits
 - Structural placement validation does not solve the puzzle or prevent an impossible position from being played.
 - Players can withdraw from the lobby or forfeit during any active setup/game phase. Lobby hosts are replaced automatically; a selected arena is preserved when its owner leaves.
 - Draw proof paths with a continuous mouse or touch drag. Crossing another path removes that entire path; other colors' endpoints remain blocked. Tokens support drag-and-drop and select-then-tap placement.
-- Mobile editor/game screens show the full board without zoom, with the current turn at top left, controls at the bottom, and a token-picker overlay. Existing larger stored boards remain readable and playable.
+- Mobile editor/game screens show the full board without zoom, with the current player, timer, token picker, options, and forfeit at the top, and a checkmark confirmation button at the bottom. Existing larger stored boards remain readable and playable.
 
 With two submitted arenas, select one at random and let the other player choose order. With one arena and any number of skips, choose an order chooser from the skippers. If everyone skips, generate a square board with a uniformly random side length from 9 through 16 and select a random chooser. For multiple submissions in a larger lobby, select an arena randomly and select a chooser from players other than its owner.
 
@@ -44,7 +46,7 @@ When no two-token placement is available, the player can still challenge a prece
 
 ```text
 apps/web/src/
-  components/     Reusable board, pixel tokens/palette, panels, game controls and replay
+  components/     Reusable board, outlined tokens/palette, panels, game controls and replay
   composables/    Arena editing, placement, proof, room and countdown state
   services/       API, reconnecting WebSockets and device session persistence
   views/          Thin screens selected by room phase
@@ -96,7 +98,9 @@ npm run check           # All of the above
 
 Playwright builds the SPA and starts a local Worker on `http://localhost:8788`, with its own D1 storage in `.wrangler/e2e`. It does not use the development server or remote D1. Traces, screenshots and reports are ignored by Git. The editor/game screenshot is written into the test's output directory for visual inspection.
 
-QoL release verification passed: 130 Vitest tests, 19 Workers integration tests, 17 Playwright browser tests, type checking, and the production build. Editor, placement, proof, and recovery fit at 320 × 568, 390 × 844, and 844 × 390 with full boards, no document scrolling, and primary controls at least 44 px high. Landscape proof controls were visually inspected. Browser tests cover continuous touch strokes, path replacement, token drops, multiplayer forfeits, reconnect, and replay; physical phones have not been tested.
+UI/UX sweep verification passed: 131 Vitest tests, 21 Workers integration tests, 20 Playwright browser tests, type checking, and the production build. Editor, placement, proof, and recovery fit at 320 x 568, 390 x 844, and 844 x 390. Browser coverage includes cropped and isometric boards, live drafts/proofs, reconnect, submitted-proof visibility, and viewer permissions. Desktop, phone, isometric piece depth, and shared-display screenshots were visually inspected. Physical phones have not been tested.
+
+Viewer mode adds `migrations/0004_viewer_sessions.sql`; apply it to the target D1 database before releasing the new server. Local startup and browser tests apply it automatically. See [the completed UI/UX checklist](PLANS/uiux-sweep.md).
 
 PostCSS nesting is configured in `postcss.config.js`. Global styles and small reusable Vue components keep repeated CSS and markup limited.
 
@@ -107,9 +111,9 @@ Migrations `0001_initial`, `0002_proof_geometry`, and `0003_retention_indexes` a
 | Target | D1 database | Worker / route / status |
 | --- | --- | --- |
 | Development | `color-vision-development` | Default `wrangler.jsonc` bindings; local `wrangler dev` uses an emulator |
-| Production | `color-vision-production` | Worker `thecolorgame`, deployed at [https://thecolorgame.byaidan.com](https://thecolorgame.byaidan.com); version `4c17a0e1-6c49-4da0-b9fc-0dc62c6386ca` |
+| Production | `color-vision-production` | Worker `thecolorgame`, deployed at [https://thecolorgame.byaidan.com](https://thecolorgame.byaidan.com); version `051db629-a328-41f1-841a-b4853351c481` |
 
-Production deployment and custom domain are verified. The Worker uses the required lowercase name `thecolorgame`. A public smoke test passed 1/1 without local servers; the site root, `/api/health`, `/privacy`, and `/terms` returned HTTP 200, and a finished test room was verified in remote D1. The scheduled cleanup runs at 04:17 UTC (`17 4 * * *`).
+Production deployment and custom domain are verified. Migration `0004_viewer_sessions.sql` is also applied to the production D1 database. The Worker uses the required lowercase name `thecolorgame`. Public multiplayer and shared-viewer smoke tests passed 2/2 without local servers; the site root, `/api/health`, `/privacy`, and `/terms` returned HTTP 200, and a finished test room was verified in remote D1. The scheduled cleanup runs at 04:17 UTC (`17 4 * * *`).
 
 To validate packaging without deploying:
 

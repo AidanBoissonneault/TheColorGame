@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { PALETTE } from '@color-link/shared';
 import ColorPalette from '../ui/ColorPalette.vue';
 import { TOKEN_DRAG_START_EVENT, type TokenDragStartDetail } from '../../services/token-drag';
 import { useCompactLayout } from '../../composables/useCompactLayout';
 
-const props = withDefaults(defineProps<{ modelValue: string; counts?: Record<string, number>; disabled?: boolean; ids?: string[]; dragToBoard?: boolean }>(), { dragToBoard: false });
+const props = withDefaults(defineProps<{ modelValue: string; counts?: Record<string, number>; disabled?: boolean; ids?: string[]; dragToBoard?: boolean; topbar?: boolean }>(), { dragToBoard: false });
 const emit = defineEmits<{ 'update:modelValue': [color: string] }>();
 const compact = useCompactLayout();
 const open = ref(false);
@@ -18,6 +18,7 @@ let dragStart = { x: 0, y: 0 };
 let dragMoved = false;
 let lastCompletedDrag = false;
 const colors = computed(() => props.ids ? PALETTE.filter(color => props.ids!.includes(color.id)) : PALETTE);
+watch(colors, available => { if (available.length && !available.some(item => item.id === props.modelValue)) emit('update:modelValue', available[0]!.id); }, { immediate: true });
 const selected = computed(() => colors.value.find(color => color.id === props.modelValue) ?? PALETTE.find(color => color.id === props.modelValue));
 const mobile = () => compact.value;
 
@@ -94,10 +95,10 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="token-picker">
-    <button ref="toggle" type="button" class="button secondary token-picker-toggle" data-testid="open-token-picker" :disabled="disabled" :aria-expanded="open" aria-haspopup="dialog" @click="show">
+  <Teleport to="#topbar-token" :disabled="!compact || !topbar"><div class="token-picker">
+    <button ref="toggle" type="button" class="button secondary token-picker-toggle" data-testid="open-token-picker" :disabled="disabled" :aria-expanded="open" aria-haspopup="dialog" aria-label="Choose available token" @click="show">
       <span class="palette-chip" :style="{ '--piece-color': selected?.color }" aria-hidden="true"></span>
-      Choose token
+      <span class="token-toggle-label">Choose token</span>
     </button>
     <div class="token-picker-content" :class="{ open, dragging: isDragging }" data-testid="token-picker-backdrop" @click="backdropClick">
       <section ref="dialog" class="token-picker-dialog" data-testid="token-picker-dialog" :role="open ? 'dialog' : undefined" :aria-modal="open ? 'true' : undefined" :aria-label="open ? 'Choose a color token' : undefined" tabindex="-1">
@@ -108,5 +109,5 @@ onBeforeUnmount(() => {
         <ColorPalette :model-value="modelValue" :counts="counts" :disabled="disabled" :ids="ids" :drag-to-board="dragToBoard" @update:model-value="selectColor" />
       </section>
     </div>
-  </div>
+  </div></Teleport>
 </template>

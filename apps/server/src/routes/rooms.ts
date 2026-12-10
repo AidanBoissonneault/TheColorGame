@@ -1,9 +1,9 @@
 import { Hono } from 'hono';
-import { roomCode } from '../lib/crypto';
+import { roomCode, sessionToken, hash } from '../lib/crypto';
 import { assertSameOrigin, codeSchema, nameSchema, readJson } from '../lib/input';
 import { HttpError } from '../lib/errors';
 import { findRoom } from '../repositories/rooms';
-import { authenticate } from '../repositories/sessions';
+import { authenticate, authenticateSession, sessionStatement } from '../repositories/sessions';
 import { checkLobbyRateLimit } from '../repositories/rate-limit';
 import { issueTicket } from '../repositories/tickets';
 import { readHistory } from '../repositories/history';
@@ -52,15 +52,15 @@ roomRoutes.post('/:code/join', async (c) => {
 
 roomRoutes.get('/:code', async (c) => {
   const record = await findRoom(c.env.DB, c.req.param('code').toUpperCase());
-  const playerId = await authenticate(c.env.DB, c.req.raw, record.id);
+  const { playerId, viewer } = await authenticateSession(c.env.DB, c.req.raw, record.id);
   return c.env.ROOMS.getByName(record.id).fetch(new Request('https://room.internal/snapshot', {
-    headers: { 'x-room-id': record.id, 'x-player-id': playerId },
+    headers: { 'x-room-id': record.id, 'x-player-id': playerId, 'x-viewer': viewer ? '1' : '0' },
   }));
 });
 
 roomRoutes.get('/:code/events', async (c) => {
   const record = await findRoom(c.env.DB, c.req.param('code').toUpperCase());
-  await authenticate(c.env.DB, c.req.raw, record.id);
+  await authenticateSession(c.env.DB, c.req.raw, record.id);
   return c.json(await readHistory(c.env.DB, record.id, c.req.query('after'), c.req.query('limit')));
 });
 
@@ -75,8 +75,29 @@ roomRoutes.post('/:code/commands', async (c) => {
 
 roomRoutes.post('/:code/ticket', async (c) => {
   const record = await findRoom(c.env.DB, c.req.param('code').toUpperCase());
-  const playerId = await authenticate(c.env.DB, c.req.raw, record.id);
-  return c.json({ ticket: await issueTicket(c.env.DB, record.id, playerId) });
+  const { playerId, viewer } = await authenticateSession(c.env.DB, c.req.raw, record.id);
+  return c.json({ ticket: await issueTicket(c.env.DB, record.id, playerId, viewer) });
+});
+
+roomRoutes.post('/:code/watch', async (c) => {
+  await checkLobbyRateLimit(c.env.DB, c.req.raw);
+  const code = codeSchema.safeParse(c.req.param('code'));
+  if (!code.success) throw new HttpError(404, 'ROOM_NOT_FOUND', 'Enter a valid six-character room code.');
+  const record = await findRoom(c.env.DB, code.data);
+  const playerId = crypto.randomUUID();
+  const token = sessionToken();
+  const now = Date.now();
+  // Viewers have a session identity, but never receive a seat or mutate room state.
+  await c.env.DB.batch([
+    c.env.DB.prepare('INSERT INTO players(id,name,created_at) VALUES (?,?,?)').bind(playerId, 'Viewer', now),
+    sessionStatement(c.env.DB, record.id, playerId, await hash(token), now, true),
+  ]);
+  const response = await c.env.ROOMS.getByName(record.id).fetch(new Request('https://room.internal/snapshot', {
+    headers: { 'x-room-id': record.id, 'x-player-id': playerId, 'x-viewer': '1' },
+  }));
+  if (!response.ok) return response;
+  const { room } = await response.json() as { room: import('@color-link/shared').RoomState };
+  return c.json({ room, playerId, token, viewer: true }, 201);
 });
 
 roomRoutes.get('/:code/ws', async (c) => {

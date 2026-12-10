@@ -37,6 +37,7 @@ export interface RoomState {
   pieces: Piece[];
   challenge: Challenge | null;
   proof: Proof | null;
+  submittedProof?: { proof: Proof; pieces: Piece[] } | null;
   deadline: number | null;
   winnerId: string | null;
   initialPlayerCount: number;

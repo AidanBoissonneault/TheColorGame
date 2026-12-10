@@ -12,7 +12,7 @@ const isMyChoice = computed(() => !!chooser.value && chooser.value.id === sessio
 </script>
 <template>
   <div v-if="room?.arena" class="room-phase-screen order-screen two-column">
-    <ArcadePanel :title="room.arena.name"><GameBoard :arena="room.arena" :pieces="room.pieces" /></ArcadePanel>
+    <ArcadePanel title="The arena"><GameBoard :arena="room.arena" :pieces="room.pieces" /></ArcadePanel>
     <ArcadePanel :title="isMyChoice ? 'Choose who starts' : `${chooser?.name ?? 'A player'} chooses who starts`">
       <template v-if="isMyChoice"><p class="muted order-instructions">The opening player places one piece. Every turn after that places two different colors.</p><Teleport to="#phase-action-dock" :disabled="!compact"><div class="phase-dock-content order-action-dock" data-testid="phase-controls"><button v-for="player in activePlayers" :key="player.id" class="button primary" :data-testid="`choose-first-${player.id}`" :disabled="busy" @click="command({ type: 'choose_order', firstPlayerId: player.id })">{{ player.name }} goes first{{ player.id === session?.playerId ? ' (you)' : '' }}</button></div></Teleport></template>
       <p v-else-if="!room.players.find(player => player.id === session?.playerId)?.eliminated" class="muted">The board is ready. Waiting for {{ chooser?.name ?? 'the active chooser' }} to choose who starts.</p>

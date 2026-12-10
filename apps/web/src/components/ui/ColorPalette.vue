@@ -3,7 +3,7 @@ import { computed } from 'vue';
 import { PALETTE } from '@color-link/shared';
 import { TOKEN_DRAG_START_EVENT } from '../../services/token-drag';
 const props = withDefaults(defineProps<{ modelValue: string; counts?: Record<string, number>; disabled?: boolean; ids?: string[]; dragToBoard?: boolean }>(), { dragToBoard: false });
-const colors = computed(() => props.ids ? PALETTE.filter(color => props.ids!.includes(color.id)) : PALETTE);
+const colors = computed(() => PALETTE.filter(color => (!props.ids || props.ids.includes(color.id)) && (props.counts?.[color.id] ?? 0) < 2));
 const emit = defineEmits<{ 'update:modelValue': [color: string] }>();
 function beginDrag(color: string, event: PointerEvent) {
   if (props.disabled || !props.dragToBoard || event.button !== 0 || event.isPrimary === false) return;

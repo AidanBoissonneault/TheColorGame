@@ -1,8 +1,8 @@
 import { playerNameSchema, roomCodeSchema, type RoomState, type GameAction } from '@color-link/shared';
 import { createCommandId } from './command-id';
 
-export interface Session { code: string; playerId: string; token: string }
-export interface SessionResponse { room: RoomState; playerId: string; token: string }
+export interface Session { code: string; playerId: string; token: string; viewer?: boolean }
+export interface SessionResponse { room: RoomState; playerId: string; token: string; viewer?: boolean }
 
 export class ApiError extends Error {
   constructor(message: string, public readonly code: string, public readonly status: number) { super(message); }
@@ -26,6 +26,7 @@ function validateText(schema: typeof playerNameSchema | typeof roomCodeSchema, v
 }
 export const createRoom = (name: string) => request<SessionResponse>('/rooms', 'POST', { name: validateText(playerNameSchema, name) });
 export const joinRoom = (code: string, name: string) => request<SessionResponse>(`/rooms/${encodeURIComponent(validateText(roomCodeSchema, code))}/join`, 'POST', { name: validateText(playerNameSchema, name) });
+export const watchRoom = (code: string) => request<SessionResponse>(`/rooms/${encodeURIComponent(validateText(roomCodeSchema, code))}/watch`, 'POST', {});
 export const loadRoom = (session: Session) => request<{ room: RoomState }>(`/rooms/${session.code}`, 'GET', undefined, session.token);
 export const createTicket = (session: Session) => request<{ ticket: string }>(`/rooms/${session.code}/ticket`, 'POST', {}, session.token);
 export async function sendCommand(session: Session, revision: number, action: GameAction, commandId: string = createCommandId()): Promise<{ room: RoomState }> {

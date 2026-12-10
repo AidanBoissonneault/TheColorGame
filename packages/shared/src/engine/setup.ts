@@ -16,7 +16,6 @@ export function applySetupAction(state: RoomState, actorId: string, action: Game
       ensure(actorId === state.hostId, 'HOST_ONLY', 'Only the host can start the game.');
       const players = activePlayers(state);
       ensure(players.length >= 2 && players.length <= MAX_PLAYERS, 'PLAYER_COUNT', 'A game needs 2–8 players.');
-      ensure(players.every((player) => player.ready), 'NOT_READY', 'Every player must be ready before the game starts.');
       state.initialPlayerCount = players.length;
       state.phase = 'arena_submission';
       return true;

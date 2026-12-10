@@ -15,6 +15,7 @@ export function applyPlayAction(state: RoomState, actorId: string, action: GameA
       ensure(state.phase === 'playing', 'WRONG_PHASE', 'Nodes can only be placed during a placement turn.');
       validatePlacement(state.arena, state.pieces, action.pieces, state.turnNumber === 0 ? 1 : 2);
       state.pieces.push(...structuredClone(action.pieces));
+      state.submittedProof = null;
       state.previousPlayerId = actorId;
       state.currentPlayerId = nextActivePlayer(state, actorId);
       state.turnNumber++;
@@ -39,6 +40,7 @@ export function applyPlayAction(state: RoomState, actorId: string, action: GameA
       validateProof(state.arena, state.pieces, action.proof);
       state.proof = structuredClone(action.proof);
       eliminatePlayer(state, state.challenge.challengerId, now, state.challenge.challengerId);
+      state.submittedProof = { proof: structuredClone(action.proof), pieces: structuredClone(state.pieces) };
       return;
     case 'recover': {
       ensure(state.phase === 'recovery', 'WRONG_PHASE', 'Node removal is only allowed immediately after an elimination.');
@@ -47,6 +49,7 @@ export function applyPlayAction(state: RoomState, actorId: string, action: GameA
       ensure(keys.size === action.cells.length, 'DUPLICATE_REMOVAL', 'A node can only be removed once.');
       ensure(action.cells.every((cell) => state.pieces.some((piece) => cellKey(piece) === cellKey(cell))), 'MISSING_NODE', 'Every selected removal must contain a node.');
       state.pieces = state.pieces.filter((piece) => !keys.has(cellKey(piece)));
+      state.submittedProof = null;
       state.phase = 'playing';
       // Removal and placement share one turn budget; recovery must not reset the deadline.
       return;

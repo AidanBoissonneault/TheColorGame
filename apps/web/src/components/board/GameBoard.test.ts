@@ -15,6 +15,19 @@ function pointerWindowEvent(name: string, pointerId: number, clientX: number, cl
 }
 
 describe('GameBoard', () => {
+  it('keeps a shape-editing stroke active when cells change within the same board bounds', async () => {
+    const arena = createSquareArena(3);
+    const wrapper = mount(GameBoard, { props: { arena, interactive: true, showInactive: true, gestures: true, allowInactiveGestures: true } });
+    await wrapper.get('[data-testid="board-cell-0-0"]').trigger('pointerdown', { pointerId: 1, button: 0, isPrimary: true });
+    await wrapper.setProps({ arena: { ...arena, cells: arena.cells.filter(cell => cell.x !== 0 || cell.y !== 0) } });
+    expect(wrapper.emitted('stroke-cancel')).toBeUndefined();
+    await wrapper.get('[data-testid="board-cell-1-0"]').trigger('pointermove', { pointerId: 1 });
+    expect(wrapper.emitted('stroke-move')).toEqual([[{ x: 1, y: 0 }]]);
+    await wrapper.get('[data-testid="board-cell-1-0"]').trigger('pointerup', { pointerId: 1 });
+    expect(wrapper.emitted('stroke-end')).toHaveLength(1);
+    wrapper.unmount();
+  });
+
   it('renders coordinate-based alternating checkerboard tiles', () => {
     const wrapper = mount(GameBoard, { props: { arena: createSquareArena(3) } });
     expect(wrapper.findAll('.board-cell')).toHaveLength(9);
@@ -44,7 +57,7 @@ describe('GameBoard', () => {
     expect(wrapper.get('.board-piece').attributes('data-color')).toBe('A');
     expect(wrapper.get('.board-piece').text()).toBe('');
     expect(wrapper.get('[data-testid="board-cell-0-0"]').attributes('aria-label')).toContain('color A');
-    expect(wrapper.get('polyline').attributes('points')).toBe('0.5,0.5 1.5,0.5');
+    expect(wrapper.get('.path-rail').attributes('points')).toBe('0.5,0.5 1.5,0.5');
   });
   it('makes a spectator board read-only', () => {
     const wrapper = mount(GameBoard, { props: { arena: createSquareArena(3) } });

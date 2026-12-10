@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
-import { applyCommand, commandSchema, createRoomState, expireTurn, MAX_PLAYERS, type Player, type RoomState } from '@color-link/shared';
+import { applyCommand, commandSchema, createRoomState, expireTurn, MAX_PLAYERS, previewSchema, isCellOnBoard, validateProofDraft, type Player, type RoomState } from '@color-link/shared';
 import { hash, randomInt, sessionToken } from '../lib/crypto';
 import { errorResponse, HttpError } from '../lib/errors';
 import { readJson } from '../lib/input';
@@ -38,6 +38,10 @@ export class RoomDurableObject extends DurableObject<Env> {
 
     if (url.pathname === '/join') return this.join(room, await readJson(request));
     if (url.pathname === '/socket') return this.connectWebSocket(room, url.searchParams.get('ticket') ?? '');
+    if (url.pathname === '/snapshot' && request.headers.get('x-viewer') === '1') {
+      await this.schedule(room);
+      return Response.json({ room });
+    }
     const actorId = request.headers.get('x-player-id');
     if (!actorId || !room.players.some((player) => player.id === actorId)) {
       throw new HttpError(403, 'NOT_A_MEMBER', 'Join this room before playing.');
@@ -113,14 +117,17 @@ export class RoomDurableObject extends DurableObject<Env> {
   }
 
   private async connectWebSocket(room: RoomState, ticket: string): Promise<Response> {
-    const playerId = await consumeTicket(this.env.DB, room.id, ticket);
-    if (!room.players.some((player) => player.id === playerId)) throw new HttpError(403, 'NOT_A_MEMBER', 'You are not a member of this room.');
+    const { playerId, viewer } = await consumeTicket(this.env.DB, room.id, ticket);
+    if (!viewer && !room.players.some((player) => player.id === playerId)) throw new HttpError(403, 'NOT_A_MEMBER', 'You are not a member of this room.');
     const pair = new WebSocketPair();
     const client = pair[0];
     const server = pair[1];
     this.ctx.acceptWebSocket(server);
-    server.serializeAttachment({ roomId: room.id, playerId });
+    server.serializeAttachment({ roomId: room.id, playerId, viewer });
     server.send(JSON.stringify({ type: 'state', room }));
+    for (const peer of this.ctx.getWebSockets()) {
+      if (peer !== server) { try { peer.send(JSON.stringify({ type: 'preview-request' })); } catch { /* Reconnecting peer. */ } }
+    }
     await this.schedule(room);
     return new Response(null, { status: 101, webSocket: client });
   }
@@ -184,12 +191,44 @@ export class RoomDurableObject extends DurableObject<Env> {
     });
   }
 
-  webSocketMessage(socket: WebSocket, message: string | ArrayBuffer): void {
-    // Gameplay commands use the authenticated HTTP endpoint and the same queue.
-    if (message === 'ping') socket.send(JSON.stringify({ type: 'pong' }));
+  async webSocketMessage(socket: WebSocket, message: string | ArrayBuffer): Promise<void> {
+    if (message === 'ping') { socket.send(JSON.stringify({ type: 'pong' })); return; }
+    if (typeof message !== 'string' || message.length > 65_536) return;
+    await this.serialized(async () => {
+      try {
+        const parsed = previewSchema.safeParse(JSON.parse(message));
+        if (!parsed.success) return;
+        const attachment = socket.deserializeAttachment() as { roomId: string; playerId: string; viewer?: boolean } | null;
+        if (!attachment || attachment.viewer) return;
+        const room = await loadRoom(this.env.DB, attachment.roomId);
+        const preview = parsed.data;
+        if (room.revision !== preview.revision || room.currentPlayerId !== attachment.playerId || !room.arena
+          || room.players.find(player => player.id === attachment.playerId)?.eliminated
+          || (room.deadline !== null && room.deadline <= Date.now())) return;
+        if (room.phase === 'playing' && preview.pieces && !preview.proof) {
+          const all = [...room.pieces, ...preview.pieces];
+          if (preview.pieces.length > (room.turnNumber === 0 ? 1 : 2)
+            || new Set(preview.pieces.map(piece => piece.color)).size !== preview.pieces.length
+            || new Set(all.map(piece => `${piece.x},${piece.y}`)).size !== all.length
+            || preview.pieces.some(piece => !isCellOnBoard(room.arena!, piece) || all.filter(other => other.color === piece.color).length > 2)) return;
+        } else if (room.phase === 'proof' && preview.proof && !preview.pieces) {
+          validateProofDraft(room.arena, room.pieces, preview.proof);
+        } else return;
+        const frame = JSON.stringify({ ...preview, actorId: attachment.playerId });
+        for (const peer of this.ctx.getWebSockets()) {
+          if (peer !== socket) { try { peer.send(frame); } catch { /* A reconnect receives the next preview. */ } }
+        }
+      } catch { /* Invalid previews never alter authoritative game state. */ }
+    });
   }
 
   webSocketClose(socket: WebSocket, code: number, reason: string): void {
+    const attachment = socket.deserializeAttachment() as { playerId: string } | null;
+    if (attachment) {
+      for (const peer of this.ctx.getWebSockets()) {
+        if (peer !== socket) { try { peer.send(JSON.stringify({ type: 'preview-reset', actorId: attachment.playerId })); } catch { /* Already disconnected. */ } }
+      }
+    }
     try {
       if (code >= 1000 && code <= 4999 && ![1004, 1005, 1006, 1015].includes(code)) socket.close(code, reason);
       else socket.close();
