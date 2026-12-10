@@ -13,19 +13,51 @@ function game(): RoomState {
 }
 
 describe('arena editor', () => {
-  it('starts with a 32×32 map and enforces paired inventory', () => {
+  it('starts with a 16×16 shape-only map', () => {
     const editor = useArenaEditor(() => 2);
-    expect(editor.arena.value.cells).toHaveLength(1024);
-    editor.click({ x: 0, y: 0 }); editor.click({ x: 1, y: 0 }); editor.click({ x: 2, y: 0 });
-    expect(editor.arena.value.pieces).toHaveLength(2);
-    expect(editor.error.value).toContain('two pieces');
+    expect(editor.arena.value.width).toBe(16);
+    expect(editor.arena.value.height).toBe(16);
+    expect(editor.arena.value.cells).toHaveLength(256);
+    expect(editor.arena.value.pieces).toEqual([]);
+    editor.resize(17);
+    expect(editor.arena.value.width).toBe(16);
   });
-  it('removes a starting node when its tile is cut out', () => {
-    const editor = useArenaEditor(() => 2); editor.click({ x: 0, y: 0 }); editor.tool.value = 'shape'; editor.click({ x: 0, y: 0 });
-    expect(editor.arena.value.pieces).toHaveLength(0);
+  it('locks add/remove to stroke start, deduplicates retracing, and undoes one whole stroke', () => {
+    const editor = useArenaEditor(() => 2);
+    editor.beginShapeStroke({ x: 0, y: 0 });
+    editor.moveShapeStroke({ x: 1, y: 0 });
+    editor.moveShapeStroke({ x: 0, y: 0 });
+    editor.endShapeStroke();
     expect(editor.arena.value.cells.some(cell => cell.x === 0 && cell.y === 0)).toBe(false);
-    editor.click({ x: 0, y: 0 });
-    expect(editor.arena.value.cells).toHaveLength(1024);
+    expect(editor.arena.value.cells.some(cell => cell.x === 1 && cell.y === 0)).toBe(false);
+    expect(editor.canUndo.value).toBe(true);
+    editor.undoShapeStroke();
+    expect(editor.arena.value.cells).toHaveLength(256);
+    expect(editor.canUndo.value).toBe(false);
+  });
+  it('adds cells from a hole and rolls back a cancelled stroke', () => {
+    const editor = useArenaEditor(() => 2);
+    editor.click({ x: 2, y: 2 });
+    editor.beginShapeStroke({ x: 2, y: 2 });
+    editor.moveShapeStroke({ x: 2, y: 3 });
+    editor.cancelShapeStroke();
+    expect(editor.arena.value.cells.some(cell => cell.x === 2 && cell.y === 2)).toBe(false);
+    expect(editor.arena.value.cells.some(cell => cell.x === 2 && cell.y === 3)).toBe(true);
+  });
+  it('migrates legacy saved drafts by clearing pieces and ignores oversized drafts', () => {
+    const key = 'arena-draft-migration';
+    const old = { ...createSquareArena(9), pieces: [{ x: 0, y: 0, color: 'A' }] };
+    localStorage.setItem(key, JSON.stringify(old));
+    const migrated = useArenaEditor(() => 2, key);
+    expect(migrated.arena.value.width).toBe(9);
+    expect(migrated.arena.value.pieces).toEqual([]);
+    expect(migrated.migrationNotice.value).toBe('');
+    expect(JSON.parse(localStorage.getItem(key)!).pieces).toEqual(old.pieces);
+    localStorage.setItem(key, JSON.stringify(createSquareArena(24)));
+    const ignored = useArenaEditor(() => 2, key);
+    expect(ignored.arena.value.width).toBe(16);
+    expect(ignored.migrationNotice.value).toContain('left untouched');
+    expect(JSON.parse(localStorage.getItem(key)!).width).toBe(24);
   });
   it('permits small custom boards while validating the opening-cycle capacity', () => {
     const editor = useArenaEditor(() => 2); editor.resize(3);
@@ -59,15 +91,25 @@ describe('placement drafts', () => {
     const placement = usePlacement(ref(game())); placement.click({ x: 40, y: 40 });
     expect(placement.validate()).toBe(false);
   });
+  it('drops only one token on a playable cell and leaves invalid drops unchanged', () => {
+    const placement = usePlacement(ref(game()));
+    placement.dropToken('C', { x: 2, y: 2 });
+    expect(placement.draft.value).toEqual([{ x: 2, y: 2, color: 'C' }]);
+    placement.dropToken('D', { x: 2, y: 2 });
+    expect(placement.draft.value).toHaveLength(1);
+    placement.dropToken('D', null);
+    expect(placement.draft.value).toHaveLength(1);
+    expect(placement.error.value).toContain('playable tile');
+  });
 });
 
 describe('proof drafts', () => {
   it('selects the first represented color when A is absent', () => {
-    const state = game(); state.pieces = [{ x: 0, y: 0, color: 'Z' }];
+    const state = game(); state.pieces = [{ x: 0, y: 0, color: 'P' }];
     const proof = useProof(ref(state));
-    expect(proof.color.value).toBe('Z');
+    expect(proof.color.value).toBe('P');
     proof.click({ x: 0, y: 0 });
-    expect(proof.draft.value.paths[0]?.color).toBe('Z');
+    expect(proof.draft.value.paths[0]?.color).toBe('P');
   });
   it('requires paths to start at their selected color endpoint and continue orthogonally', () => {
     const state = game(); state.pieces = [{ x: 0, y: 0, color: 'A' }];
@@ -82,5 +124,40 @@ describe('proof drafts', () => {
     const proof = useProof(ref(state)); proof.mode.value = 'partner'; proof.click({ x: 5, y: 0 }); proof.mode.value = 'path';
     for (let x = 0; x < 6; x++) proof.click({ x, y: 0 });
     expect(proof.validate()).toBe(true);
+  });
+  it('starts a drag from either endpoint, backtracks, and cancels to the saved proof', () => {
+    const state = game();
+    state.phase = 'proof';
+    state.challenge = { challengerId: 'p2', defenderId: 'p1' };
+    state.pieces = [{ x: 0, y: 0, color: 'A' }, { x: 8, y: 8, color: 'A' }];
+    state.proof = { partners: [], paths: [{ color: 'A', cells: [{ x: 8, y: 8 }, { x: 7, y: 8 }] }] };
+    const proof = useProof(ref(state));
+    proof.beginPathStroke({ x: 0, y: 0 });
+    expect(proof.color.value).toBe('A');
+    proof.movePathStroke({ x: 1, y: 0 });
+    proof.movePathStroke({ x: 2, y: 0 });
+    proof.movePathStroke({ x: 1, y: 0 });
+    expect(proof.draft.value.paths[0]?.cells).toEqual([{ x: 0, y: 0 }, { x: 1, y: 0 }]);
+    proof.cancelPathStroke();
+    expect(proof.draft.value.paths[0]?.cells).toEqual([{ x: 8, y: 8 }, { x: 7, y: 8 }]);
+    expect(proof.dirty.value).toBe(false);
+  });
+  it('removes a whole crossed path and blocks another color endpoint', () => {
+    const state = game();
+    state.phase = 'proof';
+    state.challenge = { challengerId: 'p2', defenderId: 'p1' };
+    state.pieces = [{ x: 0, y: 2, color: 'A' }, { x: 8, y: 8, color: 'A' }, { x: 2, y: 0, color: 'B' }, { x: 2, y: 4, color: 'B' }];
+    state.proof = { partners: [], paths: [{ color: 'B', cells: [{ x: 2, y: 0 }, { x: 2, y: 1 }, { x: 2, y: 2 }, { x: 2, y: 3 }, { x: 2, y: 4 }] }] };
+    const proof = useProof(ref(state));
+    proof.beginPathStroke({ x: 0, y: 2 });
+    proof.movePathStroke({ x: 1, y: 2 });
+    proof.movePathStroke({ x: 2, y: 2 });
+    expect(proof.draft.value.paths.map(path => path.color)).toEqual(['A']);
+    expect(proof.draft.value.paths[0]?.cells.at(-1)).toEqual({ x: 2, y: 2 });
+    proof.movePathStroke({ x: 2, y: 3 });
+    proof.movePathStroke({ x: 2, y: 4 });
+    expect(proof.error.value).toContain('another color');
+    expect(proof.draft.value.paths.map(path => path.color)).toEqual(['A']);
+    expect(proof.draft.value.paths[0]?.cells.at(-1)).toEqual({ x: 2, y: 3 });
   });
 });
