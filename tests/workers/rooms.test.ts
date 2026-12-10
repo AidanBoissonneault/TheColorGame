@@ -4,7 +4,7 @@ import {
   evictDurableObject,
   type D1Migration,
 } from "cloudflare:test";
-import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   createSquareArena,
   type Arena,
@@ -257,6 +257,43 @@ describe("Worker, room coordinator and D1", () => {
       expect(await snapshot(host)).toEqual(state);
     } finally {
       sender.close(1000);
+      observer.close(1000);
+    }
+  });
+
+  it("limits a player's WebSocket messages across connections and resumes after the window", async () => {
+    const { host, guest, state } = await playing(createSquareArena(6));
+    async function connect(session: Session) {
+      const ticketResponse = await request(`/rooms/${host.room.code}/ticket`, "POST", {}, session.token);
+      const { ticket } = await ticketResponse.json() as { ticket: string };
+      const response = await exports.default.fetch(`https://game.test/api/rooms/${host.room.code}/ws?ticket=${ticket}`, {
+        headers: { upgrade: "websocket", origin: "https://game.test" },
+      });
+      const socket = response.webSocket!;
+      socket.accept();
+      return socket;
+    }
+    const first = await connect(host);
+    const second = await connect(host);
+    const observer = await connect(guest);
+    let previews = 0;
+    observer.addEventListener("message", event => {
+      if (JSON.parse(String(event.data)).type === "preview") previews++;
+    });
+    try {
+      const frame = JSON.stringify({ type: "preview", revision: state.revision, pieces: [{ x: 0, y: 0, color: "A" }] });
+      for (let i = 0; i < 60; i++) (i % 2 ? first : second).send(frame);
+      await new Promise(resolve => setTimeout(resolve, 500));
+      expect(previews).toBeGreaterThan(0);
+      expect(previews).toBeLessThanOrEqual(30);
+      const before = previews;
+      await new Promise(resolve => setTimeout(resolve, 1100));
+      first.send(frame);
+      await vi.waitFor(() => expect(previews).toBeGreaterThan(before));
+      expect(await snapshot(host)).toEqual(state);
+    } finally {
+      first.close(1000);
+      second.close(1000);
       observer.close(1000);
     }
   });

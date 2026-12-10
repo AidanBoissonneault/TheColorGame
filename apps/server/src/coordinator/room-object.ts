@@ -26,6 +26,25 @@ import { consumeTicket } from "../repositories/tickets";
 
 export class RoomDurableObject extends DurableObject<Env> {
   private pending: Promise<unknown> = Promise.resolve();
+  // Shared by all sockets belonging to the same player, before the D1 queue.
+  private socketBudgets = new Map<string, { start: number; count: number }>();
+  private lastBudgetCleanup = 0;
+
+  private allowSocketMessage(playerId: string, now: number): boolean {
+    if (now - this.lastBudgetCleanup >= 60_000) {
+      for (const [id, budget] of this.socketBudgets)
+        if (now - budget.start >= 1_000) this.socketBudgets.delete(id);
+      this.lastBudgetCleanup = now;
+    }
+    const budget = this.socketBudgets.get(playerId);
+    if (!budget || now - budget.start >= 1_000) {
+      this.socketBudgets.set(playerId, { start: now, count: 1 });
+      return true;
+    }
+    if (budget.count >= 30) return false;
+    budget.count++;
+    return true;
+  }
 
   // All paths, including alarms, enter this queue. An await on D1 must never
   // allow another command to validate against the same revision.
@@ -343,21 +362,22 @@ export class RoomDurableObject extends DurableObject<Env> {
     socket: WebSocket,
     message: string | ArrayBuffer,
   ): Promise<void> {
+    if (typeof message !== "string" || message.length > 65_536) return;
+    const attachment = socket.deserializeAttachment() as {
+      roomId: string;
+      playerId: string;
+      viewer?: boolean;
+    } | null;
+    if (!attachment || !this.allowSocketMessage(attachment.playerId, Date.now())) return;
     if (message === "ping") {
       socket.send(JSON.stringify({ type: "pong" }));
       return;
     }
-    if (typeof message !== "string" || message.length > 65_536) return;
+    if (attachment.viewer) return;
     await this.serialized(async () => {
       try {
         const parsed = previewSchema.safeParse(JSON.parse(message));
         if (!parsed.success) return;
-        const attachment = socket.deserializeAttachment() as {
-          roomId: string;
-          playerId: string;
-          viewer?: boolean;
-        } | null;
-        if (!attachment || attachment.viewer) return;
         const room = await loadRoom(this.env.DB, attachment.roomId);
         const preview = parsed.data;
         if (

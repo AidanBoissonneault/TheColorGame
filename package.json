@@ -46,5 +46,11 @@
     "vitest": "^5.0.0",
     "vue-tsc": "^3.0.0",
     "wrangler": "^4.160.0"
+  },
+  "overrides": {
+    "js-beautify": {
+      "glob": "^15.0.3",
+      "editorconfig": "^4.0.3"
+    }
   }
 }
