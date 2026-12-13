@@ -25,6 +25,7 @@ export const roomCodeSchema = z
   .regex(/^[A-Z]{3}$/, "Enter a three-letter room code.");
 export interface Player {
   username?: string;
+  icon?: string;
   id: string;
   name: string;
   seat: number;

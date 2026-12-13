@@ -500,9 +500,7 @@ test("menu cards retain their contents and footprint while switching", async ({
   ).toBe(true);
   await expect(page.getByTestId("join-name")).toHaveValue("Ada");
   await page.getByTestId("join-code").fill("ABC");
-  await page.getByTestId("watch-tab").click();
-  await expect(page.getByTestId("join-code").last()).toHaveValue("ABC");
-  await page.getByTestId("join-tab").click();
+  await expect(page.getByTestId("watch-tab")).toHaveCount(0);
   await expect(page.getByTestId("join-name")).toHaveValue("Ada");
   await expect(page.getByTestId("join-code").last()).toHaveValue("ABC");
   await expect
@@ -515,7 +513,7 @@ test("menu cards retain their contents and footprint while switching", async ({
   ).toBe(initialRulesY);
 });
 
-test("reels start from the previous display and keep a shared code between join and watch", async ({
+test("reels start from the previous display and remember the code when returning to create", async ({
   page,
 }) => {
   await page.goto("/color");
@@ -533,11 +531,6 @@ test("reels start from the previous display and keep a shared code between join 
       ),
   ).toBe("COL");
   await page.getByTestId("join-code").fill("ABC");
-  await page.getByTestId("watch-tab").click();
-  await expect(page.getByTestId("join-code").last()).toHaveValue("ABC");
-  await expect(
-    page.locator(".menu-slide-enter-active .slot-reel-still"),
-  ).toHaveCount(3);
   await page.getByRole("tab", { name: "Create room" }).click();
   expect(
     await page

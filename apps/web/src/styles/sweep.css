@@ -9,7 +9,6 @@ body,
 .game-menu {
   max-width: 1040px;
   gap: 30px;
-  min-height: calc(100dvh - 80px);
   padding: clamp(48px, 8vh, 88px) 0 40px;
   justify-content: flex-start;
 }
@@ -1146,7 +1145,7 @@ select {
 .legal-links {
   position: relative;
   width: fit-content;
-  margin: 32px auto 20px;
+  margin: 0 auto 20px;
   padding: 4px 18px;
   gap: 0 clamp(10px, 4vw, 24px);
   background: #292929;
@@ -2120,6 +2119,10 @@ body,
 .app-shell {
   background: transparent;
 }
+.app-shell.page-shell,
+.page-shell .game-menu {
+  padding-bottom: 0;
+}
 .app-shell:not(.room-app-shell) {
   position: relative;
   z-index: 1;
@@ -2251,7 +2254,6 @@ body,
 .lobby-board-settings h2, .lobby-board-settings p { flex-basis: 100%; margin: 0; }
 .lobby-board-settings label { flex: 1 1 80px; }
 .lobby-board-settings input { width: 100%; }
-.board-piece-label { position: absolute; z-index: 4; font: bold clamp(5px, calc(var(--cell-size) * .16), 11px) sans-serif; color: white; text-shadow: 0 0 2px black, 0 0 4px black; pointer-events: none; }
 .board-scroll.large-board { overflow: auto; justify-content: safe center; align-items: safe center; }
 .board-scroll.large-board .board-stage { margin: auto; }
 .palette-pages { display: flex; align-items: center; justify-content: space-between; gap: 8px; }

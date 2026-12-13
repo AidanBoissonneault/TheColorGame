@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { mount } from "@vue/test-utils";
 import { nextTick } from "vue";
 import { flushPromises } from "@vue/test-utils";
-import { createSquareArena } from "@color-link/shared";
+import { colorHex, createSquareArena } from "@color-link/shared";
 import GameBoard from "./GameBoard.vue";
 import { cellAtPoint, orthogonalCellsBetween } from "./pointer-geometry";
 import { TOKEN_DRAG_START_EVENT } from "../../services/token-drag";
@@ -24,6 +24,14 @@ function pointerWindowEvent(
 }
 
 describe("GameBoard", () => {
+  it("renders extended tokens in their palette color without printing IDs", () => {
+    const wrapper = mount(GameBoard, {
+      props: { arena: createSquareArena(3), pieces: [{ x: 0, y: 0, color: "T138" }] },
+    });
+    expect(wrapper.text()).not.toContain("T138");
+    expect(wrapper.get('[data-color="T138"]').attributes("style")).toContain(colorHex("T138"));
+    wrapper.unmount();
+  });
   it("keeps a shape-editing stroke active when cells change within the same board bounds", async () => {
     const arena = createSquareArena(3);
     const wrapper = mount(GameBoard, {

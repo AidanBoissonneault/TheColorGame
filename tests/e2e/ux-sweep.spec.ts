@@ -22,10 +22,10 @@ test("a shared viewer screen follows the game live without joining the player ro
   const viewer = await context.newPage();
   try {
     const before = await snapshot(host);
-    await viewer.goto("/color");
+    await viewer.goto("/");
     await viewer.getByTestId("watch-tab").click();
     await expect(viewer.getByTestId("join-name")).toHaveCount(0);
-    await viewer.getByTestId("join-code").fill(before.code);
+    await viewer.getByTestId("watch-code").fill(before.code);
     await viewer.getByTestId("watch-room").click();
     await expect(viewer.getByTestId("viewer-screen")).toBeVisible();
     expect((await snapshot(host)).revision).toBe(before.revision);
@@ -153,9 +153,9 @@ test("cropped corner boards share drafts and proofs live, including reconnect an
       (cell) => cell.x >= 2 && cell.x < 8 && cell.y >= 3 && cell.y < 9,
     );
     await setupArena(host, guest, arena);
-    await display.goto("/color");
+    await display.goto("/");
     await display.getByTestId("watch-tab").click();
-    await display.getByTestId("join-code").fill((await session(host)).code);
+    await display.getByTestId("watch-code").fill((await session(host)).code);
     await display.getByTestId("watch-room").click();
     await expect(display.getByTestId("viewer-screen")).toBeVisible();
     await expect(host.locator(".board-cell")).toHaveCount(36);

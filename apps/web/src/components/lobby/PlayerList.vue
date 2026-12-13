@@ -18,7 +18,7 @@ defineProps<{
         eliminated: player.eliminated,
       }"
     >
-      <PlayerToken :seat="player.seat" />
+      <PlayerToken :icon="player.icon" :seat="player.seat" />
       <span class="player-name"
         >{{ player.name }} <small v-if="player.id === myId">you</small
         ><small v-if="player.id === hostId">host</small

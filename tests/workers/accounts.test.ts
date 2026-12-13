@@ -52,12 +52,14 @@ it("verifies email through Resend, persists a profile and uses it for room ident
     expect((await post("profile", { ...player, accepted: true })).status).toBe(
       200,
     );
+    expect((await post("profile/icon", { icon: "T17" })).status).toBe(400);
+    expect((await post("profile/icon", { icon: "C" })).status).toBe(200);
     const room = await post("rooms", { name: "Wrong" });
     expect(await room.json()).toMatchObject({ room: { players: [player] } });
     const other = await post("v1/games/color/rooms", { name: "Wrong" });
     expect(other.status).toBe(201);
     const seat = await other.json<{ playerId: string; room: RoomState }>();
-    expect(seat.room.players).toMatchObject([player]);
+    expect(seat.room.players).toMatchObject([{ ...player, icon: "C" }]);
     expect(seat.room.players[0]).not.toHaveProperty("userId");
     const linked = await env.DB.prepare("SELECT username FROM players JOIN profiles ON players.user_id=profiles.userId WHERE players.id=?")
       .bind(seat.playerId).first();
@@ -76,14 +78,14 @@ it("verifies email through Resend, persists a profile and uses it for room ident
     cookie = verify2.headers.get("set-cookie")?.split(";")[0] ?? "";
     expect((await post("profile", { name: "Ben", username: "ben_2", accepted: true })).status).toBe(200);
     const benCookie = cookie;
-    expect(await getFriends("?q=ADA")).toEqual([{ ...player, status: "none" }]);
+    expect(await getFriends("?q=ADA")).toEqual([{ ...player, icon: "C", status: "none" }]);
     const change = async (action: string, username = "ada_1") =>
       (await post("friends", { action, username })).status;
     expect(await change("request")).toBe(200);
     expect(await change("accept")).toBe(409);
     expect(await getFriends("/rooms/color")).toEqual([]);
     cookie = adaCookie;
-    expect(await getFriends()).toEqual([{ name: "Ben", username: "ben_2", status: "received" }]);
+    expect(await getFriends()).toEqual([{ name: "Ben", username: "ben_2", icon: null, status: "received" }]);
     expect(await change("accept", "ben_2")).toBe(200);
     cookie = benCookie;
     expect(await getFriends("/rooms/color")).toContainEqual({
@@ -112,7 +114,7 @@ it("verifies email through Resend, persists a profile and uses it for room ident
       "https://game.test/api/profile",
       { headers: { cookie } },
     );
-    expect(await restored.json()).toMatchObject({ signedIn: true, player });
+    expect(await restored.json()).toMatchObject({ signedIn: true, player: { ...player, icon: "C" } });
   } finally {
     vi.unstubAllGlobals();
   }

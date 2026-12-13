@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import ByAidan from "./components/ui/ByAidan.vue";
 import ErrorBanner from "./components/ui/ErrorBanner.vue";
-import { PALETTE } from "@color-link/shared";
+import { colorHex, PALETTE } from "@color-link/shared";
 import { computed, onMounted } from "vue";
 import { useRoom } from "./composables/useRoom";
 import ViewerView from "./views/ViewerView.vue";
@@ -19,6 +19,7 @@ const currentColor = computed(() => {
   const player = room.value?.players.find(
     (player) => player.id === room.value?.currentPlayerId,
   );
+  if (player?.icon) return colorHex(player.icon);
   return player ? PALETTE[player.seat % PALETTE.length]?.color : undefined;
 });
 onMounted(() => {
@@ -61,6 +62,7 @@ function clearScreenSnapshot(element: Element) {
   <div
     class="app-shell"
     :class="{
+      'page-shell': !room,
       'room-app-shell': !!room,
       'menu-app-shell': !room || (room.phase === 'lobby' && !session?.viewer),
       'viewer-app-shell': !!session?.viewer,
@@ -101,9 +103,11 @@ function clearScreenSnapshot(element: Element) {
         <GameView v-else
       /></Transition>
     </main>
-    <nav v-if="!room" class="legal-links" aria-label="Legal">
-      <a href="/">All games</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a>
-      <a href="https://byaidan.com">not games</a>
-    </nav>
+    <footer v-if="!room">
+      <nav class="legal-links" aria-label="Footer">
+        <a href="/">All games</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a>
+        <a href="https://byaidan.com">not games</a>
+      </nav>
+    </footer>
   </div>
 </template>

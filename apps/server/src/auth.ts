@@ -1,3 +1,4 @@
+import { basePalette } from "@color-link/shared";
 import { friendRoutes } from "./friends";
 import { googleCallback, hub, legacy } from "./domains";
 import { betterAuth } from "better-auth";
@@ -94,9 +95,9 @@ async function identity(env: Env, request: Request) {
 }
 
 function profile(env: Env, id: string) {
-  return env.DB.prepare("SELECT name,username FROM profiles WHERE userId=?")
+  return env.DB.prepare("SELECT name,username,icon FROM profiles LEFT JOIN profile_icons ON user_id=userId WHERE userId=?")
     .bind(id)
-    .first<{ name: string; username: string }>();
+    .first<{ name: string; username: string; icon: string | null }>();
 }
 
 export async function playerIdentity(env: Env, request: Request) {
@@ -123,6 +124,21 @@ export async function playerIdentity(env: Env, request: Request) {
 
 export const accounts = new Hono<{ Bindings: Env }>();
 accounts.route("/friends", friendRoutes(identity));
+accounts.post("/profile/icon", async c => {
+  assertSameOrigin(c.req.raw);
+  const id = await identity(c.env, c.req.raw);
+  if (!id) return c.json({ message: "Sign in first." }, 401);
+  const parsed = z.object({ icon: z.string() }).safeParse(await readJson(c.req.raw));
+  if (!parsed.success || !basePalette.some(token => token.id === parsed.data.icon))
+    return c.json({ message: "Choose an available icon." }, 400);
+  const result = await c.env.DB.prepare(
+    `INSERT INTO profile_icons(user_id, icon)
+     SELECT userId, ? FROM profiles WHERE userId=?
+     ON CONFLICT(user_id) DO UPDATE SET icon=excluded.icon`,
+  ).bind(parsed.data.icon, id).run();
+  if (!result.meta.changes) return c.json({ message: "Finish your profile first." }, 403);
+  return c.json({ icon: parsed.data.icon });
+});
 accounts.get("/profile/stats", async (c) => {
   c.header("Cache-Control", "private, no-store");
   const id = await identity(c.env, c.req.raw);

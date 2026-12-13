@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted } from "vue";
+import { ref, onMounted, onUnmounted } from "vue";
 import {
   games,
   isGame,
@@ -15,7 +15,13 @@ import AccountMenu from "../components/ui/AccountMenu.vue";
 
 const legal = getLegalPage(location.pathname);
 const player = ref<{ name: string; username: string } | null>(null);
+const watching = ref(location.hash === "#watch");
 const code = ref("");
+function syncTab() {
+  watching.value = location.hash === "#watch";
+  error.value = "";
+}
+onUnmounted(() => window.removeEventListener("hashchange", syncTab));
 const error = ref("");
 const pending = ref(false);
 async function resolve() {
@@ -25,6 +31,7 @@ async function resolve() {
     return;
   }
   if (pending.value) return;
+  const watch = watching.value;
   pending.value = true;
   error.value = "";
   try {
@@ -34,7 +41,8 @@ async function resolve() {
       error.value = result.error || "Room unavailable.";
       return;
     }
-    location.assign("/" + result.game + "?room=" + parsed.data);
+    if (watch === watching.value)
+      location.assign("/" + result.game + (watch ? "?watch=" : "?room=") + parsed.data);
   } catch {
     error.value = "Could not connect. Try again.";
   } finally {
@@ -42,7 +50,8 @@ async function resolve() {
   }
 }
 onMounted(() => {
-  if (legal) return;
+  window.addEventListener("hashchange", syncTab);
+  if (legal || watching.value) return;
   const invite =
     location.pathname.match(/^\/r\/([a-z]{3})\/?$/i)?.[1] ||
     new URLSearchParams(location.search).get("room");
@@ -54,28 +63,37 @@ onMounted(() => {
 </script>
 <template>
   <AmbientBackground />
-  <div class="arcade">
+  <div class="arcade page-shell">
     <header>
       <a href="/" class="brand"><ByAidan /></a>
-      <AccountMenu v-model="player" />
+      <AccountMenu v-model="player">
+        <a :href="legal ? '/' : '#games'" :aria-current="!legal && !watching ? 'page' : undefined">Games</a>
+        <a :href="legal ? '/#watch' : '#watch'" data-testid="watch-tab"
+          :aria-current="!legal && watching ? 'page' : undefined">Watch</a>
+      </AccountMenu>
     </header>
     <LegalView v-if="legal" :page="legal" />
-    <main v-else>
+    <Transition v-else :name="watching ? 'forward' : 'back'" mode="out-in">
+    <main :key="String(watching)" :class="{ watching }">
       <section class="intro">
-        <h1>Games<span>.</span></h1>
+        <h1>{{ watching ? "Watch" : "Games" }}<span>.</span></h1>
         <form @submit.prevent="resolve">
           <label
             >Room code<input
               v-model="code"
+              :data-testid="watching ? 'watch-code' : undefined"
+              :autofocus="watching"
               maxlength="3"
               placeholder="ABC"
               autocomplete="off"
           /></label>
-          <button class="button primary" :disabled="pending">Join room</button>
+          <button class="button primary" :disabled="pending" :data-testid="watching ? 'watch-room' : undefined">
+            {{ watching ? "Watch room" : "Join room" }}
+          </button>
         </form>
       </section>
       <p v-if="error" role="alert">{{ error }}</p>
-      <div class="shelf">
+      <div v-if="!watching" class="shelf">
         <a
           v-for="(game, id) in games"
           :key="id"
@@ -114,11 +132,13 @@ onMounted(() => {
         </article>
       </div>
     </main>
-    <nav class="legal-links">
-      <a href="/privacy">Privacy</a
-      ><a href="/terms">Terms</a>
-      <a href="https://byaidan.com">not games</a>
-    </nav>
+    </Transition>
+    <footer>
+      <nav class="legal-links" aria-label="Footer">
+        <a href="/privacy">Privacy</a><a href="/terms">Terms</a>
+        <a href="https://byaidan.com">not games</a>
+      </nav>
+    </footer>
   </div>
 </template>
 <style scoped>
@@ -127,16 +147,37 @@ onMounted(() => {
   z-index: 1;
   width: min(960px, 90%);
   margin: auto;
-  padding-bottom: 32px;
 }
 header {
   display: flex;
   align-items: center;
-  position: relative;
-  min-height: 76px;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 72px;
 }
-header :deep(.account-link) {
-  top: 15px;
+.watching {
+  display: grid;
+  align-content: center;
+  min-height: 56vh;
+  text-align: center;
+}
+.watching .intro {
+  flex-direction: column;
+  align-items: center;
+  gap: 32px;
+}
+.watching form { justify-content: center; text-align: left; }
+@media (max-width: 590px) {
+  header { flex-direction: column; gap: 0; padding-top: 18px; }
+  header :deep(.account-nav) { width: 100%; justify-content: space-between; gap: 4px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .forward-enter-active, .forward-leave-active,
+  .back-enter-active, .back-leave-active {
+    transition: opacity 150ms, transform 150ms;
+  }
+  .forward-enter-from, .back-leave-to { opacity: 0; transform: translateX(6%); }
+  .forward-leave-to, .back-enter-from { opacity: 0; transform: translateX(-6%); }
 }
 .brand {
   display: flex;

@@ -2,7 +2,7 @@
 import FriendRooms from "./FriendRooms.vue";
 import RoomCode from "./RoomCode.vue";
 const props = defineProps<{
-  mode: "create" | "join" | "watch";
+  mode: "create" | "join";
   player: { name: string; username: string } | null;
   name: string;
   code: string;
@@ -43,9 +43,7 @@ const emit = defineEmits<{
       {{
         mode === "create"
           ? "Create a room and invite your friends."
-          : mode === "watch"
-            ? "Enter a room code above to watch together."
-            : "Enter your three-letter room code above."
+          : "Enter your three-letter room code above."
       }}
     </p>
     <FriendRooms v-if="player && mode === 'join'" :key="player.username" game="color"
@@ -55,10 +53,10 @@ const emit = defineEmits<{
       class="stack"
       @submit.prevent="emit('submit')"
     >
-      <p v-if="player && mode !== 'watch'">
+      <p v-if="player">
         {{ player.name }}<span class="handle">@{{ player.username }}</span>
       </p>
-      <label v-else-if="mode !== 'watch'"
+      <label v-else
         >Player name<input
           :value="name"
           @input="
@@ -82,9 +80,7 @@ const emit = defineEmits<{
             ? "One moment..."
             : mode === "create"
               ? "Create room"
-              : mode === "watch"
-                ? "Watch room"
-                : "Join room"
+              : "Join room"
         }}
       </button>
     </form>

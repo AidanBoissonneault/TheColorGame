@@ -14,16 +14,14 @@ const joinCode = ref(
     .replace(/[^A-Z]/g, "")
     .slice(0, 3),
 );
-type RoomAction = "create" | "join" | "watch";
+type RoomAction = "create" | "join";
 type MenuTab = RoomAction | "patch" | "local";
 const tab = ref<MenuTab>(joinCode.value ? "join" : "create");
 function submit(mode: MenuTab) {
   if (mode === "patch" || mode === "local") return;
   return mode === "create"
     ? create(player.value?.name ?? name.value)
-    : mode === "watch"
-      ? watchRoom(joinCode.value)
-      : join(joinCode.value, player.value?.name ?? name.value);
+    : join(joinCode.value, player.value?.name ?? name.value);
 }
 function deactivate(element: Element) {
   (element as HTMLElement).inert = true;
@@ -77,16 +75,7 @@ function selectTab(next: MenuTab) {
             @click="selectTab('join')"
           >
             Join room</button
-          ><button
-            id="watch-tab"
-            data-testid="watch-tab"
-            role="tab"
-            :aria-selected="tab === 'watch'"
-            aria-controls="room-form"
-            @click="selectTab('watch')"
           >
-            Watch room
-          </button>
           <button
             role="tab"
             id="local-tab"
@@ -136,6 +125,12 @@ function selectTab(next: MenuTab) {
   </div>
 </template>
 <style scoped>
+.game-menu > :deep(.account-nav) {
+  position: absolute;
+  top: 0;
+  right: 0;
+}
+
 .menu-tabs button {
   min-width: 0;
   padding-inline: 2px;

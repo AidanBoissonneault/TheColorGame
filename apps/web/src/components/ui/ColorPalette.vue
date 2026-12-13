@@ -71,7 +71,6 @@ function beginDrag(color: string, event: PointerEvent) {
     >
       <span class="palette-chip" aria-hidden="true"></span>
       <span v-if="color.id === newColor" class="new-color" aria-hidden="true">+</span>
-      <small v-if="color.id.length > 1 && !counts">{{ color.label }}</small>
       <small v-if="counts">{{ 2 - (counts[color.id] ?? 0) }}</small>
     </button>
   </div>

@@ -1,9 +1,9 @@
 ﻿<script setup lang="ts">
 import { computed } from "vue";
-import { PALETTE } from "@color-link/shared";
-const props = defineProps<{ seat: number }>();
+import { colorHex, PALETTE } from "@color-link/shared";
+const props = defineProps<{ seat: number; icon?: string | null }>();
 const color = computed(
-  () => PALETTE[props.seat % PALETTE.length]?.color ?? "#ffffff",
+  () => props.icon ? colorHex(props.icon) : PALETTE[props.seat % PALETTE.length]?.color ?? "#ffffff",
 );
 </script>
 <template>

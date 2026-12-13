@@ -455,7 +455,6 @@ watch(
             :data-cell-y="cell.y"
             @click="cellClick($event, cell)"
           >
-            <span v-if="piecesByCell.get(key(cell))?.color.length && piecesByCell.get(key(cell))!.color.length > 1" class="board-piece-label">{{ piecesByCell.get(key(cell))!.color }}</span>
             <Transition name="node"
               ><span
                 v-if="piecesByCell.has(key(cell))"

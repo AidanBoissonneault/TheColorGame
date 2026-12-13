@@ -152,6 +152,7 @@ export class RoomDurableObject extends DurableObject<Env> {
       game: GameId;
       name: string;
       username?: string;
+      icon?: string;
       userId?: string;
     };
     const now = Date.now();
@@ -159,6 +160,7 @@ export class RoomDurableObject extends DurableObject<Env> {
     const player: Player = {
       id: crypto.randomUUID(),
       name: data.name,
+      icon: data.icon ?? undefined,
       username: data.username,
       seat: 0,
       ready: false,
@@ -205,7 +207,7 @@ export class RoomDurableObject extends DurableObject<Env> {
         "ROOM_FULL",
         `This room is full (${capacity} active players).`,
       );
-    const data = input as { name: string; username?: string; userId?: string };
+    const data = input as { name: string; username?: string; icon?: string; userId?: string };
     const now = Date.now();
     const token = sessionToken();
     const seat =
@@ -214,6 +216,7 @@ export class RoomDurableObject extends DurableObject<Env> {
       id: crypto.randomUUID(),
       name: data.name,
       username: data.username,
+      icon: data.icon ?? undefined,
       seat,
       ready: false,
       eliminated: false,

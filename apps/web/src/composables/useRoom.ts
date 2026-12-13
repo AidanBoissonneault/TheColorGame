@@ -8,7 +8,8 @@ import { connectRoom, type LivePreview } from "../services/live-room";
 import { dispatchCommand } from "../services/setup-command";
 
 const room = ref<RoomState | null>(null);
-const session = ref(readSession());
+const watchCode = new URLSearchParams(location.search).get("watch");
+const session = ref(watchCode ? null : readSession());
 const error = ref("");
 const viewerName = ref("");
 const busy = ref(false);
@@ -45,8 +46,11 @@ function attach(response: api.SessionResponse) {
     token: response.token,
     ...(response.viewer ? { viewer: true } : {}),
   };
-  storeSession(session.value);
-  history.replaceState(null, "", "/color?room=" + response.room.code);
+  // Watching from the hub in another tab must preserve an existing player seat.
+  const saved = readSession(response.room.code);
+  const keepSeat = response.viewer && saved && !saved.viewer;
+  if (!keepSeat) storeSession(session.value);
+  history.replaceState(null, "", "/color?" + (keepSeat ? "watch=" : "room=") + response.room.code);
   accept(response.room);
   stopLive?.();
   stopLive = connectRoom(
@@ -100,6 +104,10 @@ export function useRoom() {
   async function restore() {
     if (initialized) return;
     initialized = true;
+    if (watchCode) {
+      await run(async () => attach(await api.watchRoom(watchCode)));
+      return;
+    }
     if (!session.value) return;
     await run(async () => {
       const existing = session.value!;
@@ -137,7 +145,8 @@ export function useRoom() {
     stopLive?.();
     stopLive = undefined;
     room.value = null;
-    storeSession(null, session.value?.code);
+    if (!session.value?.viewer || readSession(session.value.code)?.viewer)
+      storeSession(null, session.value?.code);
     history.replaceState(null, "", "/color");
     session.value = null;
     connection.value = "Offline";

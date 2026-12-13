@@ -62,7 +62,7 @@ const orderedPlayers = computed(() => {
       </details>
       <details v-if="compact && actor" class="turn-player">
         <summary aria-label="Show turn order">
-          <PlayerToken :seat="actor.seat" /><span
+          <PlayerToken :icon="actor.icon" :seat="actor.seat" /><span
             >{{ actor.id === session?.playerId ? "Your turn" : actor.name
             }}<small
               >{{ room.phase === "proof" ? "proving" : "up next" }} ▾</small

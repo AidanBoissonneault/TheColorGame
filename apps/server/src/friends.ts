@@ -30,8 +30,9 @@ export function friendRoutes(identity: (env: Env, request: Request) => Promise<s
       await checkLobbyRateLimit(c.env.DB, c.req.raw);
     }
     const rows = await c.env.DB.prepare(contacts + `
-      SELECT p.name, p.username, coalesce(status, 'none') AS status
+      SELECT p.name, p.username, i.icon, coalesce(status, 'none') AS status
       FROM profiles p ${query ? "LEFT JOIN" : "JOIN"} contacts ON p.userId = contacts.id
+      LEFT JOIN profile_icons i ON i.user_id=p.userId
       ${query ? "WHERE p.userId <> ?1 AND p.username LIKE ?2 ESCAPE '!'" : ""}
       ORDER BY p.username ${query ? "LIMIT 15" : ""}`)
       .bind(user, ...(query ? [query.replaceAll("_", "!_") + "%"] : [])).all();

@@ -55,12 +55,13 @@ test("account stats follow the game context and home links go to the right sites
       await expect(brand).toHaveAttribute("href", "https://games.byaidan.com");
       await brand.click({ trial: true });
     }
-    await page.getByRole("button", { name: "Account" }).click();
+    await page.getByRole("button", { name: "Ada" }).click();
     const dialog = page.getByRole("dialog");
+    await expect(dialog.getByText("75%")).toBeVisible();
     await dialog.getByText("My stats").click();
     await expect(dialog.getByText("75%")).toHaveCount(path === "/" ? 2 : 1);
     await expect(dialog.getByText("All games")).toHaveCount(path === "/" ? 1 : 0);
-    await dialog.getByText("Back to account").click();
+    await dialog.getByText("Back to profile").click();
     await expect(dialog.getByText("Sign out")).toBeVisible();
   }
 });
@@ -79,15 +80,22 @@ test("mobile friend search and room discovery", async ({ page }) => {
       expect(route.request().postDataJSON()).toEqual({ username: "ben", action: "request" });
       sent = true;
     }
-    return route.fulfill({ json: route.request().url().includes("?q=")
+    return route.fulfill({ json: sent || route.request().url().includes("?q=")
       ? [{ name: "Ben", username: "ben", status: sent ? "sent" : "none" }] : [] });
   });
   await page.goto("/color");
-  await page.getByRole("button", { name: "Account" }).click();
   await page.getByRole("button", { name: "Friends", exact: true }).click();
+  await expect(page.getByText("No friends yet.", { exact: false })).toBeVisible();
+  const popup = page.getByRole("dialog");
+  const bounds = await popup.boundingBox();
+  await page.getByRole("button", { name: "Add friend" }).click();
+  expect(await popup.boundingBox()).toEqual(bounds);
   await page.getByPlaceholder("Username").fill("ben");
   await page.getByRole("button", { name: "Search" }).click();
-  await page.getByText("Add friend", { exact: true }).click();
+  await page.getByText("Send request", { exact: true }).click();
+  await page.getByRole("button", { name: "Sent (1)" }).click();
+  await expect(page.getByText("Sent requests")).toBeVisible();
+  expect(await popup.boundingBox()).toEqual(bounds);
   await expect(page.getByText("Cancel", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Close" }).click();
   await page.getByTestId("join-tab").click();
@@ -111,5 +119,48 @@ test("midgame join watches until a rematch opens", async ({ browser, page }) => 
     expect((await snapshot(host)).players).toHaveLength(3);
   } finally {
     await close();
+  }
+});
+
+test("hub navigation and token picker fit a narrow phone", async ({ page }) => {
+  let icon = "A";
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.route("**/api/profile", route => route.fulfill({
+    json: { signedIn: true, player: { name: "Ada", username: "ada_1", icon } },
+  }));
+  await page.route("**/api/profile/icon", route => {
+    icon = route.request().postDataJSON().icon;
+    return route.fulfill({ json: { icon } });
+  });
+  await page.goto("/");
+  const nav = page.getByRole("navigation", { name: "Main navigation" });
+  await nav.getByRole("button", { name: "Ada" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("button", { name: /^Token / })).toHaveCount(16);
+  const pick = dialog.getByRole("button", { name: "Token D" });
+  await pick.click();
+  await expect(pick).toHaveAttribute("aria-pressed", "true");
+  await page.reload();
+  await expect(nav.locator(".player-token")).toHaveCSS("background-color", "rgb(162, 118, 255)");
+  expect(await nav.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await nav.getByText("Watch").click();
+  await expect(page.getByTestId("watch-code")).toBeVisible();
+  await expect(page.locator(".shelf")).toHaveCount(0);
+  await nav.getByText("Games").click();
+  await expect(page.locator(".shelf")).toBeVisible();
+});
+
+test("footer fills short pages and follows long content", async ({ page }) => {
+  for (const path of ["/", "/color"]) {
+    await page.setViewportSize({ width: 1280, height: 1200 });
+    await page.goto(path);
+    const footer = page.getByRole("contentinfo");
+    await expect(footer).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    expect(await footer.evaluate(el => el.getBoundingClientRect().bottom)).toBeCloseTo(1200, 0);
+    await page.setViewportSize({ width: 360, height: 480 });
+    await expect.poll(() => footer.evaluate(el => el.getBoundingClientRect().top)).toBeGreaterThan(480);
+    await footer.scrollIntoViewIfNeeded();
+    await expect(footer).toBeInViewport();
   }
 });

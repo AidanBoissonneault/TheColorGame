@@ -53,7 +53,7 @@ defineProps<{ page: LegalPage }>();
           Short room codes are easy to guess. Keep personal details out of both names.
         </p>
         <p>
-          Signed-in players can search by username and see your nickname.
+          Signed-in players can search by username and see your nickname and selected token icon.
           We store friend requests and friendships until removed or an account is deleted.
           Accepted friends can see your lobby and active game codes, join or watch.
         </p>

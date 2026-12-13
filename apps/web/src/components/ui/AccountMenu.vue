@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { basePalette } from "@color-link/shared";
+import PlayerToken from "../lobby/PlayerToken.vue";
 import Friends from "./Friends.vue";
 import { games, termsVersion, type GameId } from "@byaidan/platform/contracts";
 import { computed, onMounted, ref } from "vue";
@@ -20,14 +22,24 @@ const summaries = computed(() => {
   return rows;
 });
 
-async function showStats() {
-  show("Stats");
+const highlights = computed(() => summaries.value[0]);
+const statsFailed = ref(false);
+let statsRequest = 0;
+
+async function loadStats() {
+  const current = ++statsRequest;
   results.value = undefined;
+  statsFailed.value = false;
   try {
-    results.value = await request("profile/stats" + (props.game ? "?game=" + props.game : ""));
+    const rows = await request("profile/stats" + (props.game ? "?game=" + props.game : ""));
+    if (current === statsRequest) results.value = rows;
   } catch {
-    if (mode.value === "Stats") message.value = "Could not load stats. Please try again.";
+    if (current === statsRequest) statsFailed.value = true;
   }
+}
+
+function showStats() {
+  show("Stats");
 }
 
 type Mode =
@@ -39,7 +51,7 @@ type Mode =
   | "Forgot password"
   | "Reset password"
   | "Account";
-const player = defineModel<{ name: string; username: string } | null>({
+const player = defineModel<{ name: string; username: string; icon?: string | null } | null>({
   required: true,
 });
 const dialog = ref<HTMLDialogElement>();
@@ -62,6 +74,7 @@ const callbackURL =
 function show(next: Mode) {
   message.value = password.value = "";
   accepted.value = false;
+  if (next === "Stats" || (next === "Account" && player.value)) void loadStats();
   mode.value = next;
   dialog.value?.showModal();
 }
@@ -84,6 +97,28 @@ async function request(path: string, data?: object) {
   if (!response.ok)
     throw new Error(result.message || result.error || "Please try again.");
   return result;
+}
+
+async function selectIcon(icon: string) {
+  if (!player.value || pending.value || player.value.icon === icon) return;
+  pending.value = true;
+  message.value = "";
+  try {
+    const result = await request("profile/icon", { icon });
+    if (player.value) player.value = { ...player.value, icon: result.icon };
+  } catch {
+    message.value = "Could not save your icon. Try again.";
+  } finally {
+    pending.value = false;
+  }
+}
+
+function openSection(section: "Friends" | "Stats") {
+  if (!player.value) {
+    show("Sign in");
+    message.value = section === "Friends" ? "Sign in to manage friends." : "Sign in to see your stats.";
+  } else if (section === "Stats") void showStats();
+  else show(section);
 }
 
 async function refresh() {
@@ -170,17 +205,24 @@ async function submit(provider?: "google") {
 }
 </script>
 <template>
-  <button class="account-link" @click="show(player ? 'Account' : 'Sign in')">
-    {{ player ? "Account" : "Sign in" }}
-  </button>
+  <nav class="account-nav" aria-label="Main navigation">
+    <slot />
+    <button @click="openSection('Friends')">Friends</button>
+    <button @click="openSection('Stats')">Stats</button>
+    <button class="account-link" @click="show(player ? 'Account' : 'Sign in')">
+      <PlayerToken v-if="player" :seat="0" :icon="player.icon" />
+      <span class="nickname">{{ player?.name ?? "Sign in" }}</span>
+    </button>
+  </nav>
   <dialog
     ref="dialog"
+    :class="{ expanded: mode === 'Account' || mode === 'Friends' }"
     aria-labelledby="account-title"
     @cancel="mode === 'Choose your name' && $event.preventDefault()"
   >
-    <div class="stack">
+    <div class="stack" :class="{ 'friend-layout': mode === 'Friends' }">
       <header>
-        <h2 id="account-title">{{ mode }}</h2>
+        <h2 id="account-title">{{ mode === "Account" ? "Profile" : mode }}</h2>
         <button
           v-if="mode !== 'Choose your name'"
           aria-label="Close"
@@ -190,9 +232,28 @@ async function submit(provider?: "google") {
         </button>
       </header>
       <template v-if="mode === 'Account'">
-        <p>
-          {{ player?.name }}<span class="handle">@{{ player?.username }}</span>
-        </p>
+        <div class="identity">
+          <PlayerToken :seat="0" :icon="player?.icon" />
+          <p>{{ player?.name }}<span class="handle">@{{ player?.username }}</span></p>
+        </div>
+        <section v-if="results && highlights" class="highlights">
+          <h3>{{ highlights.title }}</h3>
+          <dl>
+            <div><dt>Played</dt><dd>{{ highlights.played }}</dd></div>
+            <div><dt>Wins</dt><dd>{{ highlights.wins }}</dd></div>
+            <div><dt>Win rate</dt><dd>{{ highlights.played ? Math.round(100 * highlights.wins / highlights.played) + "%" : "-" }}</dd></div>
+          </dl>
+        </section>
+        <button v-else-if="statsFailed" @click="loadStats">Retry loading stats</button>
+        <p v-else role="status">Loading stats...</p>
+        <span class="small muted">Choose your icon</span>
+        <div role="group" aria-label="Choose your icon" class="icons">
+          <button v-for="token in basePalette" :key="token.id"
+            :aria-label="'Token ' + token.label" :aria-pressed="player?.icon === token.id"
+            :disabled="pending" @click="selectIcon(token.id)">
+            <PlayerToken :seat="0" :icon="token.id" />
+          </button>
+        </div>
         <button class="button primary" :disabled="pending" @click="show('Friends')">Friends</button>
         <button class="button" :disabled="pending" @click="showStats">My stats</button>
         <button class="button" :disabled="pending" @click="submit()">
@@ -201,7 +262,7 @@ async function submit(provider?: "google") {
       </template>
       <template v-else-if="mode === 'Friends'">
         <Friends :request="request" />
-        <button @click="show('Account')">Back to account</button>
+        <button @click="show('Account')">Back to profile</button>
       </template>
       <template v-else-if="mode === 'Stats'">
         <template v-if="results">
@@ -212,14 +273,14 @@ async function submit(provider?: "google") {
               <div><dt>Played</dt><dd>{{ row.played }}</dd></div>
               <div><dt>Wins</dt><dd>{{ row.wins }}</dd></div>
               <div><dt>Losses</dt><dd>{{ row.played - row.wins }}</dd></div>
-              <div><dt>Win rate</dt><dd>{{ row.played ? Math.round(100 * row.wins / row.played) + "%" : "?" }}</dd></div>
+              <div><dt>Win rate</dt><dd>{{ row.played ? Math.round(100 * row.wins / row.played) + "%" : "-" }}</dd></div>
             </dl>
           </section>
           <p v-if="!summaries[0]?.played">Finish an online round to see your first result.</p>
         </template>
-        <button v-else-if="message" @click="showStats">Retry</button>
-        <p v-else role="status">Loading stats?</p>
-        <button @click="show('Account')">Back to account</button>
+        <button v-else-if="statsFailed" @click="loadStats">Retry loading stats</button>
+        <p v-else role="status">Loading stats...</p>
+        <button @click="show('Account')">Back to profile</button>
       </template>
       <template
         v-else-if="
@@ -344,6 +405,26 @@ async function submit(provider?: "google") {
   </dialog>
 </template>
 <style scoped>
+.friend-layout {
+  height: min(550px, calc(100dvh - 112px));
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (max-height: 480px) {
+  .friend-layout { gap: 6px; height: calc(100dvh - 90px); }
+}
+dialog.expanded { width: min(94vw, 540px); }
+.identity { display: flex; align-items: center; gap: 14px; }
+.identity p { font-size: 1.3rem; overflow-wrap: anywhere; }
+.identity .handle { display: block; font-size: 0.82rem; margin: 0; }
+.highlights { background: #141414; border-radius: 10px; padding: 16px 8px; text-align: center; }
+.highlights h3 { margin: 0 0 14px; font-size: 0.9rem; color: var(--muted); }
+.highlights dl { display: grid; grid-template-columns: repeat(3, 1fr); margin: 0; }
+.highlights dl div { display: flex; flex-direction: column-reverse; gap: 6px; }
+.highlights dt { font-size: clamp(0.65rem, 2vw, 0.82rem); }
+.highlights dd { margin: 0; font-size: clamp(1.25rem, 5vw, 2rem); color: var(--cyan); }
+.highlights div:nth-child(2) dd { color: var(--lime); }
+.highlights div:last-child dd { color: var(--yellow); }
 .stats {
   background: #141414;
   padding: 16px;
@@ -358,11 +439,59 @@ async function submit(provider?: "google") {
 }
 .stats dt { color: var(--muted); font-size: 0.8rem; }
 .stats dd { margin: 6px 0 0; font-size: 1.35rem; }
-.account-link {
+.account-nav {
+  display: flex;
+  align-items: center;
+  gap: clamp(12px, 2.6vw, 32px);
+  font-size: clamp(0.72rem, 1.4vw, 0.92rem);
+}
+.account-nav button,
+.account-nav :slotted(a) {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: none;
+  border: 0;
+  position: relative;
+  padding: 0;
+  min-height: 52px;
+  color: #c4c4c4;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.account-nav button:hover,
+.account-nav :slotted(a:hover),
+.account-nav :slotted(a[aria-current]) {
+  color: white;
+}
+.account-nav button:hover::after,
+.account-nav :slotted(a:hover)::after,
+.account-nav :slotted(a[aria-current])::after {
+  content: "";
   position: absolute;
-  right: 0;
-  top: 0;
-  min-height: 44px;
+  inset: calc(50% + 0.76em) 0 auto;
+  height: 2px;
+  background: var(--cyan);
+}
+.account-nav .account-link { color: var(--cyan); min-width: 0; max-width: min(24vw, 200px); }
+.nickname { overflow: hidden; text-overflow: ellipsis; }
+.account-link .player-token { flex-shrink: 0; }
+.account-nav .player-token { width: 24px; height: 24px; }
+.icons {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 4px;
+}
+.icons button {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border-radius: 8px;
+}
+.icons button:hover { background: #414141; }
+.icons button[aria-pressed="true"] { outline: 2px solid white; }
+@media (max-width: 445px) {
+  .icons { grid-template-columns: repeat(4, 1fr); }
 }
 dialog button {
   min-height: 44px;
@@ -399,8 +528,8 @@ header {
   min-height: 0;
   flex: none;
 }
-button:not(.button),
-a {
+dialog button:not(.button),
+dialog a {
   color: #61dafa;
   font: inherit;
   background: none;

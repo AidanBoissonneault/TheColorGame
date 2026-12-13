@@ -1,10 +1,19 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
 import { mount } from "@vue/test-utils";
+import { PALETTE, colorHex } from "@color-link/shared";
 import ColorPalette from "./ColorPalette.vue";
 import { TOKEN_DRAG_START_EVENT } from "../../services/token-drag";
 
 describe("ColorPalette", () => {
+  it("uses distinct extended colors and keeps their IDs off the chips", () => {
+    expect(new Set(PALETTE.map(token => token.color)).size).toBe(2048);
+    const wrapper = mount(ColorPalette, { props: { modelValue: "T138", ids: ["T17", "T138"] } });
+    const token = wrapper.get('[data-color="T138"]');
+    expect(token.text()).toBe("");
+    expect(token.attributes("style")).toContain(colorHex("T138"));
+    expect(token.attributes("aria-label")).toBe("Color T138");
+  });
   it("offers 16 unlabeled chips with accessible color names", async () => {
     const wrapper = mount(ColorPalette, { props: { modelValue: "A" } });
     expect(wrapper.findAll("button")).toHaveLength(16);
