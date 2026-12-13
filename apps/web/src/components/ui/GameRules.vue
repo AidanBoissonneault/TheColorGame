@@ -7,9 +7,9 @@ defineProps<{ solo?: boolean }>();
     <ol v-if="solo">
       <li>Choose a rival. Echo adapts to your recent moves and starts fresh each match.</li>
       <li>Pick a board and the bot chooses who starts. Skip to play on the bot’s preset and choose the opening player yourself.</li>
-      <li>Open with one piece. After that, place two different colors per turn. Each color has two pieces. You have three minutes per turn.</li>
+      <li>Open with one piece. Then place two different colors per turn. Classic resets each turn. Other clocks carry over, with a bonus per move on + modes.</li>
       <li>Leave room for each pair to connect through at least six cells including both ends. Move horizontally or vertically. Paths cannot overlap.</li>
-      <li>Think the bot left an impossible board? Challenge it. If challenged, add missing partners and draw every path within five minutes.</li>
+      <li>Think the bot left an impossible board? Challenge it. If challenged, add missing partners and draw every path before the proof timer expires.</li>
       <li>A valid proof wins for the defender. Otherwise the challenger wins. Refreshing ends your local game.</li>
     </ol>
     <ol v-else>
@@ -25,7 +25,7 @@ defineProps<{ solo?: boolean }>();
       <li>
         The first player places one piece. After that, place two different
         colors on empty spaces each turn. Each color has two pieces in total.
-        The host sets the time limit for each turn. Running out of time eliminates you.
+        The host chooses the clock. Running out of time eliminates you.
       </li>
       <li>
         Matching pieces must be connectable horizontally or vertically in a path

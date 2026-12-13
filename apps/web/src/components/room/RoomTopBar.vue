@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {clockId,clocks} from "@color-link/shared";
 import { computed } from "vue";
 import { useRoom } from "../../composables/useRoom";
 import { useCompactLayout } from "../../composables/useCompactLayout";
@@ -46,7 +47,13 @@ const orderedPlayers = computed(() => {
         >
           <div class="small muted" data-testid="game-room-settings">
             Board: {{ room.boardSizeRange?.min ?? 4 }} to {{ room.boardSizeRange?.max ?? 16 }} tiles per side.<br />
-            Turn: {{ room.timers?.turnSeconds ?? 180 }} seconds.<br />
+            <template v-if="room.timers?.incrementSeconds === undefined">Turn: {{ room.timers?.turnSeconds ?? 180 }} seconds.</template>
+            <template v-else>
+              {{clocks[clockId(room.timers)].group}} · {{room.timers.turnSeconds / 60}} min per player + {{room.timers.incrementSeconds}} sec per move.
+              <div v-for="player in orderedPlayers" :key="player.id">
+                {{player.name}} · {{player.id===room.currentPlayerId && room.phase!=='proof' ? 'On the clock' : Math.ceil((room.remainingMs?.[player.id] ?? room.timers.turnSeconds*1000)/1000)+' sec'}}
+              </div>
+            </template><br />
             Proof: {{ room.timers?.proofSeconds ?? 300 }} seconds.
           </div>
           <div id="topbar-view"></div>

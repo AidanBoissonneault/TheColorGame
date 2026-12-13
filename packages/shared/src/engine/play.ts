@@ -1,6 +1,7 @@
 import {
   MAX_RECOVERY_REMOVALS,
 } from "../constants";
+import { pauseClock } from "../clocks";
 import { ensure } from "../errors";
 import { cellKey } from "../geometry";
 import type { GameAction, RoomState } from "../types";
@@ -35,6 +36,7 @@ export function applyPlayAction(
         action.pieces,
         state.turnNumber === 0 ? 1 : 2,
       );
+      pauseClock(state, now, true);
       state.pieces.push(...structuredClone(action.pieces));
       state.submittedProof = null;
       state.previousPlayerId = actorId;
@@ -58,6 +60,7 @@ export function applyPlayAction(
         "NO_PREVIOUS_MOVE",
         "There is no preceding move to challenge.",
       );
+      pauseClock(state, now, false);
       state.challenge = {
         challengerId: actorId,
         defenderId: state.previousPlayerId,

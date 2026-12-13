@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import ClockPicker from "../components/ui/ClockPicker.vue";
+import { clockId } from "@color-link/shared";
 import { computed, ref, watch } from "vue";
 import { useRoom } from "../composables/useRoom";
 import { useCompactLayout } from "../composables/useCompactLayout";
@@ -57,7 +59,8 @@ async function copyInvite() {
           </div>
           <div class="lobby-board-settings" data-testid="room-timer-settings">
             <h2>Time limits</h2>
-            <p class="small muted">Turn: {{ room.timers?.turnSeconds ?? 180 }} seconds. Proof: {{ room.timers?.proofSeconds ?? 300 }} seconds.</p>
+            <ClockPicker :selected="clockId(room.timers)" :busy="busy" :readonly="!isHost" @choose="command({ type: 'set_timers', preset: $event })" />
+            <p v-if="isHost" class="small muted">Changing the clock resets readiness.</p>
             <p class="small muted">Running out of time eliminates the active player.</p>
           </div>
           <div class="actions">

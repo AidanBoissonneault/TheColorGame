@@ -1,3 +1,4 @@
+import { clocks } from "../clocks";
 import { DEFAULT_BOARD_SIZE_RANGE, MAX_PLAYERS } from "../constants";
 import { ensure } from "../errors";
 import type { GameAction, RandomInt, RoomState } from "../types";
@@ -13,6 +14,16 @@ export function applySetupAction(
   randomInt: RandomInt,
 ): boolean {
   switch (action.type) {
+    case "set_timers": {
+      ensure(state.phase === "lobby", "WRONG_PHASE", "Change clocks in the lobby.");
+      ensure(actorId === state.hostId, "HOST_ONLY", "Only the host can change clocks.");
+      const { turnSeconds, proofSeconds, incrementSeconds } = clocks[action.preset];
+      if (state.timers?.turnSeconds !== turnSeconds || state.timers.proofSeconds !== proofSeconds || state.timers.incrementSeconds !== incrementSeconds) {
+        state.timers = { turnSeconds, proofSeconds, incrementSeconds };
+        state.players.forEach(player => { player.ready = false; });
+      }
+      return true;
+    }
     case "ready":
       ensure(
         state.phase === "lobby",

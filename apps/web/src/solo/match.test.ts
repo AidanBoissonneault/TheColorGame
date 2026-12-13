@@ -34,6 +34,25 @@ test.each(bots)("$name opens and defends on every preset", (bot) => {
     match.stop();
   }
 });
+test("solo rematches reset the selected clock", () => {
+  vi.useFakeTimers();
+  let state!: RoomState;
+  const match = soloMatch(
+    bots[0],
+    null,
+    (next) => (state = next),
+    "bulletPlus",
+  );
+  for (let round = 0; round < 2; round++) {
+    if (round) match.play({ type: "play_again" });
+    match.play({ type: "choose_order", firstPlayerId: "human" });
+    expect(state.deadline).toBe(Date.now() + 120000);
+    vi.advanceTimersByTime(120000);
+    expect(state.winnerId).toBe("bot");
+  }
+  match.stop();
+});
+
 test("skip gives the player order choice and enforces the clock", () => {
   vi.useFakeTimers();
   let state!: RoomState;

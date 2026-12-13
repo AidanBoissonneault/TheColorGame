@@ -1,5 +1,5 @@
 import { computed, ref } from "vue";
-import type { Arena, GameAction, RoomState } from "@color-link/shared";
+import type { Arena, ClockId, GameAction, RoomState } from "@color-link/shared";
 import { soloMatch } from "../solo/match";
 import type { Bot } from "../solo/bot";
 import * as api from "../services/api";
@@ -17,14 +17,14 @@ let stopLive: (() => void) | undefined;
 let initialized = false;
 let solo: ReturnType<typeof soloMatch> | undefined;
 
-function startSolo(bot: Bot, arena: Arena | null | "custom") {
+function startSolo(bot: Bot, arena: Arena | null | "custom", preset: ClockId) {
   if (busy.value || room.value) return;
   error.value = "";
   session.value = { code: "LOCAL", playerId: "human", token: "" };
   connection.value = "Solo";
   solo = soloMatch(bot, arena, (next) => {
     room.value = next;
-  });
+  }, preset);
 }
 
 function accept(next: RoomState) {

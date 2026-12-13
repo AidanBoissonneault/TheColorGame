@@ -63,9 +63,11 @@ export interface RoomState {
   winnerId: string | null;
   initialPlayerCount: number;
   boardSizeRange?: { min: number; max: number };
-  timers?: { turnSeconds: number; proofSeconds: number };
+  timers?: import("./clocks").Timers;
+  remainingMs?: Record<string, number>;
 }
 export type GameAction =
+  | { type: "set_timers"; preset: import("./clocks").ClockId }
   | { type: "play_again" }
   | { type: "leave_room" }
   | { type: "ready"; ready: boolean }

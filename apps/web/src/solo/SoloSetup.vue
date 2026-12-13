@@ -1,15 +1,18 @@
 ﻿<script setup lang="ts">
 import { ref, nextTick } from "vue";
-import { createSquareArena } from "@color-link/shared";
+import { createSquareArena, type ClockId } from "@color-link/shared";
+import ClockPicker from "../components/ui/ClockPicker.vue";
+const preset = ref<ClockId>("classic");
+type Screen = "rival" | "clock" | "arena" | "gallery";
+const screen = ref<Screen>("rival");
 import { useRoom } from "../composables/useRoom";
 import { bots, presets, type Bot } from "./bot";
 const { startSolo, busy } = useRoom();
 const bot = ref<Bot>();
-const gallery = ref(false);
 const heading = ref<HTMLElement>();
-function step(next?: Bot, show = false) {
-  bot.value = next;
-  gallery.value = show;
+function step(next: Screen, rival = bot.value) {
+  screen.value = next;
+  bot.value = next === "rival" ? undefined : rival;
   nextTick(() => heading.value?.focus({ preventScroll: true }));
 }
 const options = [
@@ -18,28 +21,28 @@ const options = [
     hint: "Draw a custom board",
     icon: "✎",
     accent: "#62edba",
-    action: () => startSolo(bot.value!, "custom"),
+    action: () => startSolo(bot.value!, "custom", preset.value),
   },
   {
     title: "Pick a preset",
     hint: "Explore four shapes",
     icon: "◆",
     accent: "#52ccff",
-    action: () => step(bot.value, true),
+    action: () => step("gallery"),
   },
   {
     title: "Classic 8×8",
     hint: "64 open squares",
     icon: "▦",
     accent: "#ffd360",
-    action: () => startSolo(bot.value!, createSquareArena(8)),
+    action: () => startSolo(bot.value!, createSquareArena(8), preset.value),
   },
   {
     title: "Skip",
     hint: "Let the bot pick",
     icon: "?",
     accent: "#ff93d6",
-    action: () => startSolo(bot.value!, null),
+    action: () => startSolo(bot.value!, null, preset.value),
   },
 ];
 </script>
@@ -50,18 +53,32 @@ const options = [
   >
     <div class="line">
       <strong>Single player {{ bot ? " / " + bot.name : "" }}</strong>
-      <button v-if="bot" class="back" @click="step(gallery ? bot : undefined)">
+      <button
+        v-if="bot"
+        class="back"
+        @click="
+          step(
+            screen === 'clock'
+              ? 'rival'
+              : screen === 'gallery'
+                ? 'arena'
+                : 'clock',
+          )
+        "
+      >
         ← Back
       </button>
-      <span v-else>01 / 02</span>
+      <span v-else>01 / 03</span>
     </div>
     <h2 tabindex="-1" ref="heading">
       {{
-        gallery
-          ? "Pick a preset"
-          : bot
-            ? "Choose your arena"
-            : "Choose your rival"
+        screen === "clock"
+          ? "Choose your clock"
+          : screen === "gallery"
+            ? "Pick a preset"
+            : bot
+              ? "Choose your arena"
+              : "Choose your rival"
       }}
     </h2>
     <div v-if="!bot" class="rivals">
@@ -70,7 +87,7 @@ const options = [
         :key="r.name"
         class="tile"
         :style="{ '--ink': r.accent }"
-        @click="step(r)"
+        @click="step('clock', r)"
       >
         <svg viewBox="0 0 36 32" aria-hidden="true">
           <path
@@ -99,14 +116,24 @@ const options = [
         >
       </button>
     </div>
-    <div v-else-if="gallery" class="choices">
+    <template v-else-if="screen === 'clock'">
+      <ClockPicker :selected="preset" @choose="preset = $event" />
+      <button
+        class="button primary"
+        style="margin-top: 20px; width: 100%"
+        @click="step('arena')"
+      >
+        Choose arena →
+      </button>
+    </template>
+    <div v-else-if="screen === 'gallery'" class="choices">
       <button
         class="tile"
         v-for="(a, i) in presets"
         :key="a.name"
         :disabled="busy"
         :style="{ '--ink': bots[i]!.accent }"
-        @click="startSolo(bot, a)"
+        @click="startSolo(bot, a, preset)"
       >
         <svg :viewBox="'0 0 ' + a.width + ' ' + a.height" aria-hidden="true">
           <rect

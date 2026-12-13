@@ -3,6 +3,7 @@
   createRoomState,
   expireTurn,
   type Arena,
+  type ClockId,
   type GameAction,
   type Piece,
   type RoomState,
@@ -13,6 +14,7 @@ export function soloMatch(
   bot: Bot,
   choice: Arena | null | "custom",
   update: (room: RoomState) => void,
+  preset: ClockId = "classic",
 ) {
   let timer: ReturnType<typeof setTimeout>;
   let history: Piece[] = [];
@@ -28,6 +30,12 @@ export function soloMatch(
     };
     state = createRoomState("solo", "LOCAL", human);
     state.players.push({ ...human, id: "bot", seat: 1, name: bot.name });
+    state = applyCommand(
+      state,
+      "human",
+      { type: "set_timers", preset },
+      Date.now(),
+    );
     state = applyCommand(state, "human", { type: "start" }, Date.now());
     state = applyCommand(
       state,

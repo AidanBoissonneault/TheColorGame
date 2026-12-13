@@ -51,6 +51,7 @@ export function nextActivePlayer(state: RoomState, afterId: string): string {
 
 /** Legacy rooms without timer settings retain the original limits. */
 export const turnDuration = (state: RoomState): number =>
-  state.timers ? state.timers.turnSeconds * 1000 : TURN_DURATION_MS;
+  state.remainingMs?.[state.currentPlayerId!] ??
+  (state.timers ? state.timers.turnSeconds * 1000 : TURN_DURATION_MS);
 export const proofDuration = (state: RoomState): number =>
   state.timers ? state.timers.proofSeconds * 1000 : PROOF_DURATION_MS;
