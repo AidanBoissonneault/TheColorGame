@@ -440,7 +440,7 @@ watch(
               selected: selectedCells.has(key(cell)),
               'show-inactive': showInactive,
               'exposed-bottom': !active.has(key({ x: cell.x, y: cell.y + 1 })),
-              'exposed-right': !active.has(key({ x: cell.x + 1, y: cell.y })),
+              'exposed-left': !active.has(key({ x: cell.x - 1, y: cell.y })),
             }"
             :disabled="
               !interactive ||

@@ -2039,31 +2039,35 @@ body {
   position: absolute;
   display: block;
   z-index: auto;
-  background: #555;
+  pointer-events: none;
+  /* Project depth into the board plane so flattening cannot hide a face.
+     At -45deg and 50deg tilt, each axis moves by depth * tan(50deg) / sqrt(2). */
+  --depth: calc(min(14px, var(--cell-size) * 0.35) * 0.8427);
 }
 .corner-view .board-cell::before {
-  top: auto;
-  bottom: 0;
-  left: 0;
-  width: 100%;
-  height: min(14px, calc(var(--cell-size) * 0.35));
-  transform-origin: bottom;
-  transform: rotateX(90deg);
+  top: calc(100% + 1px);
+  left: -1px;
+  width: calc(100% + 2px);
+  height: var(--depth);
+  transform-origin: top;
+  transform: skewX(-45deg);
+  background: #aaa;
 }
+/* At -45 degrees the left and bottom edges face the viewer. */
 .corner-view .board-cell::after {
-  top: 0;
-  right: 0;
-  width: min(14px, calc(var(--cell-size) * 0.35));
-  height: 100%;
+  top: -1px;
+  right: calc(100% + 1px);
+  width: var(--depth);
+  height: calc(100% + 2px);
   transform-origin: right;
-  transform: rotateY(-90deg);
-  background: #373737;
+  transform: skewY(-45deg);
+  background: #909090;
 }
 .corner-view .board-cell.dark::before {
-  background: #090909;
+  background: #999;
 }
 .corner-view .board-cell.dark::after {
-  background: #050505;
+  background: #808080;
 }
 .corner-view .board-cell.inactive::before,
 .corner-view .board-cell.inactive::after {
@@ -2223,7 +2227,7 @@ body,
 
 /* Only exposed edges have side faces; internal tiles must not show through. */
 .corner-view .board-cell:not(.exposed-bottom)::before,
-.corner-view .board-cell:not(.exposed-right)::after {
+.corner-view .board-cell:not(.exposed-left)::after {
   display: none;
 }
 @media (max-width: 700px), ((max-height: 500px) and (pointer: coarse)) {
@@ -2358,10 +2362,6 @@ body,
 .mobile-options .view-toggle { width: 100%; }
 .board-toolbar.toolbar-moved { display: flex; }
 .board-toolbar .topbar-forfeit { margin-left: auto; }
-.corner-view .board-cell::before { background: #aaa; }
-.corner-view .board-cell::after { background: #858585; }
-.corner-view .board-cell.dark::before { background: #999; }
-.corner-view .board-cell.dark::after { background: #777; }
 .lobby-board-settings { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; margin-top: 16px; }
 .lobby-board-settings h2, .lobby-board-settings p { flex-basis: 100%; margin: 0; }
 .lobby-board-settings label { flex: 1 1 80px; }
