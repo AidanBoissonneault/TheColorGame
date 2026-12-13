@@ -10,6 +10,9 @@ import { bots, presets, type Bot } from "./bot";
 const { startSolo, busy } = useRoom();
 const bot = ref<Bot>();
 const heading = ref<HTMLElement>();
+function deactivate(element: Element) {
+  (element as HTMLElement).inert = true;
+}
 function step(next: Screen, rival = bot.value) {
   screen.value = next;
   bot.value = next === "rival" ? undefined : rival;
@@ -51,125 +54,143 @@ const options = [
     class="menu-form-content solo"
     :style="{ '--ink': bot?.accent ?? '#52ccff' }"
   >
-    <div class="line">
-      <strong>Single player {{ bot ? " / " + bot.name : "" }}</strong>
-      <button
-        v-if="bot"
-        class="back"
-        @click="
-          step(
-            screen === 'clock'
-              ? 'rival'
-              : screen === 'gallery'
-                ? 'arena'
-                : 'clock',
-          )
-        "
-      >
-        ← Back
-      </button>
-      <span v-else>01 / 03</span>
-    </div>
-    <h2 tabindex="-1" ref="heading">
-      {{
-        screen === "clock"
-          ? "Choose your clock"
-          : screen === "gallery"
-            ? "Pick a preset"
-            : bot
-              ? "Choose your arena"
-              : "Choose your rival"
-      }}
-    </h2>
-    <div v-if="!bot" class="rivals">
-      <button
-        v-for="(r, i) in bots"
-        :key="r.name"
-        class="tile"
-        :style="{ '--ink': r.accent }"
-        @click="step('clock', r)"
-      >
-        <svg viewBox="0 0 36 32" aria-hidden="true">
-          <path
-            fill="currentColor"
-            d="M16 9V5h-2V1h8v4h-2v4h10v4h4v12h-4v4H6v-4H2V13h4V9z"
-          />
-          <rect x="6" y="13" width="24" height="11" rx="4" fill="#16161b" />
-          <path
-            :d="
-              [
-                'M10 20l3-3 3 3m4 0 3-3 3 3',
-                'M12 16v5m12-5v5',
-                'M10 16l6 4m4 0 6-4',
-                'M10 16l5 5m0-5-5 5m11-5 5 5m0-5-5 5',
-              ][i]
+    <Transition name="menu-slide" @before-leave="deactivate">
+      <div :key="screen" class="solo-step">
+        <div class="line">
+          <strong>Single player {{ bot ? " / " + bot.name : "" }}</strong>
+          <button
+            v-if="bot"
+            class="back"
+            @click="
+              step(
+                screen === 'clock'
+                  ? 'rival'
+                  : screen === 'gallery'
+                    ? 'arena'
+                    : 'clock',
+              )
             "
-            stroke="currentColor"
-            stroke-width="2"
-            fill="none"
-          />
-        </svg>
-        <span class="rival-info">
-          <b>{{ r.name }}</b>
-          <span class="difficulty">{{ r.level }}</span>
-          <small>{{ r.style }}</small>
-        </span>
-      </button>
-    </div>
-    <template v-else-if="screen === 'clock'">
-      <ClockPicker :selected="preset" @choose="preset = $event" />
-      <button
-        class="button primary"
-        style="margin-top: 20px; width: 100%"
-        @click="step('arena')"
-      >
-        Choose arena →
-      </button>
-    </template>
-    <div v-else-if="screen === 'gallery'" class="choices">
-      <button
-        class="tile"
-        v-for="(a, i) in presets"
-        :key="a.name"
-        :disabled="busy"
-        :style="{ '--ink': bots[i]!.accent }"
-        @click="startSolo(bot, a, preset)"
-      >
-        <svg :viewBox="'0 0 ' + a.width + ' ' + a.height" aria-hidden="true">
-          <rect
-            v-for="c in a.cells"
-            :key="c.x + '-' + c.y"
-            :x="c.x"
-            :y="c.y"
-            width=".85"
-            height=".85"
-            rx=".14"
-            fill="currentColor"
-          />
-        </svg>
-        <b>{{ a.name }}</b><small>{{ a.cells.length }} cells</small>
-      </button>
-    </div>
-    <div v-else class="choices">
-      <button
-        class="tile"
-        v-for="o in options"
-        :key="o.title"
-        :style="{ '--ink': o.accent }"
-        :disabled="busy"
-        @click="o.action"
-      >
-        <span class="icon" aria-hidden="true">{{ o.icon }}</span>
-        <b>{{ o.title }}</b><small>{{ o.hint }}</small>
-      </button>
-    </div>
+          >
+            ← Back
+          </button>
+          <span v-else>01 / 03</span>
+        </div>
+        <h2 tabindex="-1" ref="heading">
+          {{
+            screen === "clock"
+              ? "Choose your clock"
+              : screen === "gallery"
+                ? "Pick a preset"
+                : bot
+                  ? "Choose your arena"
+                  : "Choose your rival"
+          }}
+        </h2>
+        <div v-if="!bot" class="rivals">
+          <button
+            v-for="(r, i) in bots"
+            :key="r.name"
+            class="tile"
+            :style="{ '--ink': r.accent }"
+            @click="step('clock', r)"
+          >
+            <svg viewBox="0 0 36 32" aria-hidden="true">
+              <path
+                fill="currentColor"
+                d="M16 9V5h-2V1h8v4h-2v4h10v4h4v12h-4v4H6v-4H2V13h4V9z"
+              />
+              <rect x="6" y="13" width="24" height="11" rx="4" fill="#16161b" />
+              <path
+                :d="
+                  [
+                    'M10 20l3-3 3 3m4 0 3-3 3 3',
+                    'M12 16v5m12-5v5',
+                    'M10 16l6 4m4 0 6-4',
+                    'M10 16l5 5m0-5-5 5m11-5 5 5m0-5-5 5',
+                  ][i]
+                "
+                stroke="currentColor"
+                stroke-width="2"
+                fill="none"
+              />
+            </svg>
+            <span class="rival-info">
+              <b>{{ r.name }}</b>
+              <span class="difficulty">{{ r.level }}</span>
+              <small>{{ r.style }}</small>
+            </span>
+          </button>
+        </div>
+        <template v-else-if="screen === 'clock'">
+          <ClockPicker :selected="preset" @choose="preset = $event" />
+          <button
+            class="button primary"
+            style="margin-top: 20px; width: 100%"
+            @click="step('arena')"
+          >
+            Choose arena →
+          </button>
+        </template>
+        <div v-else-if="screen === 'gallery'" class="choices">
+          <button
+            class="tile"
+            v-for="(a, i) in presets"
+            :key="a.name"
+            :disabled="busy"
+            :style="{ '--ink': bots[i]!.accent }"
+            @click="startSolo(bot, a, preset)"
+          >
+            <svg
+              :viewBox="'0 0 ' + a.width + ' ' + a.height"
+              aria-hidden="true"
+            >
+              <rect
+                v-for="c in a.cells"
+                :key="c.x + '-' + c.y"
+                :x="c.x"
+                :y="c.y"
+                width=".85"
+                height=".85"
+                rx=".14"
+                fill="currentColor"
+              />
+            </svg>
+            <b>{{ a.name }}</b><small>{{ a.cells.length }} cells</small>
+          </button>
+        </div>
+        <div v-else class="choices">
+          <button
+            class="tile"
+            v-for="o in options"
+            :key="o.title"
+            :style="{ '--ink': o.accent }"
+            :disabled="busy"
+            @click="o.action"
+          >
+            <span class="icon" aria-hidden="true">{{ o.icon }}</span>
+            <b>{{ o.title }}</b><small>{{ o.hint }}</small>
+          </button>
+        </div>
+      </div>
+    </Transition>
   </section>
 </template>
 <style scoped>
 .solo {
+  display: grid;
+  align-items: start;
+  grid-template-columns: minmax(0, 1fr);
   text-align: left;
   background: #202020;
   padding: clamp(14px, 3vw, 24px);
+}
+.solo-step {
+  grid-area: 1 / 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .solo-step {
+    animation: none;
+  }
 }
 .line,
 .tile {
