@@ -1,0 +1,43 @@
+<script setup lang="ts">
+import type { GameId } from "@byaidan/platform/contracts";
+import ByAidan from "./ByAidan.vue";
+import AccountMenu from "./AccountMenu.vue";
+
+defineProps<{ game?: GameId; legal?: boolean; watching?: boolean }>();
+const player = defineModel<{ name: string; username: string; icon?: string | null } | null>({ default: null });
+</script>
+
+<template>
+  <header class="games-header">
+    <a :href="game ? 'https://games.byaidan.com' : '/'" class="brand"><ByAidan /></a>
+    <AccountMenu v-model="player" :game="game">
+      <template v-if="!game">
+        <a :href="legal ? '/' : '#games'" :aria-current="!legal && !watching ? 'page' : undefined">Games</a>
+        <a :href="legal ? '/#watch' : '#watch'" data-testid="watch-tab"
+          :aria-current="!legal && watching ? 'page' : undefined">Watch</a>
+      </template>
+    </AccountMenu>
+  </header>
+</template>
+
+<style scoped>
+.games-header {
+  width: min(960px, 100%);
+  margin-inline: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 72px;
+  flex-shrink: 0;
+}
+.brand {
+  display: flex;
+  font-size: 1.25rem;
+  text-decoration: none;
+}
+@media (max-width: 760px) {
+  .games-header { flex-direction: column; gap: 0; padding-top: 18px; }
+  .games-header :deep(.account-nav) { width: 100%; justify-content: space-between; gap: 4px; }
+}
+</style>

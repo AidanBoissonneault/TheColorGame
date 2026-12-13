@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import ByAidan from "../components/ui/ByAidan.vue";
 import ClockPicker from "../components/ui/ClockPicker.vue";
 import { clockId } from "@color-link/shared";
 import { computed, ref, watch } from "vue";
@@ -42,7 +41,7 @@ async function copyInvite() {
   <div v-if="room" class="game-menu lobby-screen">
     <h1 class="menu-title">
       <span class="title-the">The</span> <span class="title-color">Color</span>{{ " " }}
-      <span class="title-game">Game</span> <small><ByAidan /></small>
+      <span class="title-game">Game</span>
     </h1>
     <div class="menu-layout">
       <section class="menu-card">

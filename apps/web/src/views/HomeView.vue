@@ -1,10 +1,7 @@
 <script setup lang="ts">
-import ByAidan from "../components/ui/ByAidan.vue";
-import AccountMenu from "../components/ui/AccountMenu.vue";
 import { ref } from "vue";
 import { useRoom } from "../composables/useRoom";
 import GameRules from "../components/ui/GameRules.vue";
-import PatchNotes from "../components/ui/PatchNotes.vue";
 import SoloSetup from "../solo/SoloSetup.vue";
 import MenuActionForm from "../components/ui/MenuActionForm.vue";
 const { create, join, watchRoom, busy } = useRoom();
@@ -14,14 +11,13 @@ const joinCode = ref(
     .replace(/[^A-Z]/g, "")
     .slice(0, 3),
 );
-type RoomAction = "create" | "join";
-type MenuTab = RoomAction | "patch" | "local";
+type MenuTab = "create" | "join" | "local";
 const tab = ref<MenuTab>(joinCode.value ? "join" : "create");
 function submit(mode: MenuTab) {
-  if (mode === "patch" || mode === "local") return;
+  if (mode === "local") return;
   return mode === "create"
-    ? create(player.value?.name ?? name.value)
-    : join(joinCode.value, player.value?.name ?? name.value);
+    ? create(props.player?.name ?? name.value)
+    : join(joinCode.value, props.player?.name ?? name.value);
 }
 function deactivate(element: Element) {
   (element as HTMLElement).inert = true;
@@ -32,7 +28,7 @@ function deactivate(element: Element) {
     );
 }
 const name = ref("");
-const player = ref<{ name: string; username: string } | null>(null);
+const props = defineProps<{ player: { name: string; username: string } | null }>();
 const reelStart = ref<string | undefined>();
 const spinReels = ref(true);
 const reelDelay = ref(0);
@@ -41,7 +37,6 @@ function selectTab(next: MenuTab) {
   reelStart.value =
     tab.value === "create" ? "COLOR!" : joinCode.value.padEnd(3, "?") + "OR!";
   spinReels.value =
-    tab.value !== "patch" &&
     tab.value !== "local" &&
     (tab.value === "create") !== (next === "create");
   reelDelay.value = spinReels.value ? 700 : 0;
@@ -50,10 +45,9 @@ function selectTab(next: MenuTab) {
 </script>
 <template>
   <div class="game-menu">
-    <AccountMenu v-model="player" game="color" />
     <h1 class="menu-title">
       <span class="title-the">The</span> <span class="title-color">Color</span
-      >{{ " " }} <span class="title-game">Game</span> <small><a href="https://games.byaidan.com"><ByAidan /></a></small>
+      >{{ " " }} <span class="title-game">Game</span>
     </h1>
     <div class="menu-layout">
       <section class="menu-card">
@@ -85,15 +79,6 @@ function selectTab(next: MenuTab) {
           >
             Local
           </button>
-          <button
-            id="patch-tab"
-            role="tab"
-            :aria-selected="tab === 'patch'"
-            aria-controls="room-form"
-            @click="selectTab('patch')"
-          >
-            Patch notes
-          </button>
         </div>
         <div
           id="room-form"
@@ -102,8 +87,7 @@ function selectTab(next: MenuTab) {
           :aria-labelledby="`${tab}-tab`"
         >
           <Transition name="menu-slide" @before-leave="deactivate"
-            ><PatchNotes v-if="tab === 'patch'" />
-            <SoloSetup v-else-if="tab === 'local'" />
+            ><SoloSetup v-if="tab === 'local'" />
             <MenuActionForm
               v-else
               :key="tab"
@@ -125,12 +109,6 @@ function selectTab(next: MenuTab) {
   </div>
 </template>
 <style scoped>
-.game-menu > :deep(.account-nav) {
-  position: absolute;
-  top: 0;
-  right: 0;
-}
-
 .menu-tabs button {
   min-width: 0;
   padding-inline: 2px;

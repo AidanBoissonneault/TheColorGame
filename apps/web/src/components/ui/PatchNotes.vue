@@ -1,15 +1,18 @@
 <script setup lang="ts">
-import notes from "../../patch-notes.json";
+import type { GameId } from "@byaidan/platform/contracts";
+import colorNotes from "../../patch-notes.json";
+import hubNotes from "../../platform/patch-notes.json";
+defineProps<{ game?: GameId }>();
 </script>
 
 <template>
   <div
-    class="menu-form-content notes"
+    class="notes"
     tabindex="0"
     aria-label="Patch notes"
     role="region"
   >
-    <article v-for="entry in notes" :key="entry.date + entry.title">
+    <article v-for="entry in (game ? colorNotes : hubNotes)" :key="entry.date + entry.title">
       <time :datetime="entry.date">{{
         new Date(entry.date).toLocaleDateString("en-US", {
           dateStyle: "long",
@@ -26,7 +29,8 @@ import notes from "../../patch-notes.json";
 
 <style scoped>
 .notes {
-  max-height: 26rem;
+  max-height: min(62dvh, 32rem);
+  padding-right: 10px;
   overflow-y: auto;
   text-align: left;
   scrollbar-color: #666 transparent;

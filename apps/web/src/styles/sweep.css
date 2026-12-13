@@ -9,7 +9,7 @@ body,
 .game-menu {
   max-width: 1040px;
   gap: 30px;
-  padding: clamp(48px, 8vh, 88px) 0 40px;
+  padding: clamp(12px, 3vh, 32px) 0 40px;
   justify-content: flex-start;
 }
 .menu-layout {
@@ -342,7 +342,7 @@ body,
 }
 @media (max-width: 700px), ((max-height: 500px) and (pointer: coarse)) {
   .game-menu {
-    padding: 44px 0 24px;
+    padding: 14px 0 24px;
     gap: 24px;
   }
   .menu-layout {
@@ -759,9 +759,6 @@ body,
   letter-spacing: 0.025em;
   text-shadow: 0 4px 0 #080808;
 }
-.menu-title small {
-  letter-spacing: 0.12em;
-}
 .menu-card {
   background: #202020;
   box-shadow: 0 12px 30px #0005;
@@ -969,15 +966,6 @@ body {
 .menu-title .title-game,
 .menu-title .title-game[data-ui-accent] {
   color: #ffd400;
-}
-.menu-title > small,
-.menu-title > small[data-ui-accent] {
-  position: absolute;
-  top: 0;
-  right: 0;
-  margin: 0;
-  color: #42dc55;
-  font-size: 0.65rem;
 }
 .menu-card {
   overflow: visible;
@@ -1194,12 +1182,7 @@ select {
 }
 @media (max-width: 700px), ((max-height: 500px) and (pointer: coarse)) {
   .menu-title {
-    padding: 20px 0 0;
-  }
-  .menu-title > small,
-  .menu-title > small[data-ui-accent] {
-    top: 0;
-    right: 0;
+    padding: 0;
   }
   .menu-tabs {
     padding: 16px 8px 13px;
@@ -2108,18 +2091,42 @@ body {
 }
 
 /* Flat, slowly drifting shapes form a persistent, seeded backdrop. */
-html,
-body,
-#app {
-  background: #121212;
+html { background: #1c1c1c; }
+body, #app {
+  background: transparent;
+  min-height: 100dvh;
 }
 #app {
   isolation: isolate;
+  overflow: visible;
 }
+/* The backdrop fills the viewport. Keep the content inside the safe area. */
+.page-shell, .menu-app-shell.room-app-shell {
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.page-shell, .room-app-shell {
+  padding-left: max(var(--page-gutter, 0px), env(safe-area-inset-left));
+  padding-right: max(var(--page-gutter, 0px), env(safe-area-inset-right));
+}
+.app-shell.page-shell { --page-gutter: 32px; }
+.menu-app-shell.room-app-shell > .games-header {
+  width: min(960px, calc(100% - 64px));
+}
+@media (max-width: 700px) {
+  .app-shell.page-shell { --page-gutter: 16px; }
+  .menu-app-shell.room-app-shell > .games-header {
+    width: min(960px, calc(100% - 32px));
+  }
+}
+.viewer-app-shell, .room-app-shell:not(:has(.room-bottom-dock .phase-action-dock > *)):not(.menu-app-shell) {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.room-app-shell .room-bottom-dock { background: transparent; }
+.menu-app-shell.room-app-shell > .room-main { padding-top: 0; }
 .app-shell {
   background: transparent;
 }
-.app-shell.page-shell,
 .page-shell .game-menu {
   padding-bottom: 0;
 }
