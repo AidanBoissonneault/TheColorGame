@@ -2,6 +2,10 @@
 
 Work on development. Leave merging into main and production deployment to the owner.
 
+## Design
+
+Use solid colors throughout the site. Gradients are prohibited. All UI text, including buttons, labels, and difficulty levels, must use Endless Boss Battle. Inherit the global font or use `var(--font-display)`. Keep each Local difficulty label aligned to the right edge of its row.
+
 ## Patch notes
 
 Only compile a new entry when the owner explicitly asks. Run `npm run patch:changes` from the repository root with full Git history. It lists commits since the last commit touching `apps/web/src/patch-notes.json` and flags uncommitted files separately. Review the diffs, including merge resolutions, and check for pending work before summarizing.

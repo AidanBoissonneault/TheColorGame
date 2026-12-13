@@ -109,11 +109,11 @@ const options = [
             fill="none"
           />
         </svg>
-        <span
-          ><b>{{ r.name }}</b
-          ><em>{{ r.level }}</em
-          ><small>{{ r.style }}</small></span
-        >
+        <span class="rival-info">
+          <b>{{ r.name }}</b>
+          <span class="difficulty">{{ r.level }}</span>
+          <small>{{ r.style }}</small>
+        </span>
       </button>
     </div>
     <template v-else-if="screen === 'clock'">
@@ -168,13 +168,7 @@ const options = [
 <style scoped>
 .solo {
   text-align: left;
-  background:
-    radial-gradient(
-      ellipse at 100% 0,
-      color-mix(in srgb, var(--ink) 10%, transparent),
-      transparent 60%
-    ),
-    #202020;
+  background: #202020;
   padding: clamp(14px, 3vw, 24px);
 }
 .line,
@@ -239,9 +233,19 @@ svg {
 b {
   font-size: 1rem;
 }
-em {
-  margin-left: 9px;
-  font: 700 0.65rem system-ui;
+.rival-info {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  column-gap: 8px;
+}
+.rival-info small {
+  grid-column: 1 / -1;
+}
+.difficulty {
+  text-align: right;
+  font-size: 0.8rem;
   text-transform: uppercase;
   letter-spacing: 0.08em;
   color: #eee;
