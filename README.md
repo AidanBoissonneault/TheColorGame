@@ -136,5 +136,3 @@ Regenerate binding/runtime types after configuration changes:
 ```sh
 npm run types
 ```
-
-The font is copied from the local EIGHTFOLD reference at `C:/Users/aidan/Documents/programming/selfForFun/HTML/KnightsTour/assets/Endless Boss Battle.ttf`. No chess artwork is used.
