@@ -1,6 +1,6 @@
 # Games ByAidan
 
-This monorepo serves a shared game directory, account system and room API at `games.byaidan.com`. Play **The Color Game** at `/color`. **The Stock Game** is coming soon. Enter a three-letter code at `/` or open `/r/ABC` to find the right game. Local play is available in The Color Game.
+This monorepo serves a shared game directory, account system and room API at `games.byaidan.com`. Play **The Color Game** at `/color`. **The Hidden Stock Game** is coming soon. Enter a three-letter code at `/` or open `/r/ABC` to find the right game. Local play is available in The Color Game.
 
 See [Adding a game and migrating accounts](PLANS/games-platform.md) for the adapter contract, rollout and rollback.
 
@@ -31,7 +31,7 @@ Apply migrations through 0007 before starting the platform. Local Wrangler reads
 
 - Set `BETTER_AUTH_URL` to the public origin (locally `http://localhost:5173`) and `BETTER_AUTH_SECRET` to a stable, randomly generated secret of at least 32 bytes. Better Auth uses the default session cookie and D1 session table. Game seat tokens are independent.
 - Set `RESEND_API_KEY` and `EMAIL_FROM` with a verified sender for email verification and password reset.
-- Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. Register the origin plus `/api/auth/callback/google` as the redirect URI.
+- Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. Register the origin plus `/api/auth/callback/google` for local testing. Production retains the registered callback on the original domain.
 
 Missing provider pairs disable that method. Guest play works without credentials. On first verified sign-in, players choose a nickname and a unique username. Terms acceptance is recorded with their profile.
 
@@ -122,7 +122,7 @@ PostCSS nesting is configured in `postcss.config.js`. Global styles and small re
 
 ## Cloudflare resources
 
-The local Worker uses the games-development emulator. The production configuration targets a new Worker named `byaidan-games` and D1 database named `games-production`. The existing Color Game Worker and database remain separate. The owner must provision and pin the new D1 ID, configure credentials and complete [cutover](PLANS/games-platform.md#owner-run-production-cutover) before launch. Production deployment is outside the development workflow.
+Development uses the games-development database, with a local emulator for Wrangler dev. Production keeps the existing `thecolorgame` Worker, its Durable Objects and `color-vision-production` database. The Worker serves `games.byaidan.com` and redirects the original game domain. See [production routing](PLANS/games-platform.md#production-routing) for OAuth and rollback details.
 
 To validate packaging without deploying:
 

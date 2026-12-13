@@ -5,6 +5,8 @@ test("directory shows the real board, shared brand and upcoming game", async ({ 
   await expect(page.locator(".ambient-background")).toBeVisible();
   await expect(page.locator(".brand img")).toHaveAttribute("src", "/byaidan.svg");
   await expect(page.locator(".corner-view .board-piece")).toHaveCount(7);
+  await expect(page.getByRole("heading", { name: "The Hidden Stock Game" })).toBeVisible();
+  await expect(page.getByText(/Trade mystery stocks/)).toBeVisible();
   await expect(page.getByText("Coming soon")).toBeVisible();
   await expect(page.locator(".stock .art")).toHaveCSS("background-color", "rgb(44, 44, 44)");
   await expect(page.getByRole("link", { name: /Stock Game/ })).toHaveCount(0);

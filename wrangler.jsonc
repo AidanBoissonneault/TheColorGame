@@ -9,7 +9,7 @@
     "directory": "apps/web/dist",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*"],
+    "run_worker_first": true,
   },
   "d1_databases": [
     {
@@ -27,16 +27,17 @@
   "triggers": { "crons": ["17 4 * * *"] },
   "env": {
     "production": {
-      "name": "byaidan-games",
-      "vars": { "BETTER_AUTH_URL": "https://games.byaidan.com" },
+      // Preserve the existing account secrets and Durable Object namespace.
+      "name": "thecolorgame",
       "routes": [
         { "pattern": "games.byaidan.com", "custom_domain": true },
+        { "pattern": "thecolorgame.byaidan.com", "custom_domain": true },
       ],
       "d1_databases": [
         {
           "binding": "DB",
-          "database_name": "games-production",
-          // Owner pins the new D1 database_id before migration and release.
+          "database_name": "color-vision-production",
+          "database_id": "16d6e768-f1ad-4e85-9f62-64246d67cfe9",
           "migrations_dir": "migrations",
         },
       ],

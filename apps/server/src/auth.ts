@@ -1,3 +1,4 @@
+import { googleCallback, hub, legacy } from "./domains";
 import { betterAuth } from "better-auth";
 import { Hono } from "hono";
 import { z } from "zod";
@@ -57,6 +58,7 @@ function auth(env: Env) {
         google: {
           clientId: env.GOOGLE_CLIENT_ID!,
           clientSecret: env.GOOGLE_CLIENT_SECRET!,
+          ...(env.BETTER_AUTH_URL === hub && { redirectURI: legacy + googleCallback }),
         },
       }),
     },

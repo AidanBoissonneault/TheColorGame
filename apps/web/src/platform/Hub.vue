@@ -108,7 +108,8 @@ onMounted(() => {
           </div>
           <div class="caption">
             <small>Coming soon</small>
-            <h2>The Stock Game</h2>
+            <h2>The Hidden Stock Game</h2>
+            <p>Trade mystery stocks and use market clues to uncover their identities.</p>
           </div>
         </article>
       </div>

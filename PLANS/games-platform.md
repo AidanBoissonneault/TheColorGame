@@ -34,9 +34,9 @@ const disconnect = api.connectRoom(seat, renderRoom, showConnection);
 
 Rooms share a unique code namespace and an IP-based lobby limit. The server derives signed-in names and account IDs from the session, and links seats privately through players.user_id. Guests still use independent room credentials. Signing out leaves room access on that browser until the seat is cleared or expires. Server-side membership checks apply even with a valid account. A stored rules version mismatch rejects the room. Drain existing rooms before an incompatible version change or add a version dispatcher first.
 
-## Migration rehearsal
+## Optional transfer to a separate database
 
-Run `npm run accounts:rehearse` with Node 24. It creates two in-memory SQLite databases using the actual migrations. It checks live-room refusal, profile and password preservation, Google provider IDs, case-insensitive username uniqueness, rollback and exclusion of old sessions and OAuth tokens.
+Production uses the existing D1 database in place. The transfer tool is only for a future move to an empty database. Run `npm run accounts:rehearse` with Node 24. It creates two in-memory SQLite databases using the actual migrations. It checks live-room refusal, profile and password preservation, Google provider IDs, case-insensitive username uniqueness, rollback and exclusion of old sessions and OAuth tokens.
 
 For a trusted, offline SQLite snapshot of the old database with migrations through 0006, run the following outside normal development. A D1 SQL dump must first be restored to a SQLite file. Use a private directory outside the repository with restricted access. Both files contain sensitive data, including password hashes.
 
@@ -46,11 +46,11 @@ node scripts/account-transfer.mjs /private/source.sqlite /private/accounts.priva
 
 The script reads the source without modifying it and creates a new SQL file. It refuses an existing output file. Import only into an empty platform database after migrations 0001 through 0007. Never log SQL or commit exports. Reconcile the printed counts with user, account and profiles totals, run PRAGMA foreign_key_check and compare IDs, provider links and verified flags. If an import fails, start again from an empty migrated destination. Existing terms versions remain intact. Review acceptance requirements for existing accounts before launch.
 
-## Owner-run production cutover
+## Production routing
 
-- Provision a separate games-production D1, set its database_id in wrangler.jsonc, apply migrations and verify the new Worker bindings. Set BETTER_AUTH_SECRET, RESEND_API_KEY, EMAIL_FROM, GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET on the new Worker. Register `https://games.byaidan.com/api/auth/callback/google` on the Google OAuth client. Keep the original callback during the rollback window. The development callback is `http://localhost:5173/api/auth/callback/google`.
-- Back up and verify restore of the old D1. Stop new legacy rooms, let existing rooms finish with an announced cutoff, then confirm no active rooms remain. Keep old codes reserved through their expiry. Show an explicit update message to stale clients.
-- Freeze old account writes including callbacks, copy the final account data through a protected migration process and reconcile it before opening writes. Keep secrets and exports out of Git and logs. Test the new host with controlled accounts.
-- Release the hub and the game together. Redirect the legacy homepage to /color on the hub and forward only validated three-letter room codes to /r/{code}. Old sessions, verification links and password resets do not transfer. Require a fresh sign-in. Monitor sign-in failures, join errors, socket reconnects, command latency and cleanup. Keep the legacy database read-only through the agreed recovery window.
-- Before new writes, rollback by restoring old routing and reopening the legacy service. After new writes, keep the platform authoritative, roll back to a compatible client or fix forward. Returning to the old database requires a write freeze and tested reconciliation of all new account changes. Drain new rooms before any reverse switch.
-- Retire old callbacks, secrets, schedules, bindings and retained copies only after verification. The owner handles merging into main and production deployment.
+The existing Worker `thecolorgame` owns both custom domains. Keep its production D1 binding, Durable Object namespace and secrets. Migration 0007 adds game metadata and a nullable account reference to the existing database. No profile export or duplicate user store is needed.
+
+- Serve the directory at https://games.byaidan.com and The Color Game at https://games.byaidan.com/color. The old domain redirects game links to /color and retains valid invite codes. Browser cookies and saved seats remain scoped to their original host. Players sign in again on the new host.
+- Keep https://thecolorgame.byaidan.com/api/auth/callback/google registered with Google. Better Auth uses that URI for both authorization and token exchange. The old host forwards the response only to the same callback path on games.byaidan.com. The new host owns the state cookie and checks the response. Keep both domains active until a direct callback has been registered and tested.
+- Production sign-in uses the existing Worker secrets. The Worker supplies the canonical hub origin to Better Auth on hub requests. Local development uses http://localhost:5173/api/auth/callback/google.
+- For release checks, verify both hostnames, invite forwarding, the account provider list, OAuth initiation and guest room creation. If rollback is needed, restore the previous Worker version and verify its custom domains. The additive migration can stay in place. Do not restore a database snapshot over new account writes.

@@ -1,3 +1,4 @@
+import { hub, legacy, legacyRedirect } from "./domains";
 import {
   isGame,
   roomCodeSchema,
@@ -48,7 +49,16 @@ app.notFound((c) =>
 export { RoomDurableObject } from "./coordinator/room-object";
 export default {
   fetch(request: Request, env: Env, context: ExecutionContext) {
-    return app.fetch(request, env, context);
+    const url = new URL(request.url);
+    if (url.origin === legacy) {
+      if (request.method !== "GET" && request.method !== "HEAD")
+        return Response.json({ error: "Open games.byaidan.com/color to continue." }, { status: 410 });
+      return legacyRedirect(url);
+    }
+    if (!url.pathname.startsWith("/api/")) return env.ASSETS.fetch(request);
+    // The original Worker has the old origin stored as a secret.
+    const bindings = url.origin === hub ? { ...env, BETTER_AUTH_URL: hub } : env;
+    return app.fetch(request, bindings, context);
   },
   async scheduled(controller: ScheduledController, env: Env) {
     const result = await cleanExpiredData(env.DB, controller.scheduledTime);
