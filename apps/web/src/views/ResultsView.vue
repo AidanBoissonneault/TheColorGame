@@ -50,7 +50,7 @@ const showReplay = ref(false);
           :paths="room.submittedProof?.proof.paths ?? []"
       /></ArcadePanel>
     </div>
-    <ArcadePanel title="Replay"
+    <ArcadePanel v-if="room.id !== 'solo'" title="Replay"
       ><button
         class="button secondary"
         data-testid="open-replay"

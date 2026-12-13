@@ -1,5 +1,7 @@
 import { computed, ref } from "vue";
-import type { GameAction, RoomState } from "@color-link/shared";
+import type { Arena, GameAction, RoomState } from "@color-link/shared";
+import { soloMatch } from "../solo/match";
+import type { Bot } from "../solo/bot";
 import * as api from "../services/api";
 import { readSession, storeSession } from "../services/session";
 import { connectRoom, type LivePreview } from "../services/live-room";
@@ -13,6 +15,17 @@ const connection = ref("Offline");
 const preview = ref<LivePreview | null>(null);
 let stopLive: (() => void) | undefined;
 let initialized = false;
+let solo: ReturnType<typeof soloMatch> | undefined;
+
+function startSolo(bot: Bot, arena: Arena | null | "custom") {
+  if (busy.value || room.value) return;
+  error.value = "";
+  session.value = { code: "LOCAL", playerId: "human", token: "" };
+  connection.value = "Solo";
+  solo = soloMatch(bot, arena, (next) => {
+    room.value = next;
+  });
+}
 
 function accept(next: RoomState) {
   if (
@@ -109,9 +122,12 @@ export function useRoom() {
       if (!room.value || !session.value) throw new Error("Join a room first.");
       if (session.value.viewer)
         throw new Error("This screen is watching. Join as a player to play.");
+      if (solo) return solo.play(action);
       await dispatchCommand(session.value, room.value, action, accept);
     });
   function leave() {
+    solo?.stop();
+    solo = undefined;
     stopLive?.();
     stopLive = undefined;
     room.value = null;
@@ -121,6 +137,7 @@ export function useRoom() {
     error.value = "";
   }
   return {
+    startSolo,
     room,
     session,
     busy,

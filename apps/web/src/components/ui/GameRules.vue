@@ -1,7 +1,18 @@
+<script setup lang="ts">
+defineProps<{ solo?: boolean }>();
+</script>
 <template>
   <section class="menu-rules" aria-label="Game rules">
     <h2>How to play</h2>
-    <ol>
+    <ol v-if="solo">
+      <li>Choose a rival. Echo adapts to your recent moves and starts fresh each match.</li>
+      <li>Pick a board and the bot chooses who starts. Skip to play on the bot’s preset and choose the opening player yourself.</li>
+      <li>Open with one piece. After that, place two different colors per turn. Each color has two pieces. You have three minutes per turn.</li>
+      <li>Leave room for each pair to connect through at least six cells including both ends. Move horizontally or vertically. Paths cannot overlap.</li>
+      <li>Think the bot left an impossible board? Challenge it. If challenged, add missing partners and draw every path within five minutes.</li>
+      <li>A valid proof wins for the defender. Otherwise the challenger wins. Refreshing ends your local game.</li>
+    </ol>
+    <ol v-else>
       <li>
         Create a room for 2–8 players and share the code. The host starts when
         everyone is in.

@@ -3,14 +3,15 @@ import { ref } from "vue";
 import { useRoom } from "../composables/useRoom";
 import GameRules from "../components/ui/GameRules.vue";
 import PatchNotes from "../components/ui/PatchNotes.vue";
+import SoloSetup from "../solo/SoloSetup.vue";
 import MenuActionForm from "../components/ui/MenuActionForm.vue";
 const { create, join, watchRoom, busy } = useRoom();
 const joinCode = ref(new URLSearchParams(location.search).get("room") ?? "");
 type RoomAction = "create" | "join" | "watch";
-type MenuTab = RoomAction | "patch";
+type MenuTab = RoomAction | "patch" | "local";
 const tab = ref<MenuTab>(joinCode.value ? "join" : "create");
 function submit(mode: MenuTab) {
-  if (mode === "patch") return;
+  if (mode === "patch" || mode === "local") return;
   return mode === "create"
     ? create(name.value)
     : mode === "watch"
@@ -34,7 +35,9 @@ function selectTab(next: MenuTab) {
   reelStart.value =
     tab.value === "create" ? "COLOR!" : joinCode.value.padEnd(6, "?");
   spinReels.value =
-    tab.value !== "patch" && (tab.value === "create") !== (next === "create");
+    tab.value !== "patch" &&
+    tab.value !== "local" &&
+    (tab.value === "create") !== (next === "create");
   reelDelay.value = spinReels.value ? 700 : 0;
   tab.value = next;
 }
@@ -75,7 +78,15 @@ function selectTab(next: MenuTab) {
           >
             Watch room
           </button>
-          <button role="tab" aria-selected="false" disabled>Local</button>
+          <button
+            role="tab"
+            id="local-tab"
+            aria-controls="room-form"
+            :aria-selected="tab === 'local'"
+            @click="selectTab('local')"
+          >
+            Local
+          </button>
           <button
             id="patch-tab"
             role="tab"
@@ -94,6 +105,7 @@ function selectTab(next: MenuTab) {
         >
           <Transition name="menu-slide" @before-leave="deactivate"
             ><PatchNotes v-if="tab === 'patch'" />
+            <SoloSetup v-else-if="tab === 'local'" />
             <MenuActionForm
               v-else
               :key="tab"
@@ -108,7 +120,7 @@ function selectTab(next: MenuTab) {
           /></Transition>
         </div>
       </section>
-      <GameRules />
+      <GameRules :solo="tab === 'local'" />
     </div>
   </div>
 </template>
@@ -118,10 +130,6 @@ function selectTab(next: MenuTab) {
   padding-inline: 2px;
   white-space: normal;
   text-wrap: balance;
-}
-.menu-tabs button:disabled {
-  pointer-events: none;
-  opacity: 0.55;
 }
 @media (max-width: 480px) {
   .menu-tabs {
