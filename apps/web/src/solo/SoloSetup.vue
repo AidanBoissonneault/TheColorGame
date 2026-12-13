@@ -177,6 +177,7 @@ const options = [
 </template>
 <style scoped>
 .solo {
+  overflow: clip;
   display: grid;
   align-items: start;
   grid-template-columns: minmax(0, 1fr);
