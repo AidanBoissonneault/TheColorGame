@@ -1,0 +1,22 @@
+[
+  {
+    "date": "2026-12-10",
+    "title": "Spectators and rematches",
+    "changes": [
+      "Choose Watch room and enter a room code to follow a live game without taking a player spot.",
+      "Hosts can adjust room settings before play. After a game, start a rematch with the same group.",
+      "Improved mobile controls and made proof actions easier to reach in landscape.",
+      "Fixed how extended tokens and board edges appear."
+    ]
+  },
+  {
+    "date": "2026-12-09",
+    "title": "First multiplayer games",
+    "changes": [
+      "Create a private room and invite up to seven friends with a room code.",
+      "Build your arena with touch gestures. The editor checks your shape before you submit it.",
+      "Play in real time, reconnect after a dropped connection and review moves in the replay.",
+      "You can now forfeit during setup as well as during play."
+    ]
+  }
+]

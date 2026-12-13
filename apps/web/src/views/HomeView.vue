@@ -2,13 +2,15 @@
 import { ref } from "vue";
 import { useRoom } from "../composables/useRoom";
 import GameRules from "../components/ui/GameRules.vue";
+import PatchNotes from "../components/ui/PatchNotes.vue";
 import MenuActionForm from "../components/ui/MenuActionForm.vue";
 const { create, join, watchRoom, busy } = useRoom();
 const joinCode = ref(new URLSearchParams(location.search).get("room") ?? "");
-const tab = ref<"create" | "join" | "watch">(
-  joinCode.value ? "join" : "create",
-);
-function submit(mode: "create" | "join" | "watch") {
+type RoomAction = "create" | "join" | "watch";
+type MenuTab = RoomAction | "patch";
+const tab = ref<MenuTab>(joinCode.value ? "join" : "create");
+function submit(mode: MenuTab) {
+  if (mode === "patch") return;
   return mode === "create"
     ? create(name.value)
     : mode === "watch"
@@ -27,11 +29,12 @@ const name = ref("");
 const reelStart = ref<string | undefined>();
 const spinReels = ref(true);
 const reelDelay = ref(0);
-function selectTab(next: "create" | "join" | "watch") {
+function selectTab(next: MenuTab) {
   if (next === tab.value) return;
   reelStart.value =
     tab.value === "create" ? "COLOR!" : joinCode.value.padEnd(6, "?");
-  spinReels.value = (tab.value === "create") !== (next === "create");
+  spinReels.value =
+    tab.value !== "patch" && (tab.value === "create") !== (next === "create");
   reelDelay.value = spinReels.value ? 700 : 0;
   tab.value = next;
 }
@@ -39,12 +42,12 @@ function selectTab(next: "create" | "join" | "watch") {
 <template>
   <div class="game-menu">
     <h1 class="menu-title">
-      <span class="title-the">The</span> <span class="title-color">Color</span>{{ " " }}
-      <span class="title-game">Game</span> <small>ByAidan</small>
+      <span class="title-the">The</span> <span class="title-color">Color</span
+      >{{ " " }} <span class="title-game">Game</span> <small>ByAidan</small>
     </h1>
     <div class="menu-layout">
       <section class="menu-card">
-        <div class="menu-tabs" role="tablist" aria-label="Room action">
+        <div class="menu-tabs" role="tablist" aria-label="Main menu">
           <button
             id="create-tab"
             role="tab"
@@ -72,6 +75,16 @@ function selectTab(next: "create" | "join" | "watch") {
           >
             Watch room
           </button>
+          <button role="tab" aria-selected="false" disabled>Local</button>
+          <button
+            id="patch-tab"
+            role="tab"
+            :aria-selected="tab === 'patch'"
+            aria-controls="room-form"
+            @click="selectTab('patch')"
+          >
+            Patch notes
+          </button>
         </div>
         <div
           id="room-form"
@@ -80,7 +93,9 @@ function selectTab(next: "create" | "join" | "watch") {
           :aria-labelledby="`${tab}-tab`"
         >
           <Transition name="menu-slide" @before-leave="deactivate"
-            ><MenuActionForm
+            ><PatchNotes v-if="tab === 'patch'" />
+            <MenuActionForm
+              v-else
               :key="tab"
               :mode="tab"
               :reel-start="reelStart"
@@ -97,3 +112,20 @@ function selectTab(next: "create" | "join" | "watch") {
     </div>
   </div>
 </template>
+<style scoped>
+.menu-tabs button {
+  min-width: 0;
+  padding-inline: 2px;
+  white-space: normal;
+  text-wrap: balance;
+}
+.menu-tabs button:disabled {
+  pointer-events: none;
+  opacity: 0.55;
+}
+@media (max-width: 480px) {
+  .menu-tabs {
+    gap: 5px;
+  }
+}
+</style>

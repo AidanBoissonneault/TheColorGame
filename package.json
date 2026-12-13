@@ -8,6 +8,7 @@
     "packages/*"
   ],
   "scripts": {
+    "patch:changes": "node scripts/patch-changes.mjs",
     "dev": "npm run db:migrate && concurrently -k -n api,web \"npm run dev:api\" \"npm run dev:web\"",
     "dev:api": "wrangler dev --port 8787",
     "dev:web": "vite --config apps/web/vite.config.ts --host 0.0.0.0",
