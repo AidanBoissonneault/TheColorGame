@@ -1,3 +1,4 @@
+import { accounts } from "./auth";
 import { Hono } from "hono";
 import { errorResponse } from "./lib/errors";
 import { roomRoutes } from "./routes/rooms";
@@ -11,6 +12,7 @@ app.use("/api/*", async (c, next) => {
   c.header("referrer-policy", "no-referrer");
 });
 app.get("/api/health", (c) => c.json({ ok: true }));
+app.route("/api", accounts);
 app.route("/api/rooms", roomRoutes);
 app.onError((error) => errorResponse(error));
 app.notFound((c) =>

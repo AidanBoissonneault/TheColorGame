@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ErrorBanner from "../components/ui/ErrorBanner.vue";
 import { computed } from "vue";
 import { useRoom } from "../composables/useRoom";
 import { useArenaEditor } from "../composables/useArenaEditor";
@@ -62,7 +63,7 @@ async function submit() {
       </p>
       <ul class="submission-list">
         <li v-for="player in room.players" :key="player.id">
-          {{ player.name }}
+          <span>{{ player.name }}<span v-if="player.username" class="handle">@{{ player.username }}</span></span>
           <span class="badge">{{
             player.eliminated
               ? "Withdrew"
@@ -122,7 +123,7 @@ async function submit() {
               <p v-if="migrationNotice" class="notice small" role="status">
                 {{ migrationNotice }}
               </p>
-              <p v-if="error" class="error-message" role="alert">{{ error }}</p>
+              <ErrorBanner v-model="error" />
               <div class="arena-editor-actions">
                 <button
                   class="button secondary"

@@ -1,9 +1,9 @@
 import { computed, ref, watch, type Ref } from "vue";
 import {
   isCellOnBoard,
+  MIN_PATH_CELLS,
   validateProof,
   type Cell,
-  type Piece,
   type Proof,
   type RoomState,
 } from "@color-link/shared";
@@ -13,7 +13,7 @@ const copy = (proof: Proof): Proof =>
 export function useProof(room: Ref<RoomState | null>) {
   const draft = ref<Proof>({ partners: [], paths: [] });
   const color = ref("A");
-  const mode = ref<"path" | "partner">("path");
+  let selectedPath: string | undefined;
   const error = ref("");
   const dirty = ref(false);
   let activePathStroke: {
@@ -61,7 +61,7 @@ export function useProof(room: Ref<RoomState | null>) {
   function sameCell(a: Cell, b: Cell) {
     return a.x === b.x && a.y === b.y;
   }
-  function extendPath(pathColor: string, cell: Cell, undoLastOnClick = false) {
+  function extendPath(pathColor: string, cell: Cell) {
     if (!room.value?.arena || !isCellOnBoard(room.value.arena, cell)) {
       error.value = "Stay on a playable tile.";
       return false;
@@ -87,18 +87,17 @@ export function useProof(room: Ref<RoomState | null>) {
       dirty.value = true;
       return true;
     }
-    if (sameCell(previous, cell)) {
-      if (undoLastOnClick) {
-        path.cells.pop();
-        dirty.value = true;
-      }
-      return true;
-    }
+    if (sameCell(previous, cell)) return true;
     if (path.cells.length > 1 && sameCell(path.cells.at(-2)!, cell)) {
       path.cells.pop();
       dirty.value = true;
       return true;
     }
+    // Once connected, allow backtracking but ignore overshoot.
+    if (
+      path.cells.length > 1 &&
+      pieces.value.some((piece) => piece.color === pathColor && sameCell(piece, previous))
+    ) return false;
     if (Math.abs(previous.x - cell.x) + Math.abs(previous.y - cell.y) !== 1) {
       error.value = "Continue into a neighboring tile.";
       return false;
@@ -131,19 +130,28 @@ export function useProof(room: Ref<RoomState | null>) {
   function beginPathStroke(cell: Cell) {
     error.value = "";
     const endpoint = pieces.value.find((piece) => sameCell(piece, cell));
-    if (!endpoint) {
-      error.value = "Start on either endpoint of a color.";
+    const existing = draft.value.paths.find((path) =>
+      path.cells.some((other) => sameCell(other, cell)),
+    );
+    const pathColor = endpoint?.color ?? existing?.color;
+    if (!pathColor) {
+      error.value = "Start on an endpoint or an existing path.";
       return;
     }
-    const snapshot = copy(draft.value);
-    const wasDirty = dirty.value;
-    color.value = endpoint.color;
-    draft.value.paths = draft.value.paths.filter(
-      (path) => path.color !== endpoint.color,
-    );
-    draft.value.paths.push({ color: endpoint.color, cells: [{ ...cell }] });
+    activePathStroke = {
+      color: pathColor,
+      snapshot: copy(draft.value),
+      wasDirty: dirty.value,
+    };
+    selectedPath = pathColor;
+    if (!endpoint && existing) {
+      const index = existing.cells.findIndex((other) => sameCell(other, cell));
+      existing.cells.splice(index + 1);
+    } else {
+      draft.value.paths = draft.value.paths.filter((path) => path.color !== pathColor);
+      draft.value.paths.push({ color: pathColor, cells: [{ ...cell }] });
+    }
     dirty.value = true;
-    activePathStroke = { color: endpoint.color, snapshot, wasDirty };
   }
   function movePathStroke(cell: Cell) {
     if (!activePathStroke) return;
@@ -169,7 +177,19 @@ export function useProof(room: Ref<RoomState | null>) {
       }
     }
   }
+  function snapToPartner(pathColor: string) {
+    const path = draft.value.paths.find((item) => item.color === pathColor);
+    if (!path || path.cells.length + 1 < MIN_PATH_CELLS) return;
+    const tip = path.cells.at(-1)!;
+    const partner = pieces.value.find((piece) =>
+      piece.color === pathColor &&
+      !sameCell(piece, path.cells[0]!) &&
+      Math.abs(piece.x - tip.x) + Math.abs(piece.y - tip.y) === 1,
+    );
+    if (partner) extendPath(pathColor, { x: partner.x, y: partner.y });
+  }
   function endPathStroke() {
+    if (activePathStroke && !error.value) snapToPartner(activePathStroke.color);
     activePathStroke = null;
   }
   function cancelPathStroke() {
@@ -181,46 +201,39 @@ export function useProof(room: Ref<RoomState | null>) {
   }
   function click(cell: Cell) {
     error.value = "";
-    if (mode.value === "partner") {
-      const same = (piece: Piece) => piece.x === cell.x && piece.y === cell.y;
-      const index = draft.value.partners.findIndex(same);
-      if (index >= 0) {
-        draft.value.partners.splice(index, 1);
-        dirty.value = true;
-        return;
+    const hit = draft.value.paths.find((path) =>
+      path.cells.some((other) => sameCell(other, cell)),
+    );
+    const endpoint = pieces.value.find((piece) => sameCell(piece, cell));
+    if (hit) {
+      selectedPath = hit.color;
+      if (!sameCell(hit.cells.at(-1)!, cell)) {
+        beginPathStroke(cell);
+        endPathStroke();
       }
-      if (!represented.value.includes(color.value)) {
-        error.value = "Only colors already on the board need partners.";
-        return;
-      }
-      if (!room.value?.arena || !isCellOnBoard(room.value.arena, cell)) {
-        error.value = "Choose a playable tile.";
-        return;
-      }
-      if (pieces.value.some(same)) {
-        error.value = "That tile already has a piece.";
-        return;
-      }
-      if ((counts.value[color.value] ?? 0) >= 2) {
-        error.value = "That color already has both endpoints.";
-        return;
-      }
-      draft.value.partners.push({ ...cell, color: color.value });
+      return;
+    }
+    const partner = draft.value.partners.findIndex((piece) => sameCell(piece, cell));
+    if (partner >= 0 && selectedPath !== endpoint?.color) {
+      draft.value.partners.splice(partner, 1);
       dirty.value = true;
       return;
     }
-    if (!represented.value.includes(color.value)) {
-      error.value = "Choose a color already on the board.";
+    if (!endpoint && counts.value[color.value] === 1) {
+      dropPartner(color.value, cell);
       return;
     }
-    extendPath(color.value, cell, true);
+    if (endpoint && endpoint.color !== selectedPath) {
+      beginPathStroke(cell);
+      endPathStroke();
+    } else if (!selectedPath) {
+      error.value = "Start on an endpoint or an existing path.";
+    } else if (extendPath(selectedPath, cell)) {
+      snapToPartner(selectedPath);
+    }
   }
   function dropPartner(tokenColor: string, cell: Cell | null) {
     error.value = "";
-    if (mode.value !== "partner") {
-      error.value = "Choose Place partner before dropping a token.";
-      return;
-    }
     if (!cell || !room.value?.arena || !isCellOnBoard(room.value.arena, cell)) {
       error.value = "Drop the token on a playable tile.";
       return;
@@ -229,7 +242,11 @@ export function useProof(room: Ref<RoomState | null>) {
       error.value = "Only colors already on the board need partners.";
       return;
     }
-    const same = (piece: Piece) => piece.x === cell.x && piece.y === cell.y;
+    const same = (piece: Cell) => piece.x === cell.x && piece.y === cell.y;
+    if (draft.value.paths.some((path) => path.cells.some(same))) {
+      error.value = "Choose a tile without a path.";
+      return;
+    }
     if (pieces.value.some(same)) {
       error.value = "That tile already has a piece.";
       return;
@@ -242,14 +259,8 @@ export function useProof(room: Ref<RoomState | null>) {
     draft.value.partners.push({ ...cell, color: tokenColor });
     dirty.value = true;
   }
-  function clearColor() {
-    draft.value.paths = draft.value.paths.filter(
-      (path) => path.color !== color.value,
-    );
-    dirty.value = true;
-    error.value = "";
-  }
   function reset() {
+    selectedPath = undefined;
     draft.value = { partners: [], paths: [] };
     activePathStroke = null;
     dirty.value = true;
@@ -270,7 +281,6 @@ export function useProof(room: Ref<RoomState | null>) {
   return {
     draft,
     color,
-    mode,
     error,
     dirty,
     pieces,
@@ -282,7 +292,6 @@ export function useProof(room: Ref<RoomState | null>) {
     endPathStroke,
     cancelPathStroke,
     dropPartner,
-    clearColor,
     reset,
     validate,
   };

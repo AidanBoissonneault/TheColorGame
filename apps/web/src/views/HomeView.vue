@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AccountMenu from "../components/ui/AccountMenu.vue";
 import { ref } from "vue";
 import { useRoom } from "../composables/useRoom";
 import GameRules from "../components/ui/GameRules.vue";
@@ -6,17 +7,22 @@ import PatchNotes from "../components/ui/PatchNotes.vue";
 import SoloSetup from "../solo/SoloSetup.vue";
 import MenuActionForm from "../components/ui/MenuActionForm.vue";
 const { create, join, watchRoom, busy } = useRoom();
-const joinCode = ref(new URLSearchParams(location.search).get("room") ?? "");
+const joinCode = ref(
+  (new URLSearchParams(location.search).get("room") ?? "")
+    .toUpperCase()
+    .replace(/[^A-Z]/g, "")
+    .slice(0, 3),
+);
 type RoomAction = "create" | "join" | "watch";
 type MenuTab = RoomAction | "patch" | "local";
 const tab = ref<MenuTab>(joinCode.value ? "join" : "create");
 function submit(mode: MenuTab) {
   if (mode === "patch" || mode === "local") return;
   return mode === "create"
-    ? create(name.value)
+    ? create(player.value?.name ?? name.value)
     : mode === "watch"
       ? watchRoom(joinCode.value)
-      : join(joinCode.value, name.value);
+      : join(joinCode.value, player.value?.name ?? name.value);
 }
 function deactivate(element: Element) {
   (element as HTMLElement).inert = true;
@@ -27,13 +33,14 @@ function deactivate(element: Element) {
     );
 }
 const name = ref("");
+const player = ref<{ name: string; username: string } | null>(null);
 const reelStart = ref<string | undefined>();
 const spinReels = ref(true);
 const reelDelay = ref(0);
 function selectTab(next: MenuTab) {
   if (next === tab.value) return;
   reelStart.value =
-    tab.value === "create" ? "COLOR!" : joinCode.value.padEnd(6, "?");
+    tab.value === "create" ? "COLOR!" : joinCode.value.padEnd(3, "?") + "OR!";
   spinReels.value =
     tab.value !== "patch" &&
     tab.value !== "local" &&
@@ -44,6 +51,7 @@ function selectTab(next: MenuTab) {
 </script>
 <template>
   <div class="game-menu">
+    <AccountMenu v-model="player" />
     <h1 class="menu-title">
       <span class="title-the">The</span> <span class="title-color">Color</span
       >{{ " " }} <span class="title-game">Game</span> <small>ByAidan</small>
@@ -110,6 +118,7 @@ function selectTab(next: MenuTab) {
               v-else
               :key="tab"
               :mode="tab"
+              :player="player"
               :reel-start="reelStart"
               :spin-reels="spinReels"
               :reel-delay="reelDelay"

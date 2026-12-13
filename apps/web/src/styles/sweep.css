@@ -2260,11 +2260,6 @@ body,
     width: 100%;
     padding: 5px;
   }
-  .proof-action-dock .proof-tools button {
-    min-width: 0;
-    padding: 5px;
-    font-size: 0.62rem;
-  }
 
   .proof-action-dock {
     display: grid;
@@ -2275,15 +2270,15 @@ body,
   .proof-action-dock .token-picker {
     grid-column: 1;
   }
-  .proof-action-dock .proof-tools {
-    grid-column: 2 / 4;
-  }
   .proof-action-dock > .button {
     padding: 5px;
     font-size: 0.65rem;
   }
+  .proof-action-dock:not(:has(.token-picker)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
   .proof-action-dock .proof-primary-actions {
-    grid-column: 3;
+    grid-column: -2;
   }
   .proof-action-dock .error-message {
     grid-column: 1 / -1;
@@ -2336,8 +2331,7 @@ body,
 .actions > .button,
 .placement-actions > .button,
 .proof-primary-actions > .button,
-.arena-editor-actions > .button,
-.proof-tools > button {
+.arena-editor-actions > .button {
   flex: 1 1 0;
   min-width: 0;
 }

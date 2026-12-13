@@ -121,7 +121,7 @@ async function fullscreen() {
             )"
             :key="player.id"
           >
-            <span>{{ player.name }}</span
+            <span>{{ player.name }}<span class="handle" v-if="player.username">@{{ player.username }}</span></span
             ><span class="badge">{{
               Object.hasOwn(room.submissions, player.id)
                 ? room.submissions[player.id]

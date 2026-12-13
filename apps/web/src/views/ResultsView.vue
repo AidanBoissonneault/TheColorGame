@@ -17,7 +17,7 @@ const showReplay = ref(false);
   <div v-if="room" class="room-phase-screen results-screen">
     <div class="two-column">
       <ArcadePanel title="Winner"
-        ><p data-testid="winner" class="winner-name">{{ winner?.name }}</p>
+        ><p data-testid="winner" class="winner-name">{{ winner?.name }}<span class="handle" v-if="winner?.username">@{{ winner.username }}</span></p>
         <div class="actions">
           <button
             class="button primary"

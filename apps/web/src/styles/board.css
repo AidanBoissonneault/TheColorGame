@@ -72,7 +72,7 @@
   z-index: -1;
 }
 .board-cell.dark::before {
-  background: #060708;
+  background: #999;
 }
 .board-cell:not(:disabled):hover {
   transform: translateY(-3px);

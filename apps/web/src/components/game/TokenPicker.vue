@@ -21,6 +21,7 @@ const props = withDefaults(
     counts?: Record<string, number>;
     disabled?: boolean;
     ids?: string[];
+    newColor?: string;
     dragToBoard?: boolean;
     topbar?: boolean;
   }>(),
@@ -186,6 +187,7 @@ onBeforeUnmount(() => {
           :style="{ '--piece-color': selected?.color }"
           aria-hidden="true"
         ></span>
+        <span v-if="newColor === modelValue" aria-hidden="true">+</span>
         <span class="token-toggle-label">Choose token</span>
       </button>
       <div
@@ -220,6 +222,7 @@ onBeforeUnmount(() => {
             :counts="counts"
             :disabled="disabled"
             :ids="ids"
+            :new-color="newColor"
             :drag-to-board="dragToBoard"
             @update:model-value="selectColor"
           />

@@ -421,12 +421,7 @@ test("mobile editor, game, proof, and recovery keep a full 16 by 16 board in one
       "background-color",
       `rgb(${[1, 3, 5].map((i) => parseInt(colorHex("A").slice(i, i + 2), 16)).join(", ")})`,
     );
-    await chooseColor(host, "B");
-    await expect(host.getByTestId("commit-turn")).toHaveCSS(
-      "background-color",
-      `rgb(${[1, 3, 5].map((i) => parseInt(colorHex("B").slice(i, i + 2), 16)).join(", ")})`,
-    );
-    await chooseColor(host, "A");
+    await expect(host.getByTestId("color-B")).toHaveCount(0);
     await expect(host.getByLabel("Game options")).toBeVisible();
     const widths = await Promise.all(
       ["clear-draft", "commit-turn", "challenge"].map(
@@ -504,12 +499,12 @@ test("menu cards retain their contents and footprint while switching", async ({
     ),
   ).toBe(true);
   await expect(page.getByTestId("join-name")).toHaveValue("Ada");
-  await page.getByTestId("join-code").fill("ABC123");
+  await page.getByTestId("join-code").fill("ABC");
   await page.getByTestId("watch-tab").click();
-  await expect(page.getByTestId("join-code").last()).toHaveValue("ABC123");
+  await expect(page.getByTestId("join-code").last()).toHaveValue("ABC");
   await page.getByTestId("join-tab").click();
   await expect(page.getByTestId("join-name")).toHaveValue("Ada");
-  await expect(page.getByTestId("join-code").last()).toHaveValue("ABC123");
+  await expect(page.getByTestId("join-code").last()).toHaveValue("ABC");
   await expect
     .poll(async () => (await card.boundingBox())?.height)
     .toBe(initialCard?.height);
@@ -529,20 +524,20 @@ test("reels start from the previous display and keep a shared code between join 
   const arriving = page.locator(".menu-slide-enter-active");
   await expect(
     arriving.locator(".slot-reel > .reel-letter:first-child"),
-  ).toHaveCount(6);
+  ).toHaveCount(3);
   expect(
     await arriving
       .locator(".slot-reel > .reel-letter:first-child")
       .evaluateAll((nodes) =>
         nodes.map((node) => node.getAttribute("data-letter")).join(""),
       ),
-  ).toBe("COLOR!");
-  await page.getByTestId("join-code").fill("ABC123");
+  ).toBe("COL");
+  await page.getByTestId("join-code").fill("ABC");
   await page.getByTestId("watch-tab").click();
-  await expect(page.getByTestId("join-code").last()).toHaveValue("ABC123");
+  await expect(page.getByTestId("join-code").last()).toHaveValue("ABC");
   await expect(
     page.locator(".menu-slide-enter-active .slot-reel-still"),
-  ).toHaveCount(6);
+  ).toHaveCount(3);
   await page.getByRole("tab", { name: "Create room" }).click();
   expect(
     await page
@@ -550,7 +545,7 @@ test("reels start from the previous display and keep a shared code between join 
       .evaluateAll((nodes) =>
         nodes.map((node) => node.getAttribute("data-letter")).join(""),
       ),
-  ).toBe("ABC123");
+  ).toBe("ABCOR!");
   await expect(page.getByTestId("create-name")).toHaveValue("Ada");
 });
 

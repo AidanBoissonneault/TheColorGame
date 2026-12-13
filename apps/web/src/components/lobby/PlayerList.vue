@@ -21,7 +21,10 @@ defineProps<{
       <PlayerToken :seat="player.seat" />
       <span class="player-name"
         >{{ player.name }} <small v-if="player.id === myId">you</small
-        ><small v-if="player.id === hostId">host</small></span
+        ><small v-if="player.id === hostId">host</small
+        ><span class="handle" v-if="player.username"
+          >@{{ player.username }}</span
+        ></span
       >
       <slot name="actions" :player="player" />
       <slot name="status" :player="player"

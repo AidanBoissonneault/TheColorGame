@@ -250,15 +250,11 @@ test("draws a valid proof through normal gameplay using continuous touch strokes
     await expect(guest.getByTestId("submit-proof")).toBeVisible();
 
     await chooseColor(guest, "B");
-    await turnTool(guest, "place-partner");
     await guest.getByTestId("board-cell-5-1").click();
-    await turnTool(guest, "draw-path");
-    await chooseColor(guest, "A");
     await touchDragCells(guest, [
       { x: 0, y: 0 },
       { x: 5, y: 0 },
     ]);
-    await chooseColor(guest, "B");
     await touchDragCells(guest, [
       { x: 0, y: 1 },
       { x: 5, y: 1 },
@@ -297,18 +293,14 @@ test("crossing a saved path removes the whole older path and the new path contin
     await turnTool(host, "challenge");
 
     await chooseColor(guest, "B");
-    await turnTool(guest, "place-partner");
     await guest.getByTestId("board-cell-5-3").click();
-    await turnTool(guest, "draw-path");
-    await chooseColor(guest, "A");
     await mouseDragCells(guest, [
       { x: 0, y: 1 },
       { x: 5, y: 1 },
     ]);
     await expect(guest.locator(".path-overlay .path-rail")).toHaveCount(1);
-    await expect(guest.locator(".path-list")).toContainText("6 cells");
+    expect(await guest.locator(".path-overlay .path-rail").evaluate((line) => (line as SVGPolylineElement).points.length)).toBe(6);
 
-    await chooseColor(guest, "B");
     await mouseDragCells(guest, [
       { x: 0, y: 3 },
       { x: 1, y: 3 },
@@ -328,8 +320,7 @@ test("crossing a saved path removes the whole older path and the new path contin
     const replacementPath = guest.locator(".path-overlay .path-rail");
     await expect(replacementPath).toHaveCount(1);
     await expect(replacementPath).toHaveAttribute("stroke", colorHex("B"));
-    await expect(guest.locator(".path-list")).toContainText("14 cells");
-    await expect(guest.locator(".path-list")).not.toContainText("Color A");
+    expect(await guest.locator(".path-overlay .path-rail").evaluate((line) => (line as SVGPolylineElement).points.length)).toBe(14);
   } finally {
     await close();
   }
@@ -342,7 +333,7 @@ test("proof strokes stop at holes and another color endpoint", async ({
   try {
     await start(host, guest);
     const arena = createSquareArena(8, "Proof barriers");
-    arena.cells = arena.cells.filter((cell) => cell.x !== 3 || cell.y !== 3);
+    arena.cells = arena.cells.filter((cell: { x: number; y: number; }) => cell.x !== 3 || cell.y !== 3);
     await setupArena(host, guest, arena);
     await chooseColor(host, "A");
     await host.getByTestId("board-cell-1-3").click();
@@ -353,14 +344,13 @@ test("proof strokes stop at holes and another color endpoint", async ({
     await guest.getByTestId("board-cell-2-2").click();
     await guest.getByTestId("commit-turn").click();
     await turnTool(host, "challenge");
+    await expect(guest.getByTestId("submit-proof")).toBeVisible();
 
-    await chooseColor(guest, "A");
-    await turnTool(guest, "draw-path");
     await mouseDragCells(guest, [
       { x: 1, y: 3 },
       { x: 6, y: 3 },
     ]);
-    await expect(guest.locator(".path-list")).toContainText("2 cells");
+    expect(await guest.locator(".path-overlay .path-rail").evaluate((line) => (line as SVGPolylineElement).points.length)).toBe(2);
     const holeStoppedPath = await guest
       .locator(".path-overlay .path-rail")
       .getAttribute("points");
@@ -378,7 +368,7 @@ test("proof strokes stop at holes and another color endpoint", async ({
       { x: 6, y: 2 },
       { x: 6, y: 3 },
     ]);
-    await expect(guest.locator(".path-list")).toContainText("2 cells");
+    expect(await guest.locator(".path-overlay .path-rail").evaluate((line) => (line as SVGPolylineElement).points.length)).toBe(2);
     const endpointStoppedPath = await guest
       .locator(".path-overlay .path-rail")
       .getAttribute("points");
@@ -398,8 +388,9 @@ test("dragging one palette piece drops once; dropping off-board changes nothing"
     await setupArena(host, guest, createSquareArena(8, "Drop practice"));
     await openTokenPicker(host);
     await expect(host.locator(".color-palette .palette-piece")).toHaveCount(
-      32,
+      1,
     );
+    await expect(host.getByTestId("color-A")).toContainText("+");
     await touchDragFromColor(host, "A", [
       { x: 0, y: 0 },
       { x: 1, y: 0 },
@@ -449,14 +440,14 @@ test("lobby withdrawal reassigns host without awarding a winner and admits a rep
     expect(afterLeave.winnerId).toBeNull();
     expect(afterLeave.hostId).toBe((await session(guest)).playerId);
     expect(
-      afterLeave.players.find((player) => player.name === "Ada"),
+      afterLeave.players.find((player: { name: string; }) => player.name === "Ada"),
     ).toBeUndefined();
 
     replacement = await joinedPlayer(browser, roomCode, "Grace");
     await expect(guest.getByText("Grace", { exact: true })).toBeVisible();
     const joined = await snapshot(guest);
     expect(joined.phase).toBe("lobby");
-    expect(joined.players.filter((player) => !player.eliminated)).toHaveLength(
+    expect(joined.players.filter((player: { eliminated: any; }) => !player.eliminated)).toHaveLength(
       2,
     );
   } finally {
@@ -711,7 +702,7 @@ test("rejects direct off-map placements without changing the board", async ({
   try {
     await start(host, guest);
     const arena = createSquareArena(6);
-    arena.cells = arena.cells.filter((cell) => cell.x !== 5 || cell.y !== 5);
+    arena.cells = arena.cells.filter((cell: { x: number; y: number; }) => cell.x !== 5 || cell.y !== 5);
     await setupArena(host, guest, arena);
     const credentials = await session(host);
     const room = await snapshot(host);

@@ -54,6 +54,7 @@ const isMyChoice = computed(
               {{ player.name }} goes first{{
                 player.id === session?.playerId ? " (you)" : ""
               }}
+              <span v-if="player.username" class="handle">@{{ player.username }}</span>
             </button>
           </div></Teleport
         ></template

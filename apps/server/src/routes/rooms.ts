@@ -1,9 +1,9 @@
+import { playerIdentity } from "../auth";
 import { Hono } from "hono";
 import { roomCode, sessionToken, hash } from "../lib/crypto";
 import {
   assertSameOrigin,
   codeSchema,
-  nameSchema,
   readJson,
 } from "../lib/input";
 import { HttpError } from "../lib/errors";
@@ -22,13 +22,7 @@ export const roomRoutes = new Hono<{ Bindings: Env }>();
 roomRoutes.post("/", async (c) => {
   assertSameOrigin(c.req.raw);
   await checkLobbyRateLimit(c.env.DB, c.req.raw);
-  const parsed = nameSchema.safeParse(await readJson(c.req.raw));
-  if (!parsed.success)
-    throw new HttpError(
-      400,
-      "INVALID_NAME",
-      "Enter a name between 1 and 24 characters.",
-    );
+  const player = await playerIdentity(c.env, c.req.raw);
   // Room codes use the database's unique constraint as the final collision guard.
   for (let attempt = 0; attempt < 5; attempt += 1) {
     const code = roomCode();
@@ -42,7 +36,7 @@ roomRoutes.post("/", async (c) => {
       new Request("https://room.internal/initialize", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ id, code, name: parsed.data.name }),
+        body: JSON.stringify({ id, code, ...player }),
       }),
     );
     if (response.status < 500) return response;
@@ -73,21 +67,15 @@ roomRoutes.post("/:code/join", async (c) => {
     throw new HttpError(
       404,
       "ROOM_NOT_FOUND",
-      "Enter a valid six-character room code.",
+      "Enter a valid three-letter room code.",
     );
-  const parsed = nameSchema.safeParse(await readJson(c.req.raw));
-  if (!parsed.success)
-    throw new HttpError(
-      400,
-      "INVALID_NAME",
-      "Enter a name between 1 and 24 characters.",
-    );
+  const player = await playerIdentity(c.env, c.req.raw);
   const record = await findRoom(c.env.DB, code.data);
   return c.env.ROOMS.getByName(record.id).fetch(
     new Request("https://room.internal/join", {
       method: "POST",
       headers: { "content-type": "application/json", "x-room-id": record.id },
-      body: JSON.stringify(parsed.data),
+      body: JSON.stringify(player),
     }),
   );
 });
@@ -159,7 +147,7 @@ roomRoutes.post("/:code/watch", async (c) => {
     throw new HttpError(
       404,
       "ROOM_NOT_FOUND",
-      "Enter a valid six-character room code.",
+      "Enter a valid three-letter room code.",
     );
   const record = await findRoom(c.env.DB, code.data);
   const playerId = crypto.randomUUID();

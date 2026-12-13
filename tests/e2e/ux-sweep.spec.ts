@@ -119,7 +119,7 @@ test("the room menu keeps its frame when creating a lobby", async ({
     .evaluateAll((elements) =>
       elements.map((element) => getComputedStyle(element).color),
     );
-  expect(new Set(colors).size).toBe(6);
+  expect(new Set(colors).size).toBe(3);
   await expect(page.getByTestId("start-game")).toBeDisabled();
   await expect
     .poll(() =>
@@ -241,13 +241,11 @@ test("cropped corner boards share drafts and proofs live, including reconnect an
           ),
       )
       .toBe(true);
-    await turnTool(guest, "place-partner");
     await chooseColor(guest, "B");
     await guest.getByTestId("board-cell-7-4").click();
     await expect(
       host.getByTestId("board-cell-7-4").locator('[data-color="B"]'),
     ).toBeVisible();
-    await turnTool(guest, "draw-path");
     await mouseDragCells(guest, [
       { x: 2, y: 3 },
       { x: 7, y: 3 },

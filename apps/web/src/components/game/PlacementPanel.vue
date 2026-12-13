@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ErrorBanner from "../ui/ErrorBanner.vue";
 import { computed } from "vue";
 import { useLivePreview } from "../../composables/useLivePreview";
 import { PALETTE, colorHex } from "@color-link/shared";
@@ -23,12 +24,14 @@ const {
   validate,
   reset,
 } = usePlacement(room);
+const nextColor = computed(() =>
+  PALETTE.find(({ id }) => !counts.value[id])?.id,
+);
 const available = computed(() =>
-  PALETTE.slice(0, Math.max(16, Math.ceil((room.value?.arena?.cells.length ?? 0) / 2))).filter(
-    (item) =>
-      (counts.value[item.id] ?? 0) < 2 &&
-      !draft.value.some((piece) => piece.color === item.id),
-  ).map((item) => item.id),
+  PALETTE.filter(({ id }) =>
+    id === nextColor.value ||
+    (counts.value[id] === 1 && !draft.value.some((piece) => piece.color === id)),
+  ).map(({ id }) => id),
 );
 const shownPieces = computed(() =>
   isMyTurn.value
@@ -92,15 +95,14 @@ async function commit() {
                 v-model="color"
                 topbar
                 :ids="available"
+                :new-color="nextColor"
                 :counts="counts"
                 :disabled="busy"
                 drag-to-board
               />
               <p class="small">{{ draft.length }} / {{ required }} placed</p>
             </div>
-            <p v-if="error" class="error-message placement-error" role="alert">
-              {{ error }}
-            </p>
+            <ErrorBanner v-model="error" />
             <div class="placement-actions" data-testid="placement-actions">
               <button
                 class="button secondary"

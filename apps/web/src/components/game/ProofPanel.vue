@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed } from "vue";
-import { colorHex } from "@color-link/shared";
+import ErrorBanner from "../ui/ErrorBanner.vue";
+import { computed, ref } from "vue";
+import type { Cell } from "@color-link/shared";
 import { useLivePreview } from "../../composables/useLivePreview";
 import { useRoom } from "../../composables/useRoom";
 import { useProof } from "../../composables/useProof";
@@ -13,7 +14,6 @@ const compact = useCompactLayout();
 const {
   draft,
   color,
-  mode,
   error,
   pieces,
   represented,
@@ -24,7 +24,6 @@ const {
   endPathStroke,
   cancelPathStroke,
   dropPartner,
-  clearColor,
   reset,
   validate,
 } = useProof(room);
@@ -40,10 +39,20 @@ const shownPieces = computed(() =>
     : [...(room.value?.pieces ?? []), ...(shownProof.value?.partners ?? [])],
 );
 const available = computed(() =>
-  mode.value === "path"
-    ? represented.value
-    : represented.value.filter((id) => (counts.value[id] ?? 0) < 2),
+  represented.value.filter((id) => (counts.value[id] ?? 0) < 2),
 );
+// Wait for a second cell before treating a press as a drag.
+const pendingTap = ref<Cell | null>(null);
+function moveStroke(cell: Cell) {
+  if (pendingTap.value) beginPathStroke(pendingTap.value);
+  pendingTap.value = null;
+  movePathStroke(cell);
+}
+function finishStroke(cell: Cell | null) {
+  if (!pendingTap.value) endPathStroke();
+  else if (cell) click(pendingTap.value);
+  pendingTap.value = null;
+}
 useLivePreview(
   () => defending.value && room.value?.phase === "proof",
   () => ({ proof: draft.value }),
@@ -60,13 +69,13 @@ async function submit() {
         :pieces="shownPieces"
         :paths="shownProof?.paths ?? []"
         :interactive="defending && !busy"
-        :gestures="defending && !busy && mode === 'path'"
-        :token-drops="defending && !busy && mode === 'partner'"
+        :gestures="defending && !busy"
+        :token-drops="defending && !busy"
         @cell="click"
-        @stroke-start="beginPathStroke"
-        @stroke-move="movePathStroke"
-        @stroke-end="endPathStroke"
-        @stroke-cancel="cancelPathStroke"
+        @stroke-start="pendingTap = $event"
+        @stroke-move="moveStroke"
+        @stroke-end="finishStroke"
+        @stroke-cancel="pendingTap = null; cancelPathStroke()"
         @token-drop="dropPartner($event.color, $event.cell)"
     /></ArcadePanel>
     <ArcadePanel
@@ -74,80 +83,32 @@ async function submit() {
       :title="defending ? 'Prove connections' : 'Proof in progress'"
     >
       <template v-if="defending">
-        <p class="muted phase-instructions">
-          Place missing partners, then draw each path tile by tile. Every path
-          needs at least 6 cells. Your rival sees your proof as you draw.
-        </p>
         <Teleport to="#phase-action-dock" :disabled="!compact">
           <div
             class="phase-dock-content proof-action-dock"
             data-testid="phase-controls"
           >
             <TokenPicker
+              v-if="available.length"
               v-model="color"
+              :counts="counts"
               :ids="available"
               :disabled="busy"
               drag-to-board
             />
-            <div
-              class="segmented proof-tools"
-              role="group"
-              aria-label="Proof tool"
-            >
-              <button
-                :aria-pressed="mode === 'path'"
-                data-testid="draw-path"
-                @click="mode = 'path'"
-              >
-                Draw path</button
-              ><button
-                :aria-pressed="mode === 'partner'"
-                data-testid="place-partner"
-                @click="mode = 'partner'"
-              >
-                Place partner
-              </button>
-            </div>
-            <button class="button quiet" @click="clearColor">Clear path</button
-            ><button class="button quiet" @click="reset">Reset proof</button>
-            <p v-if="error" class="error-message" role="alert">{{ error }}</p>
+            <button class="button quiet" :disabled="busy" @click="reset">Reset</button>
+            <ErrorBanner v-model="error" />
             <div class="proof-primary-actions">
               <button
                 class="button primary"
                 data-testid="submit-proof"
                 :disabled="busy"
                 @click="submit"
-                :aria-label="compact ? 'Submit proof' : undefined"
               >
-                {{ compact ? "Confirm" : "Submit proof" }}
+                Confirm
               </button>
             </div>
           </div>
-        </Teleport>
-        <Teleport to="#topbar-tools" :disabled="!compact">
-          <details
-            v-if="!compact"
-            class="proof-details proof-details-dock"
-            :open="!compact"
-          >
-            <summary>Paths and tools</summary>
-            <ul class="path-list">
-              <li v-for="path in draft.paths" :key="path.color">
-                <span
-                  class="palette-chip path-swatch"
-                  :style="{ '--piece-color': colorHex(path.color) }"
-                  role="img"
-                  :aria-label="`Color ${path.color}`"
-                ></span
-                ><span>{{ path.cells.length }} cells</span>
-              </li>
-            </ul>
-            <div class="actions">
-              <button class="button quiet" @click="clearColor">
-                Clear this path</button
-              ><button class="button quiet" @click="reset">Reset proof</button>
-            </div>
-          </details>
         </Teleport>
       </template>
       <p v-else class="muted">

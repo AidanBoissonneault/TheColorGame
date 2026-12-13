@@ -25,8 +25,8 @@ function updateCode(event: Event) {
   const input = event.target as HTMLInputElement;
   const value = input.value
     .toUpperCase()
-    .replace(/[^A-Z0-9]/g, "")
-    .slice(0, 6);
+    .replace(/[^A-Z]/g, "")
+    .slice(0, 3);
   input.value = value;
   emit("update:code", value);
 }
@@ -34,6 +34,7 @@ function updateCode(event: Event) {
 <template>
   <div
     class="slot-code"
+    :style="{ gridTemplateColumns: `repeat(${editable ? 3 : code.length}, minmax(0, 1fr))` }"
     :class="{ 'slot-code-editable': editable }"
     :data-testid="preview ? undefined : 'room-code'"
     :aria-label="
@@ -41,7 +42,7 @@ function updateCode(event: Event) {
     "
   >
     <span
-      v-for="index in 6"
+      v-for="index in (editable ? 3 : code.length)"
       :key="index"
       class="slot-window"
       :class="{ 'slot-empty': editable && !props.code[index - 1] }"
@@ -82,8 +83,8 @@ function updateCode(event: Event) {
       autocomplete="off"
       autocapitalize="characters"
       spellcheck="false"
-      maxlength="6"
-      minlength="6"
+      maxlength="3"
+      minlength="3"
       required
     />
   </div>

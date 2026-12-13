@@ -1,4 +1,4 @@
-const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+const CODE_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 
 export function randomInt(maxExclusive: number): number {
   const limit = Math.floor(0x1_0000_0000 / maxExclusive) * maxExclusive;
@@ -11,7 +11,7 @@ export function randomInt(maxExclusive: number): number {
 
 export function roomCode(): string {
   return Array.from(
-    { length: 6 },
+    { length: 3 },
     () => CODE_ALPHABET[randomInt(CODE_ALPHABET.length)],
   ).join("");
 }

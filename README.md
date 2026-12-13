@@ -13,11 +13,21 @@ npm run dev
 
 Open `http://localhost:5173`. The API runs on port 8787. The development command applies migrations to the **local** D1 emulator first. Local development does not write to either remote database.
 
-To play on multiple devices, open `http://<this-computer's-LAN-IP>:5173` on devices on the same network. Create a room, share its six-character code or invite link, and join from the other devices. Each device has its own guest session. Refreshing restores the same seat; separate browser profiles can simulate separate devices.
+To play on multiple devices, open `http://<this-computer's-LAN-IP>:5173` on devices on the same network. Create a room, share its three-letter code or invite link, and join from the other devices. Each device has its own guest session. Refreshing restores the same seat; separate browser profiles can simulate separate devices.
 
 The host can start arena submission with at least two players; ready checks are optional. Each player submits an arena or skips. The server selects the arena and order chooser. The chooser picks the first player; remaining players retain lobby seat order.
 
 Choose **Watch room** on a shared screen or TV to follow a room without taking a player seat. Viewers can join a full or running room and see setup, turn order, live placement drafts, proof drawing, and results. Viewer sessions are read-only at the API and WebSocket layers. Use Fullscreen for a room display; Leave screen returns to the menu without forfeiting a player.
+
+## Optional accounts
+
+Apply migration 0006 before enabling accounts. Local Wrangler reads the ignored file `.dev.vars`. Configure the same bindings separately for each Worker environment. Store secrets with Wrangler secrets, never in version control.
+
+- Set `BETTER_AUTH_URL` to the public origin (locally `http://localhost:5173`) and `BETTER_AUTH_SECRET` to a stable, randomly generated secret of at least 32 bytes. Better Auth uses the default session cookie and D1 session table. Game seat tokens are independent.
+- Set `RESEND_API_KEY` and `EMAIL_FROM` with a verified sender for email verification and password reset.
+- Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. Register the origin plus `/api/auth/callback/google` as the redirect URI.
+
+Missing provider pairs disable that method. Guest play works without credentials. On first verified sign-in, players choose a nickname and a unique username. Terms acceptance is recorded with their profile.
 
 ## Rules implemented
 
@@ -77,7 +87,7 @@ For LAN HTTP play on phones, command ID generation falls back to UUID generation
 
 The app provides `/terms` and `/privacy` pages. Contact: [aidanboissonneault@gmail.com](mailto:aidanboissonneault@gmail.com).
 
-Rooms expire seven days after creation. A daily cleanup runs at 04:17 UTC and deletes expired rooms with their associated live game, history, and session data. Since cleanup runs once per day, deletion happens within 24 hours after expiry, or about eight days after room creation. Browser arena drafts remain on the device until cleared. This application cleanup does not cover Cloudflare platform logs or backups. Durable Objects store the room UUID as metadata; D1 holds the authoritative room and game records.
+Rooms expire after 20 minutes without player activity, reduced to 10 minutes once the first game starts, including rematches. Joins, accepted commands and player input count. Passive viewing, automatic deadlines and reconnects do not. A daily cleanup runs at 04:17 UTC and deletes expired rooms with their associated live game, history, and session data. Since cleanup runs once per day, deletion happens within 24 hours after expiry. Browser arena drafts remain on the device until cleared. This application cleanup does not cover Cloudflare platform logs or backups. Durable Objects store the room UUID as metadata; D1 holds the authoritative room and game records.
 
 ## Tests and checks
 

@@ -112,7 +112,8 @@ describe("persistent deadlines and transactional recovery", () => {
     expect(expired.phase).toBe("finished");
     expect(expired.winnerId).toBe(guest.playerId);
     expect(expired.revision).toBe(state.revision + 1);
-    expect(await runDurableObjectAlarm(stub)).toBe(false);
+    // A finished room still has an inactivity alarm.
+    expect(await runDurableObjectAlarm(stub)).toBe(true);
     expect((await snapshot(host)).revision).toBe(expired.revision);
     const count = await env.DB.prepare(
       "SELECT COUNT(*) AS count FROM round_events WHERE room_id=? AND event_type='deadline'",

@@ -2,6 +2,7 @@
 import RoomCode from "./RoomCode.vue";
 const props = defineProps<{
   mode: "create" | "join" | "watch";
+  player: { name: string; username: string } | null;
   name: string;
   code: string;
   busy: boolean;
@@ -42,7 +43,7 @@ const emit = defineEmits<{
           ? "Create a room and invite your friends."
           : mode === "watch"
             ? "Enter a room code above to watch together."
-            : "Enter your six-character room code above."
+            : "Enter your three-letter room code above."
       }}
     </p>
     <form
@@ -50,7 +51,10 @@ const emit = defineEmits<{
       class="stack"
       @submit.prevent="emit('submit')"
     >
-      <label v-if="mode !== 'watch'"
+      <p v-if="player && mode !== 'watch'">
+        {{ player.name }}<span class="handle">@{{ player.username }}</span>
+      </p>
+      <label v-else-if="mode !== 'watch'"
         >Player name<input
           :value="name"
           @input="

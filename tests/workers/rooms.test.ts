@@ -2,6 +2,7 @@ import { env, exports } from "cloudflare:workers";
 import {
   applyD1Migrations,
   evictDurableObject,
+  runDurableObjectAlarm,
   type D1Migration,
 } from "cloudflare:test";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -96,6 +97,21 @@ async function playing(arena: Arena | null = null) {
   });
   return { host, guest, state };
 }
+
+it("enforces room-wide idle expiry, including after a rematch", async () => {
+  const lobby = await create();
+  expect(lobby.room.code).toMatch(/^[A-Z]{3}$/);
+  expect(lobby.room.idleUntil! - Date.now()).toBeGreaterThan(19 * 60_000);
+  expect((await snapshot(lobby)).idleUntil).toBe(lobby.room.idleUntil);
+  const {host, state} = await playing();
+  expect(state.idleUntil! - Date.now()).toBeLessThanOrEqual(600_000);
+  await command(host, {type:"forfeit"});
+  const again = await command(host, {type:"play_again"});
+  expect(again.idleUntil! - Date.now()).toBeLessThanOrEqual(600_000);
+  expect(again.idleUntil! - Date.now()).toBeGreaterThan(590_000);
+  await env.DB.prepare("UPDATE rooms SET expires_at=? WHERE id=?").bind(Date.now(),state.id).run();
+  expect((await request("/rooms/"+state.code,"GET",undefined,host.token)).status).toBe(404);
+});
 
 beforeAll(async () => {
   await applyD1Migrations(env.DB, env.TEST_MIGRATIONS);
@@ -497,6 +513,27 @@ describe("Worker, room coordinator and D1", () => {
       .bind(state.id)
       .first<{ count: number }>();
     expect(events!.count).toBeGreaterThan(5);
+  });
+
+  it("disconnects an open player socket when its room expires", async () => {
+    const host = await create();
+    const path = "/rooms/" + host.room.code;
+    const response = await request(path + "/ticket", "POST", {}, host.token);
+    const { ticket } = await response.json<{ ticket: string }>();
+    const opened = await exports.default.fetch(
+      "https://game.test/api" + path + "/ws?ticket=" + ticket,
+      { headers: { upgrade: "websocket", origin: "https://game.test" } },
+    );
+    const socket = opened.webSocket!;
+    socket.accept();
+    const closed = new Promise<number>(resolve => {
+      socket.addEventListener("close", event => resolve(event.code));
+    });
+    await env.DB.prepare("UPDATE rooms SET expires_at=? WHERE id=?")
+      .bind(Date.now(), host.room.id).run();
+    await runDurableObjectAlarm(env.ROOMS.getByName(host.room.id));
+    expect(await closed).toBe(4001);
+    socket.close();
   });
 
   it("uses single-use WebSocket tickets", async () => {

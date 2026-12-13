@@ -1,0 +1,188 @@
+import { betterAuth } from "better-auth";
+import { Hono } from "hono";
+import { z } from "zod";
+import { playerNameSchema } from "@color-link/shared";
+import { assertSameOrigin, nameSchema, readJson } from "./lib/input";
+import { HttpError } from "./lib/errors";
+
+declare global {
+  interface Env {
+    BETTER_AUTH_SECRET?: string;
+    BETTER_AUTH_URL?: string;
+    GOOGLE_CLIENT_ID?: string;
+    GOOGLE_CLIENT_SECRET?: string;
+    RESEND_API_KEY?: string;
+    EMAIL_FROM?: string;
+  }
+}
+
+function options(env: Env) {
+  return {
+    email: !!(env.RESEND_API_KEY && env.EMAIL_FROM),
+    google: !!(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET),
+  };
+}
+
+async function send(env: Env, to: string, subject: string, url: string) {
+  const response = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: {
+      Authorization: "Bearer " + env.RESEND_API_KEY,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      from: env.EMAIL_FROM,
+      to: [to],
+      subject,
+      text:
+        subject +
+        " for The Color Game. Follow this link to continue:\n" +
+        url +
+        "\nIf you didn't request this, ignore this email.",
+    }),
+  });
+  if (!response.ok) throw new Error("Account email delivery failed.");
+}
+
+function auth(env: Env) {
+  const enabled = options(env);
+  return betterAuth({
+    appName: "The Color Game",
+    baseURL: env.BETTER_AUTH_URL!,
+    secret: env.BETTER_AUTH_SECRET!,
+    database: env.DB,
+    rateLimit: { enabled: true, storage: "database" },
+    socialProviders: {
+      ...(enabled.google && {
+        google: {
+          clientId: env.GOOGLE_CLIENT_ID!,
+          clientSecret: env.GOOGLE_CLIENT_SECRET!,
+        },
+      }),
+    },
+    emailAndPassword: {
+      enabled: enabled.email,
+      requireEmailVerification: true,
+      revokeSessionsOnPasswordReset: true,
+      sendResetPassword: ({ user, url }) =>
+        send(env, user.email, "Reset your password", url),
+    },
+    emailVerification: {
+      sendOnSignUp: true,
+      sendOnSignIn: true,
+      autoSignInAfterVerification: true,
+      sendVerificationEmail: ({ user, url }) =>
+        send(env, user.email, "Verify your email", url),
+    },
+  });
+}
+
+async function identity(env: Env, request: Request) {
+  if (
+    !env.BETTER_AUTH_SECRET ||
+    !env.BETTER_AUTH_URL ||
+    !request.headers.has("cookie")
+  )
+    return null;
+  return (
+    (await auth(env).api.getSession({ headers: request.headers }))?.user.id ??
+    null
+  );
+}
+
+function profile(env: Env, id: string) {
+  return env.DB.prepare("SELECT name,username FROM profiles WHERE userId=?")
+    .bind(id)
+    .first<{ name: string; username: string }>();
+}
+
+export async function playerIdentity(env: Env, request: Request) {
+  const id = await identity(env, request);
+  if (!id) {
+    const guest = nameSchema.safeParse(await readJson(request));
+    if (!guest.success)
+      throw new HttpError(
+        400,
+        "INVALID_NAME",
+        "Enter a name between 1 and 24 characters.",
+      );
+    return guest.data;
+  }
+  const player = await profile(env, id);
+  if (!player)
+    throw new HttpError(
+      403,
+      "PROFILE_REQUIRED",
+      "Finish setting up your profile first.",
+    );
+  return player;
+}
+
+export const accounts = new Hono<{ Bindings: Env }>();
+accounts.get("/profile", async (c) => {
+  let id: string | undefined;
+  if (
+    c.env.BETTER_AUTH_SECRET &&
+    c.env.BETTER_AUTH_URL &&
+    c.req.header("cookie")
+  ) {
+    const session = await auth(c.env).api.getSession({
+      headers: c.req.raw.headers,
+      returnHeaders: true,
+    });
+    for (const cookie of session.headers.getSetCookie())
+      c.header("set-cookie", cookie, { append: true });
+    id = session.response?.user.id;
+  }
+  return c.json({
+    methods:
+      c.env.BETTER_AUTH_SECRET && c.env.BETTER_AUTH_URL ? options(c.env) : null,
+    signedIn: !!id,
+    player: id ? await profile(c.env, id) : null,
+  });
+});
+accounts.post("/profile", async (c) => {
+  assertSameOrigin(c.req.raw);
+  const id = await identity(c.env, c.req.raw);
+  if (!id) return c.json({ message: "Sign in again." }, 401);
+  const parsed = z
+    .object({
+      name: playerNameSchema,
+      username: z
+        .string()
+        .trim()
+        .toLowerCase()
+        .regex(/^[a-z0-9_]{3,20}$/),
+      accepted: z.literal(true),
+    })
+    .safeParse(await readJson(c.req.raw));
+  if (!parsed.success)
+    return c.json(
+      { message: "Check your name, username and acceptance of the terms." },
+      400,
+    );
+  const { name, username } = parsed.data;
+  const result = await c.env.DB.prepare(
+    "INSERT INTO profiles(userId,name,username,termsVersion,acceptedAt) VALUES (?,?,?,?,?) ON CONFLICT DO NOTHING",
+  )
+    .bind(id, name, username, "2026-12-12", Date.now())
+    .run();
+  if (!result.meta.changes)
+    return c.json(
+      { message: "Username already taken or profile already set." },
+      409,
+    );
+  return c.json({ name, username });
+});
+accounts.on(["GET", "POST"], "/auth/*", async (c) => {
+  if (!c.env.BETTER_AUTH_SECRET || !c.env.BETTER_AUTH_URL)
+    return c.json({ message: "Accounts are unavailable." }, 503);
+  if (
+    ["/api/auth/sign-up/email", "/api/auth/sign-in/social"].includes(
+      c.req.path,
+    ) &&
+    c.req.header("x-accept-terms") !== "2026-12-12"
+  )
+    return c.json({ message: "Please accept the terms." }, 400);
+  return auth(c.env).handler(c.req.raw);
+});

@@ -6,7 +6,15 @@ export default defineConfig({
     cloudflareTest({
       wrangler: { configPath: "./wrangler.jsonc" },
       miniflare: {
-        bindings: { TEST_MIGRATIONS: await readD1Migrations("./migrations") },
+        bindings: {
+          BETTER_AUTH_URL: "https://game.test",
+          BETTER_AUTH_SECRET: "worker-test-only-7f8e301159b820bef8e90f7",
+          GOOGLE_CLIENT_ID: "test-google",
+          GOOGLE_CLIENT_SECRET: "test",
+          RESEND_API_KEY: "test",
+          EMAIL_FROM: "test@example.com",
+          TEST_MIGRATIONS: await readD1Migrations("./migrations"),
+        },
       },
     }),
   ],

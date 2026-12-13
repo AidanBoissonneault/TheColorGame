@@ -8,6 +8,7 @@ const props = withDefaults(
     counts?: Record<string, number>;
     disabled?: boolean;
     ids?: string[];
+    newColor?: string;
     dragToBoard?: boolean;
   }>(),
   { dragToBoard: false },
@@ -60,7 +61,7 @@ function beginDrag(color: string, event: PointerEvent) {
         'token-draggable': dragToBoard,
       }"
       :style="{ '--piece-color': color.color }"
-      :aria-label="`Color ${color.label}`"
+      :aria-label="`Color ${color.label}${color.id === newColor ? ', new color' : ''}`"
       :aria-pressed="modelValue === color.id"
       :data-color="color.id"
       :data-testid="`color-${color.id}`"
@@ -69,7 +70,8 @@ function beginDrag(color: string, event: PointerEvent) {
       @click="emit('update:modelValue', color.id)"
     >
       <span class="palette-chip" aria-hidden="true"></span>
-      <small v-if="color.id.length > 1">{{ color.label }}</small>
+      <span v-if="color.id === newColor" class="new-color" aria-hidden="true">+</span>
+      <small v-if="color.id.length > 1 && !counts">{{ color.label }}</small>
       <small v-if="counts">{{ 2 - (counts[color.id] ?? 0) }}</small>
     </button>
   </div>
@@ -82,6 +84,13 @@ function beginDrag(color: string, event: PointerEvent) {
 </template>
 
 <style scoped>
+.new-color {
+  position: absolute;
+  left: calc(50% + 12px);
+  top: 0;
+  color: var(--yellow);
+  pointer-events: none;
+}
 .palette-piece.token-draggable {
   touch-action: none;
   user-select: none;

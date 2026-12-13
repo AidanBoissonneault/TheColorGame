@@ -28,7 +28,7 @@ defineProps<{ page: LegalPage }>();
       <section>
         <h2>Information used to run a room</h2>
         <p>
-          You choose a guest nickname. The game does not require an account or
+          Guests choose a nickname. The game does not require an account or
           email address. Do not include your real name or sensitive personal
           information in nicknames or arena names.
         </p>
@@ -42,6 +42,30 @@ defineProps<{ page: LegalPage }>();
           Participants in a room can see its players, arenas, game activity,
           results and replay. Share room codes and links only with people you
           want to invite.
+        </p>
+      </section>
+      <section>
+        <h2>Optional accounts</h2>
+        <p>
+          To remember your name, we store your nickname, unique username,
+          email, acceptance of the terms and account identifiers. Everyone in
+          a room, including viewers, can see your nickname and username.
+          Short room codes are easy to guess. Keep personal details out of both names.
+        </p>
+        <p>
+          Email sign-up uses a password hash. Resend processes the account email
+          address and message contents to deliver verification and password
+          reset links. If you choose Google, we receive account
+          identifiers, email and available profile details, and may store
+          provider tokens. These services may process information outside
+          your country under their own privacy policies.
+        </p>
+        <p>
+          Better Auth uses an essential cookie and a server session in D1
+          that can include IP address and browser information. Account sessions
+          normally last seven days and can renew with use. Room expiry leaves
+          your account signed in. Sign out on shared devices. We retain your
+          profile while your account exists. Contact us below for deletion.
         </p>
       </section>
       <section>
@@ -89,9 +113,9 @@ defineProps<{ page: LegalPage }>();
       <section>
         <h2>How long information is kept</h2>
         <p>
-          Room access and session credentials expire seven days after the room
-          is created. A daily cleanup removes expired rooms and their associated
-          live D1 game records, normally by approximately day eight. Short-lived
+          Rooms close after 20 minutes of inactivity before the first game
+          starts and 10 minutes of inactivity thereafter. Daily cleanup
+          removes expired rooms and associated game records. Short-lived
           connection tickets and rate-limit records expire sooner.
         </p>
         <p>
@@ -125,6 +149,28 @@ defineProps<{ page: LegalPage }>();
           Use a nickname and do not submit sensitive personal information. The
           <a href="/privacy">privacy policy</a> explains what the game stores
           and shares.
+        </p>
+      </section>
+      <section>
+        <h2>Accounts and names</h2>
+        <p>
+          Play as a guest or create an account using an email address you control
+          or your Google account. By registering you agree to these terms and
+          acknowledge the privacy policy. We use Resend for verification
+          and password recovery. Keep credentials and email links private
+          and contact us if someone else uses your account.
+        </p>
+        <p>
+          Choose a nickname and a unique username suitable for display to
+          other players and spectators. Do not impersonate others. We may
+          restrict accounts that violate these rules. Email us to request
+          account deletion. Existing game records expire separately.
+        </p>
+        <p>
+          Rooms close for everyone after 20 minutes without player activity,
+          or 10 minutes once a game has started, including between games.
+          Watching or reconnecting does not extend this time. Closing a
+          room leaves your account signed in.
         </p>
       </section>
       <section>

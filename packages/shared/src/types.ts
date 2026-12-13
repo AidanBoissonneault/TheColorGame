@@ -13,6 +13,7 @@ export interface Arena {
   pieces: Piece[];
 }
 export interface Player {
+  username?: string;
   id: string;
   name: string;
   seat: number;
@@ -40,6 +41,8 @@ export type Phase =
   | "recovery"
   | "finished";
 export interface RoomState {
+  idleUntil?: number;
+  hasPlayed?: boolean;
   id: string;
   code: string;
   hostId: string;

@@ -24,11 +24,21 @@ import { insertRoomStatement, loadRoom } from "../repositories/rooms";
 import { sessionStatement } from "../repositories/sessions";
 import { consumeTicket } from "../repositories/tickets";
 
+export function markActivity(room: RoomState, now: number) {
+  room.hasPlayed = !!room.hasPlayed || room.phase !== "lobby";
+  room.idleUntil = now + (room.hasPlayed ? 10 : 20) * 60_000;
+}
+
+function wakeAt(room: RoomState) {
+  return Math.min(room.deadline ?? Infinity, room.idleUntil!);
+}
+
 export class RoomDurableObject extends DurableObject<Env> {
   private pending: Promise<unknown> = Promise.resolve();
   // Shared by all sockets belonging to the same player, before the D1 queue.
   private socketBudgets = new Map<string, { start: number; count: number }>();
   private lastBudgetCleanup = 0;
+  private lastInput = 0;
 
   private allowSocketMessage(playerId: string, now: number): boolean {
     if (now - this.lastBudgetCleanup >= 60_000) {
@@ -127,6 +137,8 @@ export class RoomDurableObject extends DurableObject<Env> {
         Date.now(),
         randomInt,
       );
+      next.hasPlayed = room.hasPlayed || room.phase !== "lobby";
+      markActivity(next, Date.now());
       // Arm before commit: a crash after persistence still leaves a wake-up.
       // If commit fails, the alarm simply reloads the previous D1 state.
       await this.prepareDeadline(room, next);
@@ -145,18 +157,20 @@ export class RoomDurableObject extends DurableObject<Env> {
   }
 
   private async initialize(input: unknown): Promise<Response> {
-    const data = input as { id: string; code: string; name: string };
+    const data = input as { id: string; code: string; name: string; username?: string };
     const now = Date.now();
     const token = sessionToken();
     const player: Player = {
       id: crypto.randomUUID(),
       name: data.name,
+      username: data.username,
       seat: 0,
       ready: false,
       eliminated: false,
     };
     const room = createRoomState(data.id, data.code, player);
-    await this.ctx.storage.put("roomId", room.id);
+    markActivity(room, now);
+    await this.schedule(room);
     await this.env.DB.batch([
       this.env.DB.prepare(
         "INSERT INTO players(id,name,created_at) VALUES (?,?,?)",
@@ -191,7 +205,7 @@ export class RoomDurableObject extends DurableObject<Env> {
         "ROOM_FULL",
         `This room is full (${MAX_PLAYERS} active players).`,
       );
-    const data = input as { name: string };
+    const data = input as { name: string; username?: string };
     const now = Date.now();
     const token = sessionToken();
     const seat =
@@ -199,6 +213,7 @@ export class RoomDurableObject extends DurableObject<Env> {
     const player: Player = {
       id: crypto.randomUUID(),
       name: data.name,
+      username: data.username,
       seat,
       ready: false,
       eliminated: false,
@@ -209,6 +224,7 @@ export class RoomDurableObject extends DurableObject<Env> {
       players: [...room.players, player],
       revision: room.revision + 1,
     };
+    markActivity(next, now);
     await commitMutation(
       this.env.DB,
       room,
@@ -233,6 +249,7 @@ export class RoomDurableObject extends DurableObject<Env> {
         ),
       ],
     );
+    await this.reconcileDeadline(next);
     this.broadcast(next);
     return Response.json(
       { room: next, playerId: player.id, token },
@@ -291,9 +308,7 @@ export class RoomDurableObject extends DurableObject<Env> {
 
   private async schedule(room: RoomState): Promise<void> {
     await this.ctx.storage.put("roomId", room.id);
-    if (room.deadline === null) await this.ctx.storage.deleteAlarm();
-    else
-      await this.ctx.storage.setAlarm(Math.max(room.deadline, Date.now() + 1));
+    await this.ctx.storage.setAlarm(Math.max(wakeAt(room), Date.now() + 1));
   }
 
   private async prepareDeadline(
@@ -303,9 +318,8 @@ export class RoomDurableObject extends DurableObject<Env> {
     await this.ctx.storage.put("roomId", next.id);
     // Keep the old alarm armed until persistence succeeds when the next state
     // clears its deadline. Failed D1 writes must not disable a running timer.
-    const deadline = next.deadline ?? before.deadline;
-    if (deadline !== null)
-      await this.ctx.storage.setAlarm(Math.max(deadline, Date.now() + 1));
+    const deadline = Math.min(wakeAt(before), wakeAt(next));
+    await this.ctx.storage.setAlarm(Math.max(deadline, Date.now() + 1));
   }
 
   private async reconcileDeadline(room: RoomState): Promise<void> {
@@ -352,7 +366,10 @@ export class RoomDurableObject extends DurableObject<Env> {
         );
         await this.schedule(room);
       } catch (error) {
-        if (error instanceof HttpError && error.status === 404) return;
+        if (error instanceof HttpError && error.status === 404) {
+          for (const peer of this.ctx.getWebSockets()) peer.close(4001, "Room expired");
+          return;
+        }
         throw error;
       }
     });
@@ -376,6 +393,20 @@ export class RoomDurableObject extends DurableObject<Env> {
     if (attachment.viewer) return;
     await this.serialized(async () => {
       try {
+        // Editing an arena or drawing a proof may take longer than the idle window.
+        // Only explicit player input extends access. Reconnects and pings never do.
+        if (message === "activity") {
+          const now = Date.now();
+          if (now - this.lastInput < 15_000) return;
+          const room = await loadRoom(this.env.DB, attachment.roomId);
+          if (!room.players.some(p => p.id === attachment.playerId && !p.eliminated)) return;
+          markActivity(room, now);
+          await this.env.DB.prepare("UPDATE rooms SET expires_at=? WHERE id=? AND expires_at>?")
+            .bind(room.idleUntil, room.id, now).run();
+          this.lastInput = now;
+          // The earlier alarm reloads expires_at before deciding whether to close.
+          return;
+        }
         const parsed = previewSchema.safeParse(JSON.parse(message));
         if (!parsed.success) return;
         const room = await loadRoom(this.env.DB, attachment.roomId);

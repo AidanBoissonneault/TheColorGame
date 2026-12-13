@@ -1,5 +1,5 @@
 import type { RoomState, Piece, Proof } from "@color-link/shared";
-import { createTicket, loadRoom, type Session } from "./api";
+import { ApiError, createTicket, loadRoom, type Session } from "./api";
 
 export interface LivePreview {
   type: "preview";
@@ -17,6 +17,7 @@ export function connectRoom(
   onRoom: (room: RoomState) => void,
   onStatus: (status: string) => void,
   onPreview: (preview: LivePreview | null) => void = () => {},
+  onExpired: () => void = () => {},
 ): () => void {
   let socket: WebSocket | undefined;
   let stopped = false;
@@ -78,16 +79,41 @@ export function connectRoom(
       socket.onerror = () => {
         socket?.close();
       };
-      socket.onclose = () => {
+      socket.onclose = (event) => {
+        if (stopped) return;
+        if (event.code === 4001) return onExpired();
         onPreview(null);
         reconnect();
       };
-    } catch {
+    } catch (error) {
+      if (
+        !stopped &&
+        error instanceof ApiError &&
+        [401, 403, 404].includes(error.status)
+      )
+        return onExpired();
       reconnect();
     }
   }
+  let lastInput = 0;
+  function activity(event: Event) {
+    if (
+      !event.isTrusted ||
+      socket?.readyState !== WebSocket.OPEN ||
+      Date.now() - lastInput < 15_000
+    )
+      return;
+    lastInput = Date.now();
+    socket.send("activity");
+  }
+  if (!session.viewer) {
+    window.addEventListener("pointerdown", activity);
+    window.addEventListener("keydown", activity);
+  }
   void connect();
   return () => {
+    window.removeEventListener("pointerdown", activity);
+    window.removeEventListener("keydown", activity);
     stopped = true;
     sendPreview = undefined;
     clearTimeout(retry);

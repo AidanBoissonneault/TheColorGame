@@ -12,8 +12,8 @@ describe("HTTP input boundaries", () => {
   });
 
   it("accepts a case-insensitive room code and rejects confusing characters", () => {
-    expect(codeSchema.parse("abc234")).toBe("ABC234");
-    expect(codeSchema.safeParse("O0I1AA").success).toBe(false);
+    expect(codeSchema.parse("abc")).toBe("ABC");
+    expect(codeSchema.safeParse("A2B").success).toBe(false);
   });
 
   it("requires JSON and rejects malformed or oversized request bodies", async () => {

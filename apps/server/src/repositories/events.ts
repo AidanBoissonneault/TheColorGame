@@ -163,13 +163,14 @@ export async function commitMutation(
     ...extra,
     db
       .prepare(
-        "UPDATE rooms SET host_id=?,revision=?,phase=?,state_json=? WHERE id=? AND revision=?",
+        "UPDATE rooms SET host_id=?,revision=?,phase=?,state_json=?,expires_at=? WHERE id=? AND revision=?",
       )
       .bind(
         after.hostId,
         after.revision,
         after.phase,
         JSON.stringify(after),
+        after.idleUntil,
         before.id,
         before.revision,
       ),

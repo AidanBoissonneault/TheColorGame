@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ErrorBanner from "./components/ui/ErrorBanner.vue";
 import { onMounted } from "vue";
 import { useRoom } from "./composables/useRoom";
 import ViewerView from "./views/ViewerView.vue";
@@ -79,21 +80,7 @@ function clearScreenSnapshot(element: Element) {
     <RoomBottomDock v-if="room && !session?.viewer" />
     <RoomTopBar v-if="room && !session?.viewer" />
     <main :class="{ 'room-main': !!room }" :aria-busy="busy">
-      <div
-        v-if="error"
-        class="error-banner"
-        role="alert"
-        data-testid="server-error"
-      >
-        {{ error
-        }}<button
-          class="button quiet"
-          aria-label="Dismiss error"
-          @click="error = ''"
-        >
-          ×
-        </button>
-      </div>
+      <ErrorBanner v-model="error" data-testid="server-error" />
       <Transition
         name="screen"
         mode="out-in"

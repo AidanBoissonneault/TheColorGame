@@ -519,10 +519,22 @@ main {
   line-height: 1.5;
 }
 .error-banner {
+  position: fixed;
+  z-index: 1000;
+  top: calc(env(safe-area-inset-top, 0px) + 10px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(460px, 94vw);
+  overflow-wrap: anywhere;
+  box-shadow: 0 4px 14px #0005;
+  pointer-events: none;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 24px;
+  gap: 10px;
+}
+.error-banner button {
+  pointer-events: auto;
 }
 .submission-list {
   list-style: none;
@@ -1180,9 +1192,6 @@ main {
   .proof-action-dock {
     gap: 5px;
   }
-  .proof-tools {
-    margin: 0;
-  }
   .proof-primary-actions {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -1193,8 +1202,7 @@ main {
     font-size: 0.68rem;
   }
   .phase-dock-content .button,
-  .phase-dock-content .token-picker-toggle,
-  .proof-tools button {
+  .phase-dock-content .token-picker-toggle {
     min-height: 44px;
   }
   .lobby-screen > .panel:nth-child(2) .player-list {
@@ -1254,7 +1262,7 @@ main {
 @media (max-height: 500px) and (min-width: 701px) and (pointer: coarse) {
   .phase-action-dock:has(.proof-action-dock) {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 140px;
+    grid-template-columns: minmax(0, 1fr);
     gap: 8px;
     align-items: start;
   }
@@ -1301,4 +1309,13 @@ main {
   .arena-editor-actions .button {
     white-space: nowrap;
   }
+}
+
+.handle {
+  display: block;
+  color: #dededead;
+  font-size: 0.78rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  text-transform: none;
 }

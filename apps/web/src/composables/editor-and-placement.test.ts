@@ -152,20 +152,43 @@ describe("proof drafts", () => {
     const state = game();
     state.pieces = [{ x: 0, y: 0, color: "A" }];
     const proof = useProof(ref(state));
-    proof.click({ x: 1, y: 0 });
+    proof.beginPathStroke({ x: 1, y: 0 });
     expect(proof.error.value).toContain("Start");
     proof.click({ x: 0, y: 0 });
-    proof.click({ x: 1, y: 1 });
+    proof.beginPathStroke({ x: 0, y: 0 });
+    proof.movePathStroke({ x: 1, y: 1 });
     expect(proof.error.value).toContain("neighboring");
     expect(proof.draft.value.paths[0]?.cells).toHaveLength(1);
+  });
+  it("resumes a trail without placing or changing the selected partner", () => {
+    const state = game();
+    state.pieces = [
+      { x: 0, y: 0, color: "A" },
+      { x: 0, y: 1, color: "B" },
+    ];
+    const proof = useProof(ref(state));
+    proof.color.value = "B";
+    proof.beginPathStroke({ x: 0, y: 0 });
+    proof.movePathStroke({ x: 1, y: 0 });
+    proof.movePathStroke({ x: 2, y: 0 });
+    proof.endPathStroke();
+    proof.click({ x: 1, y: 0 });
+    expect(proof.draft.value.paths[0]?.cells).toHaveLength(2);
+    proof.dropPartner("B", { x: 1, y: 0 });
+    expect(proof.draft.value.partners).toHaveLength(0);
+    proof.click({ x: 5, y: 1 });
+    expect(proof.draft.value.partners).toEqual([{ x: 5, y: 1, color: "B" }]);
+    proof.beginPathStroke({ x: 5, y: 1 });
+    proof.movePathStroke({ x: 4, y: 1 });
+    proof.endPathStroke();
+    proof.click({ x: 5, y: 1 });
+    expect(proof.draft.value.partners).toHaveLength(1);
   });
   it("places a missing partner then validates a six-cell proof", () => {
     const state = game();
     state.pieces = [{ x: 0, y: 0, color: "A" }];
     const proof = useProof(ref(state));
-    proof.mode.value = "partner";
     proof.click({ x: 5, y: 0 });
-    proof.mode.value = "path";
     for (let x = 0; x < 6; x++) proof.click({ x, y: 0 });
     expect(proof.validate()).toBe(true);
   });
@@ -205,6 +228,30 @@ describe("proof drafts", () => {
       { x: 7, y: 8 },
     ]);
     expect(proof.dirty.value).toBe(false);
+  });
+  it("resumes a path by color, rolls back cancellation and snaps on release", () => {
+    const state = game();
+    state.pieces = [
+      { x: 0, y: 0, color: "A" },
+      { x: 5, y: 0, color: "A" },
+      { x: 0, y: 1, color: "B" },
+    ];
+    const proof = useProof(ref(state));
+    const row = (x: number) => ({ x, y: 0 });
+    proof.beginPathStroke(row(0));
+    for (const x of [1, 2, 3]) proof.movePathStroke(row(x));
+    proof.endPathStroke();
+    proof.color.value = "B";
+    proof.beginPathStroke(row(1));
+    expect(proof.color.value).toBe("B");
+    expect(proof.draft.value.paths[0]?.cells).toHaveLength(2);
+    proof.cancelPathStroke();
+    expect(proof.draft.value.paths[0]?.cells).toHaveLength(4);
+    proof.beginPathStroke(row(3));
+    proof.movePathStroke(row(4));
+    expect(proof.draft.value.paths[0]?.cells).toHaveLength(5);
+    proof.endPathStroke();
+    expect(proof.draft.value.paths[0]?.cells).toEqual([0, 1, 2, 3, 4, 5].map(row));
   });
   it("removes a whole crossed path and blocks another color endpoint", () => {
     const state = game();

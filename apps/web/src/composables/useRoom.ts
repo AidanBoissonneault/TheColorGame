@@ -61,6 +61,10 @@ function attach(response: api.SessionResponse) {
       )
         preview.value = value;
     },
+    () => {
+      useRoom().leave();
+      error.value = "Room expired. Create or join another room.";
+    },
   );
 }
 async function run(task: () => Promise<void>): Promise<boolean> {

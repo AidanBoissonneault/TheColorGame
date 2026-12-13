@@ -12,7 +12,7 @@ export const roomCodeSchema = z
   .string()
   .trim()
   .toUpperCase()
-  .regex(/^[A-HJ-NP-Z2-9]{6}$/, "Enter a six-character room code.");
+  .regex(/^[A-Z]{3}$/, "Enter a three-letter room code.");
 export const cellSchema = z
   .object({
     x: z

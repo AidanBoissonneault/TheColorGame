@@ -39,7 +39,7 @@ export async function loadRoom(db: D1Database, id: string): Promise<RoomState> {
       "ROOM_NOT_FOUND",
       "That room could not be found or has expired.",
     );
-  return JSON.parse(record.state_json) as RoomState;
+  return { ...JSON.parse(record.state_json), idleUntil: record.expires_at };
 }
 
 export function insertRoomStatement(
@@ -59,6 +59,6 @@ export function insertRoomStatement(
       room.phase,
       JSON.stringify(room),
       now,
-      now + 7 * 24 * 60 * 60 * 1000,
+      room.idleUntil,
     );
 }
