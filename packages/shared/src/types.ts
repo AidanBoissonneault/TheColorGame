@@ -12,14 +12,8 @@ export interface Arena {
   cells: Cell[];
   pieces: Piece[];
 }
-export interface Player {
-  username?: string;
-  id: string;
-  name: string;
-  seat: number;
-  ready: boolean;
-  eliminated: boolean;
-}
+import type { Player } from "@byaidan/platform/contracts";
+export type { Player };
 export interface ProofPath {
   color: string;
   cells: Cell[];
@@ -41,6 +35,7 @@ export type Phase =
   | "recovery"
   | "finished";
 export interface RoomState {
+  gameId?: "color";
   idleUntil?: number;
   hasPlayed?: boolean;
   id: string;

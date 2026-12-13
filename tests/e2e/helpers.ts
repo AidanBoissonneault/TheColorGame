@@ -45,7 +45,7 @@ export async function forfeitAndConfirm(page: Page) {
 }
 export async function session(page: Page): Promise<DeviceSession> {
   return page.evaluate(() =>
-    JSON.parse(localStorage.getItem("color-link.session.v1")!),
+    JSON.parse(localStorage.getItem("games.v1.color." + localStorage.getItem("games.v1.color.last"))!),
   );
 }
 
@@ -272,12 +272,12 @@ export async function devices(
   const guestContext = await browser.newContext(contextOptions(mobile));
   const host = await hostContext.newPage();
   const guest = await guestContext.newPage();
-  await host.goto("/");
+  await host.goto("/color");
   await host.getByTestId("create-name").fill("Ada");
   await host.getByTestId("create-room").click();
   await expect(host.getByTestId("room-code")).toBeVisible();
   const code = (await host.getByTestId("room-code").textContent())!;
-  await guest.goto("/");
+  await guest.goto("/color");
   await guest.getByTestId("join-tab").click();
   await guest.getByTestId("join-name").fill("Lin");
   await guest.getByTestId("join-code").fill(code);
@@ -317,7 +317,7 @@ export async function joinedPlayer(
 ) {
   const context = await browser.newContext(contextOptions(mobile));
   const page = await context.newPage();
-  await page.goto("/");
+  await page.goto("/color");
   await page.getByTestId("join-tab").click();
   await page.getByTestId("join-name").fill(name);
   await page.getByTestId("join-code").fill(code);

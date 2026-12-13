@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ByAidan from "../components/ui/ByAidan.vue";
 import AccountMenu from "../components/ui/AccountMenu.vue";
 import { ref } from "vue";
 import { useRoom } from "../composables/useRoom";
@@ -54,7 +55,7 @@ function selectTab(next: MenuTab) {
     <AccountMenu v-model="player" />
     <h1 class="menu-title">
       <span class="title-the">The</span> <span class="title-color">Color</span
-      >{{ " " }} <span class="title-game">Game</span> <small>ByAidan</small>
+      >{{ " " }} <span class="title-game">Game</span> <small><ByAidan /></small>
     </h1>
     <div class="menu-layout">
       <section class="menu-card">

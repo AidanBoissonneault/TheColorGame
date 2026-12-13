@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "color-vision",
+  "name": "byaidan-games-dev",
   "account_id": "2827cfee47c57fa386112e2bfcc22c90",
   "main": "apps/server/src/index.ts",
   "compatibility_date": "2026-12-09",
@@ -14,9 +14,8 @@
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "color-vision-development",
-      // wrangler dev and test scripts use a local emulator; no remote binding.
-      "database_id": "a610e59c-d480-4f30-8eed-fbab80baf661",
+      "database_name": "games-development",
+      "database_id": "7334ba02-14f7-40a1-8858-965b8b313d48",
       "migrations_dir": "migrations",
     },
   ],
@@ -28,15 +27,16 @@
   "triggers": { "crons": ["17 4 * * *"] },
   "env": {
     "production": {
-      "name": "thecolorgame",
+      "name": "byaidan-games",
+      "vars": { "BETTER_AUTH_URL": "https://games.byaidan.com" },
       "routes": [
-        { "pattern": "thecolorgame.byaidan.com", "custom_domain": true },
+        { "pattern": "games.byaidan.com", "custom_domain": true },
       ],
       "d1_databases": [
         {
           "binding": "DB",
-          "database_name": "color-vision-production",
-          "database_id": "16d6e768-f1ad-4e85-9f62-64246d67cfe9",
+          "database_name": "games-production",
+          // Owner pins the new D1 database_id before migration and release.
           "migrations_dir": "migrations",
         },
       ],

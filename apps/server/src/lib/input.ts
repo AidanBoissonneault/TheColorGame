@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { playerNameSchema, roomCodeSchema } from "@color-link/shared";
+import { playerNameSchema, roomCodeSchema } from "@byaidan/platform/contracts";
 import { HttpError } from "./errors";
 
 export const nameSchema = z.object({ name: playerNameSchema }).strict();

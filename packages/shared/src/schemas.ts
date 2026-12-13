@@ -3,16 +3,7 @@ import { MAX_BOARD_SIZE, MIN_ROOM_BOARD_SIZE, MAX_RECOVERY_REMOVALS } from "./co
 import { clockIds } from "./clocks";
 import { COLOR_IDS, COLOR_ID_SET } from "./palette";
 
-export const playerNameSchema = z
-  .string()
-  .trim()
-  .min(1, "Enter your name.")
-  .max(24, "Use at most 24 characters.");
-export const roomCodeSchema = z
-  .string()
-  .trim()
-  .toUpperCase()
-  .regex(/^[A-Z]{3}$/, "Enter a three-letter room code.");
+export { playerNameSchema, roomCodeSchema } from "@byaidan/platform/contracts";
 export const cellSchema = z
   .object({
     x: z

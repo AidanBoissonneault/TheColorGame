@@ -1,7 +1,7 @@
 import { betterAuth } from "better-auth";
 import { Hono } from "hono";
 import { z } from "zod";
-import { playerNameSchema } from "@color-link/shared";
+import { playerNameSchema, termsVersion } from "@byaidan/platform/contracts";
 import { assertSameOrigin, nameSchema, readJson } from "./lib/input";
 import { HttpError } from "./lib/errors";
 
@@ -36,7 +36,7 @@ async function send(env: Env, to: string, subject: string, url: string) {
       subject,
       text:
         subject +
-        " for The Color Game. Follow this link to continue:\n" +
+        " for Games ByAidan. Follow this link to continue:\n" +
         url +
         "\nIf you didn't request this, ignore this email.",
     }),
@@ -47,7 +47,7 @@ async function send(env: Env, to: string, subject: string, url: string) {
 function auth(env: Env) {
   const enabled = options(env);
   return betterAuth({
-    appName: "The Color Game",
+    appName: "Games ByAidan",
     baseURL: env.BETTER_AUTH_URL!,
     secret: env.BETTER_AUTH_SECRET!,
     database: env.DB,
@@ -115,7 +115,7 @@ export async function playerIdentity(env: Env, request: Request) {
       "PROFILE_REQUIRED",
       "Finish setting up your profile first.",
     );
-  return player;
+  return { ...player, userId: id };
 }
 
 export const accounts = new Hono<{ Bindings: Env }>();
@@ -165,7 +165,7 @@ accounts.post("/profile", async (c) => {
   const result = await c.env.DB.prepare(
     "INSERT INTO profiles(userId,name,username,termsVersion,acceptedAt) VALUES (?,?,?,?,?) ON CONFLICT DO NOTHING",
   )
-    .bind(id, name, username, "2026-12-12", Date.now())
+    .bind(id, name, username, termsVersion, Date.now())
     .run();
   if (!result.meta.changes)
     return c.json(
@@ -181,7 +181,7 @@ accounts.on(["GET", "POST"], "/auth/*", async (c) => {
     ["/api/auth/sign-up/email", "/api/auth/sign-in/social"].includes(
       c.req.path,
     ) &&
-    c.req.header("x-accept-terms") !== "2026-12-12"
+    c.req.header("x-accept-terms") !== termsVersion
   )
     return c.json({ message: "Please accept the terms." }, 400);
   return auth(c.env).handler(c.req.raw);

@@ -1,6 +1,8 @@
 <script setup lang="ts">
+import ByAidan from "./components/ui/ByAidan.vue";
 import ErrorBanner from "./components/ui/ErrorBanner.vue";
-import { onMounted } from "vue";
+import { PALETTE } from "@color-link/shared";
+import { computed, onMounted } from "vue";
 import { useRoom } from "./composables/useRoom";
 import ViewerView from "./views/ViewerView.vue";
 import HomeView from "./views/HomeView.vue";
@@ -9,15 +11,18 @@ import ArenaView from "./views/ArenaView.vue";
 import OrderView from "./views/OrderView.vue";
 import GameView from "./views/GameView.vue";
 import ResultsView from "./views/ResultsView.vue";
-import LegalView from "./views/LegalView.vue";
-import { getLegalPage } from "./services/legal";
 import RoomTopBar from "./components/room/RoomTopBar.vue";
 import RoomBottomDock from "./components/room/RoomBottomDock.vue";
 import AmbientBackground from "./components/ui/AmbientBackground.vue";
 const { room, session, busy, error, connection, restore } = useRoom();
-const legalPage = getLegalPage(location.pathname);
+const currentColor = computed(() => {
+  const player = room.value?.players.find(
+    (player) => player.id === room.value?.currentPlayerId,
+  );
+  return player ? PALETTE[player.seat % PALETTE.length]?.color : undefined;
+});
 onMounted(() => {
-  if (!legalPage) void restore();
+  void restore();
 });
 let departingScreen: HTMLElement | null = null;
 function captureScreen(element: Element) {
@@ -52,7 +57,7 @@ function clearScreenSnapshot(element: Element) {
 }
 </script>
 <template>
-  <AmbientBackground />
+  <AmbientBackground :current-color="currentColor" />
   <div
     class="app-shell"
     :class="{
@@ -63,7 +68,7 @@ function clearScreenSnapshot(element: Element) {
   >
     <header v-if="room" class="site-header">
       <a class="wordmark" href="/" aria-label="The Color Game ByAidan home"
-        >The Color Game <small>ByAidan</small></a
+        >The Color Game <small><ByAidan /></small></a
       >
       <div class="header-meta">
         <span class="header-room"
@@ -87,8 +92,7 @@ function clearScreenSnapshot(element: Element) {
         @before-leave="captureScreen"
         @after-leave="clearScreenSnapshot"
         @leave-cancelled="clearScreenSnapshot"
-        ><LegalView v-if="legalPage" :page="legalPage" />
-        <HomeView v-else-if="!room" />
+        ><HomeView v-if="!room" />
         <ViewerView v-else-if="session?.viewer" />
         <LobbyView v-else-if="room.phase === 'lobby'" />
         <ArenaView v-else-if="room.phase === 'arena_submission'" />
@@ -98,7 +102,7 @@ function clearScreenSnapshot(element: Element) {
       /></Transition>
     </main>
     <nav v-if="!room" class="legal-links" aria-label="Legal">
-      <a href="/privacy">Privacy</a><a href="/terms">Terms</a>
+      <a href="/">All games</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a>
     </nav>
   </div>
 </template>

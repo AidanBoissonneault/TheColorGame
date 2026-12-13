@@ -20,7 +20,7 @@ test("online host changes the clock for everyone", async ({ browser }) => {
 for (const width of [320, 1280]) {
   test("solo bullet clock at " + width, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
-    await page.goto("/");
+    await page.goto("/color");
     await page.locator("#local-tab").click();
     await page.getByText("Echo", { exact: true }).click();
     await page.getByTestId("clock-bullet").click();

@@ -20,6 +20,7 @@ import { useRoom } from "../../composables/useRoom";
 const props = withDefaults(
   defineProps<{
     arena: Arena;
+    thumbnail?: boolean;
     pieces?: Piece[];
     selected?: Cell[];
     paths?: { color: string; cells: Cell[] }[];
@@ -62,7 +63,7 @@ const scrollBox = ref<HTMLElement>();
 const cellSize = ref(32);
 const corner = ref(false);
 try {
-  corner.value = localStorage.getItem("color-link.corner-view") === "true";
+  corner.value = props.thumbnail || localStorage.getItem("color-link.corner-view") === "true";
 } catch {
   /* Viewing still works without storage. */
 }
@@ -358,6 +359,7 @@ onMounted(async () => {
     resizeObserver.observe(scrollBox.value);
   }
   window.addEventListener("resize", scheduleFit);
+  if (props.thumbnail) return;
   window.addEventListener(TOKEN_DRAG_START_EVENT, beginTokenDrag);
   window.addEventListener("pointermove", moveTokenDrag);
   window.addEventListener("pointerup", endTokenDrag);
@@ -388,7 +390,7 @@ watch(
 
 <template>
   <div class="board-container">
-    <div class="board-toolbar" :class="{ 'toolbar-moved': inMobileOptions }">
+    <div v-if="!thumbnail" class="board-toolbar" :class="{ 'toolbar-moved': inMobileOptions }">
       <span class="muted">{{ arena.cells.length }} tiles</span><ForfeitControl v-if="room && !session?.viewer && room.phase !== 'finished' && room.phase !== 'lobby'" />
       ><Teleport to="#topbar-view" :disabled="!inMobileOptions"
         ><button
@@ -429,7 +431,8 @@ watch(
           aria-label="Arena board"
           data-testid="game-board-grid"
         >
-          <button
+          <component
+            :is="thumbnail ? 'span' : 'button'"
             v-for="cell in cells"
             :key="key(cell)"
             type="button"
@@ -487,7 +490,7 @@ watch(
               aria-hidden="true"
               >·</span
             >
-          </button>
+          </component>
         </div>
         <svg
           class="path-overlay"

@@ -1,17 +1,12 @@
 import { DurableObject } from "cloudflare:workers";
 import {
-  applyCommand,
-  commandSchema,
-  createRoomState,
-  expireTurn,
-  MAX_PLAYERS,
-  previewSchema,
-  isCellOnBoard,
-  validateProofDraft,
-  type Player,
-  type RoomState,
-} from "@color-link/shared";
-import { hash, randomInt, sessionToken } from "../lib/crypto";
+  rules,
+  adapter,
+  project,
+  type PlatformRoom as RoomState,
+} from "../games/registry";
+import type { Player, GameId } from "@byaidan/platform/contracts";
+import { hash, sessionToken } from "../lib/crypto";
 import { errorResponse, HttpError } from "../lib/errors";
 import { readJson } from "../lib/input";
 import {
@@ -91,7 +86,7 @@ export class RoomDurableObject extends DurableObject<Env> {
       request.headers.get("x-viewer") === "1"
     ) {
       await this.schedule(room);
-      return Response.json({ room });
+      return Response.json({ room: project(room, null) });
     }
     const actorId = request.headers.get("x-player-id");
     if (!actorId || !room.players.some((player) => player.id === actorId)) {
@@ -103,10 +98,10 @@ export class RoomDurableObject extends DurableObject<Env> {
     }
     if (url.pathname === "/snapshot") {
       await this.schedule(room);
-      return Response.json({ room });
+      return Response.json({ room: project(room, actorId) });
     }
     if (url.pathname === "/command") {
-      const parsed = commandSchema.safeParse(await readJson(request));
+      const parsed = adapter(room).parse(await readJson(request));
       if (!parsed.success)
         throw new HttpError(
           400,
@@ -122,7 +117,7 @@ export class RoomDurableObject extends DurableObject<Env> {
         actorId,
         fingerprint,
       );
-      if (receipt) return Response.json({ room: receipt });
+      if (receipt) return Response.json({ room: project(receipt, actorId) });
       if (command.expectedRevision !== room.revision) {
         throw new HttpError(
           409,
@@ -130,13 +125,7 @@ export class RoomDurableObject extends DurableObject<Env> {
           "The room changed. Refresh your state and try again.",
         );
       }
-      const next = applyCommand(
-        room,
-        actorId,
-        command.action,
-        Date.now(),
-        randomInt,
-      );
+      const next = parsed.run(room, actorId, Date.now());
       next.hasPlayed = room.hasPlayed || room.phase !== "lobby";
       markActivity(next, Date.now());
       // Arm before commit: a crash after persistence still leaves a wake-up.
@@ -151,13 +140,20 @@ export class RoomDurableObject extends DurableObject<Env> {
       });
       await this.reconcileDeadline(next);
       this.broadcast(next);
-      return Response.json({ room: next });
+      return Response.json({ room: project(next, actorId) });
     }
     throw new HttpError(404, "NOT_FOUND", "Unknown room operation.");
   }
 
   private async initialize(input: unknown): Promise<Response> {
-    const data = input as { id: string; code: string; name: string; username?: string };
+    const data = input as {
+      id: string;
+      code: string;
+      game: GameId;
+      name: string;
+      username?: string;
+      userId?: string;
+    };
     const now = Date.now();
     const token = sessionToken();
     const player: Player = {
@@ -168,13 +164,13 @@ export class RoomDurableObject extends DurableObject<Env> {
       ready: false,
       eliminated: false,
     };
-    const room = createRoomState(data.id, data.code, player);
+    const room = rules[data.game].create(data.id, data.code, player);
     markActivity(room, now);
     await this.schedule(room);
     await this.env.DB.batch([
       this.env.DB.prepare(
-        "INSERT INTO players(id,name,created_at) VALUES (?,?,?)",
-      ).bind(player.id, player.name, now),
+        "INSERT INTO players(id,name,created_at,user_id) VALUES (?,?,?,?)",
+      ).bind(player.id, player.name, now, data.userId ?? null),
       insertRoomStatement(this.env.DB, room, now),
       sessionStatement(this.env.DB, room.id, player.id, await hash(token), now),
       ...eventStatements(this.env.DB, room, {
@@ -186,7 +182,10 @@ export class RoomDurableObject extends DurableObject<Env> {
       }),
       ...projectionStatements(this.env.DB, room),
     ]);
-    return Response.json({ room, playerId: player.id, token }, { status: 201 });
+    return Response.json(
+      { room: project(room, player.id), playerId: player.id, token },
+      { status: 201 },
+    );
   }
 
   private async join(room: RoomState, input: unknown): Promise<Response> {
@@ -199,13 +198,14 @@ export class RoomDurableObject extends DurableObject<Env> {
     const activePlayers = room.players.filter(
       (candidate) => !candidate.eliminated,
     );
-    if (activePlayers.length >= MAX_PLAYERS)
+    const capacity = adapter(room).maxPlayers;
+    if (activePlayers.length >= capacity)
       throw new HttpError(
         409,
         "ROOM_FULL",
-        `This room is full (${MAX_PLAYERS} active players).`,
+        `This room is full (${capacity} active players).`,
       );
-    const data = input as { name: string; username?: string };
+    const data = input as { name: string; username?: string; userId?: string };
     const now = Date.now();
     const token = sessionToken();
     const seat =
@@ -218,12 +218,12 @@ export class RoomDurableObject extends DurableObject<Env> {
       ready: false,
       eliminated: false,
     };
-    const next: RoomState = {
+    const next = adapter(room).afterJoin({
       ...room,
       hostId: activePlayers.length === 0 ? player.id : room.hostId,
       players: [...room.players, player],
       revision: room.revision + 1,
-    };
+    });
     markActivity(next, now);
     await commitMutation(
       this.env.DB,
@@ -238,8 +238,8 @@ export class RoomDurableObject extends DurableObject<Env> {
       },
       [
         this.env.DB.prepare(
-          "INSERT INTO players(id,name,created_at) VALUES (?,?,?)",
-        ).bind(player.id, player.name, now),
+          "INSERT INTO players(id,name,created_at,user_id) VALUES (?,?,?,?)",
+        ).bind(player.id, player.name, now, data.userId ?? null),
         sessionStatement(
           this.env.DB,
           room.id,
@@ -252,7 +252,7 @@ export class RoomDurableObject extends DurableObject<Env> {
     await this.reconcileDeadline(next);
     this.broadcast(next);
     return Response.json(
-      { room: next, playerId: player.id, token },
+      { room: project(next, player.id), playerId: player.id, token },
       { status: 201 },
     );
   }
@@ -277,7 +277,12 @@ export class RoomDurableObject extends DurableObject<Env> {
     const server = pair[1];
     this.ctx.acceptWebSocket(server);
     server.serializeAttachment({ roomId: room.id, playerId, viewer });
-    server.send(JSON.stringify({ type: "state", room }));
+    server.send(
+      JSON.stringify({
+        type: "state",
+        room: project(room, viewer ? null : playerId),
+      }),
+    );
     for (const peer of this.ctx.getWebSockets()) {
       if (peer !== server) {
         try {
@@ -292,10 +297,15 @@ export class RoomDurableObject extends DurableObject<Env> {
   }
 
   private broadcast(room: RoomState): void {
-    const message = JSON.stringify({ type: "state", room });
     for (const socket of this.ctx.getWebSockets()) {
       try {
-        socket.send(message);
+        const { viewer, playerId } = socket.deserializeAttachment();
+        socket.send(
+          JSON.stringify({
+            type: "state",
+            room: project(room, viewer ? null : playerId),
+          }),
+        );
       } catch {
         try {
           socket.close(1011, "Reconnect to synchronize.");
@@ -341,7 +351,7 @@ export class RoomDurableObject extends DurableObject<Env> {
 
   private async expireIfNecessary(room: RoomState): Promise<RoomState> {
     const now = Date.now();
-    const next = expireTurn(room, now);
+    const next = adapter(room).expire(room, now);
     if (next === room) return room;
     await this.prepareDeadline(room, next);
     await commitMutation(this.env.DB, room, next, {
@@ -367,7 +377,8 @@ export class RoomDurableObject extends DurableObject<Env> {
         await this.schedule(room);
       } catch (error) {
         if (error instanceof HttpError && error.status === 404) {
-          for (const peer of this.ctx.getWebSockets()) peer.close(4001, "Room expired");
+          for (const peer of this.ctx.getWebSockets())
+            peer.close(4001, "Room expired");
           return;
         }
         throw error;
@@ -385,7 +396,11 @@ export class RoomDurableObject extends DurableObject<Env> {
       playerId: string;
       viewer?: boolean;
     } | null;
-    if (!attachment || !this.allowSocketMessage(attachment.playerId, Date.now())) return;
+    if (
+      !attachment ||
+      !this.allowSocketMessage(attachment.playerId, Date.now())
+    )
+      return;
     if (message === "ping") {
       socket.send(JSON.stringify({ type: "pong" }));
       return;
@@ -399,49 +414,26 @@ export class RoomDurableObject extends DurableObject<Env> {
           const now = Date.now();
           if (now - this.lastInput < 15_000) return;
           const room = await loadRoom(this.env.DB, attachment.roomId);
-          if (!room.players.some(p => p.id === attachment.playerId && !p.eliminated)) return;
+          if (
+            !room.players.some(
+              (p) => p.id === attachment.playerId && !p.eliminated,
+            )
+          )
+            return;
           markActivity(room, now);
-          await this.env.DB.prepare("UPDATE rooms SET expires_at=? WHERE id=? AND expires_at>?")
-            .bind(room.idleUntil, room.id, now).run();
+          await this.env.DB.prepare(
+            "UPDATE rooms SET expires_at=? WHERE id=? AND expires_at>?",
+          )
+            .bind(room.idleUntil, room.id, now)
+            .run();
           this.lastInput = now;
           // The earlier alarm reloads expires_at before deciding whether to close.
           return;
         }
-        const parsed = previewSchema.safeParse(JSON.parse(message));
-        if (!parsed.success) return;
+        const input = JSON.parse(message);
         const room = await loadRoom(this.env.DB, attachment.roomId);
-        const preview = parsed.data;
-        if (
-          room.revision !== preview.revision ||
-          room.currentPlayerId !== attachment.playerId ||
-          !room.arena ||
-          room.players.find((player) => player.id === attachment.playerId)
-            ?.eliminated ||
-          (room.deadline !== null && room.deadline <= Date.now())
-        )
-          return;
-        if (room.phase === "playing" && preview.pieces && !preview.proof) {
-          const all = [...room.pieces, ...preview.pieces];
-          if (
-            preview.pieces.length > (room.turnNumber === 0 ? 1 : 2) ||
-            new Set(preview.pieces.map((piece) => piece.color)).size !==
-              preview.pieces.length ||
-            new Set(all.map((piece) => `${piece.x},${piece.y}`)).size !==
-              all.length ||
-            preview.pieces.some(
-              (piece) =>
-                !isCellOnBoard(room.arena!, piece) ||
-                all.filter((other) => other.color === piece.color).length > 2,
-            )
-          )
-            return;
-        } else if (room.phase === "proof" && preview.proof && !preview.pieces) {
-          validateProofDraft(room.arena, room.pieces, preview.proof);
-        } else return;
-        const frame = JSON.stringify({
-          ...preview,
-          actorId: attachment.playerId,
-        });
+        const frame = adapter(room).preview(room, attachment.playerId, input);
+        if (!frame) return;
         for (const peer of this.ctx.getWebSockets()) {
           if (peer !== socket) {
             try {

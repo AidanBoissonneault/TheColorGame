@@ -1,3 +1,4 @@
+import type { GameId } from "@byaidan/platform/contracts";
 import { playerIdentity } from "../auth";
 import { Hono } from "hono";
 import { roomCode, sessionToken, hash } from "../lib/crypto";
@@ -17,7 +18,7 @@ import { checkLobbyRateLimit } from "../repositories/rate-limit";
 import { issueTicket } from "../repositories/tickets";
 import { readHistory } from "../repositories/history";
 
-export const roomRoutes = new Hono<{ Bindings: Env }>();
+export const roomRoutes = new Hono<{ Bindings: Env; Variables: { game: GameId } }>();
 
 roomRoutes.post("/", async (c) => {
   assertSameOrigin(c.req.raw);
@@ -36,7 +37,7 @@ roomRoutes.post("/", async (c) => {
       new Request("https://room.internal/initialize", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ id, code, ...player }),
+        body: JSON.stringify({ id, code, game: c.get("game"), ...player }),
       }),
     );
     if (response.status < 500) return response;
@@ -70,7 +71,7 @@ roomRoutes.post("/:code/join", async (c) => {
       "Enter a valid three-letter room code.",
     );
   const player = await playerIdentity(c.env, c.req.raw);
-  const record = await findRoom(c.env.DB, code.data);
+  const record = await findRoom(c.env.DB, code.data, c.get("game"));
   return c.env.ROOMS.getByName(record.id).fetch(
     new Request("https://room.internal/join", {
       method: "POST",
@@ -81,7 +82,7 @@ roomRoutes.post("/:code/join", async (c) => {
 });
 
 roomRoutes.get("/:code", async (c) => {
-  const record = await findRoom(c.env.DB, c.req.param("code").toUpperCase());
+  const record = await findRoom(c.env.DB, c.req.param("code").toUpperCase(), c.get("game"));
   const { playerId, viewer } = await authenticateSession(
     c.env.DB,
     c.req.raw,
@@ -99,20 +100,21 @@ roomRoutes.get("/:code", async (c) => {
 });
 
 roomRoutes.get("/:code/events", async (c) => {
-  const record = await findRoom(c.env.DB, c.req.param("code").toUpperCase());
-  await authenticateSession(c.env.DB, c.req.raw, record.id);
+  const record = await findRoom(c.env.DB, c.req.param("code").toUpperCase(), c.get("game"));
+  const session = await authenticateSession(c.env.DB, c.req.raw, record.id);
   return c.json(
     await readHistory(
       c.env.DB,
       record.id,
       c.req.query("after"),
       c.req.query("limit"),
+      session.viewer ? null : session.playerId,
     ),
   );
 });
 
 roomRoutes.post("/:code/commands", async (c) => {
-  const record = await findRoom(c.env.DB, c.req.param("code").toUpperCase());
+  const record = await findRoom(c.env.DB, c.req.param("code").toUpperCase(), c.get("game"));
   const playerId = await authenticate(c.env.DB, c.req.raw, record.id);
   const input = await readJson(c.req.raw);
   return c.env.ROOMS.getByName(record.id).fetch(
@@ -129,7 +131,7 @@ roomRoutes.post("/:code/commands", async (c) => {
 });
 
 roomRoutes.post("/:code/ticket", async (c) => {
-  const record = await findRoom(c.env.DB, c.req.param("code").toUpperCase());
+  const record = await findRoom(c.env.DB, c.req.param("code").toUpperCase(), c.get("game"));
   const { playerId, viewer } = await authenticateSession(
     c.env.DB,
     c.req.raw,
@@ -149,7 +151,7 @@ roomRoutes.post("/:code/watch", async (c) => {
       "ROOM_NOT_FOUND",
       "Enter a valid three-letter room code.",
     );
-  const record = await findRoom(c.env.DB, code.data);
+  const record = await findRoom(c.env.DB, code.data, c.get("game"));
   const playerId = crypto.randomUUID();
   const token = sessionToken();
   const now = Date.now();
@@ -178,7 +180,7 @@ roomRoutes.post("/:code/watch", async (c) => {
   );
   if (!response.ok) return response;
   const { room } = (await response.json()) as {
-    room: import("@color-link/shared").RoomState;
+    room: unknown;
   };
   return c.json({ room, playerId, token, viewer: true }, 201);
 });
@@ -190,7 +192,7 @@ roomRoutes.get("/:code/ws", async (c) => {
       "UPGRADE_REQUIRED",
       "A WebSocket connection is required.",
     );
-  const record = await findRoom(c.env.DB, c.req.param("code").toUpperCase());
+  const record = await findRoom(c.env.DB, c.req.param("code").toUpperCase(), c.get("game"));
   const url = new URL("https://room.internal/socket");
   url.searchParams.set("ticket", c.req.query("ticket") ?? "");
   return c.env.ROOMS.getByName(record.id).fetch(

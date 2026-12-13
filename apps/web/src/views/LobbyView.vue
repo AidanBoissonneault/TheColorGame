@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ByAidan from "../components/ui/ByAidan.vue";
 import ClockPicker from "../components/ui/ClockPicker.vue";
 import { clockId } from "@color-link/shared";
 import { computed, ref, watch } from "vue";
@@ -12,10 +13,14 @@ const compact = useCompactLayout();
 const copied = ref(false);
 const minSize = ref(room.value?.boardSizeRange?.min ?? 4);
 const maxSize = ref(room.value?.boardSizeRange?.max ?? 16);
-watch(() => room.value?.boardSizeRange, (range) => {
-  minSize.value = range?.min ?? 4;
-  maxSize.value = range?.max ?? 16;
-}, { deep: true });
+// A readiness broadcast replaces the snapshot, but must preserve unsaved edits.
+watch(
+  [() => room.value?.boardSizeRange?.min, () => room.value?.boardSizeRange?.max],
+  ([min, max]) => {
+    minSize.value = min ?? 4;
+    maxSize.value = max ?? 16;
+  },
+);
 const validRange = computed(() => Number.isInteger(minSize.value) && Number.isInteger(maxSize.value) && minSize.value >= 4 && maxSize.value <= 64 && minSize.value <= maxSize.value);
 
 const activePlayers = computed(
@@ -25,7 +30,7 @@ const canStart = computed(() => activePlayers.value.length >= 2);
 async function copyInvite() {
   try {
     await navigator.clipboard.writeText(
-      `${location.origin}/?room=${room.value?.code}`,
+      `${location.origin}/r/${room.value?.code}`,
     );
     copied.value = true;
   } catch {
@@ -37,7 +42,7 @@ async function copyInvite() {
   <div v-if="room" class="game-menu lobby-screen">
     <h1 class="menu-title">
       <span class="title-the">The</span> <span class="title-color">Color</span>{{ " " }}
-      <span class="title-game">Game</span> <small>ByAidan</small>
+      <span class="title-game">Game</span> <small><ByAidan /></small>
     </h1>
     <div class="menu-layout">
       <section class="menu-card">

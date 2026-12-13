@@ -18,7 +18,7 @@ it("verifies email through Resend, persists a profile and uses it for room ident
         "content-type": "application/json",
         origin: "https://game.test",
         cookie,
-        "x-accept-terms": "2026-12-12",
+        "x-accept-terms": "2026-12-13",
       },
       body: JSON.stringify(data),
     });
@@ -52,6 +52,14 @@ it("verifies email through Resend, persists a profile and uses it for room ident
     );
     const room = await post("rooms", { name: "Wrong" });
     expect(await room.json()).toMatchObject({ room: { players: [player] } });
+    const other = await post("v1/games/color/rooms", { name: "Wrong" });
+    expect(other.status).toBe(201);
+    const seat = await other.json<{ playerId: string; room: { players: unknown[] } }>();
+    expect(seat.room.players).toMatchObject([player]);
+    expect(seat.room.players[0]).not.toHaveProperty("userId");
+    const linked = await env.DB.prepare("SELECT username FROM players JOIN profiles ON players.user_id=profiles.userId WHERE players.id=?")
+      .bind(seat.playerId).first();
+    expect(linked).toEqual({ username: player.username });
     expect((await post("auth/sign-out", {})).status).toBe(200);
     expect((await post("rooms", player)).status).toBe(400);
     const login = await post("auth/sign-in/email", {

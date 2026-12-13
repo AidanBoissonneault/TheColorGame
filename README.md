@@ -1,4 +1,10 @@
-# The Color Game ByAidan
+# Games ByAidan
+
+This monorepo serves a shared game directory, account system and room API at `games.byaidan.com`. Play **The Color Game** at `/color`. **The Stock Game** is coming soon. Enter a three-letter code at `/` or open `/r/ABC` to find the right game. Local play is available in The Color Game.
+
+See [Adding a game and migrating accounts](PLANS/games-platform.md) for the adapter contract, rollout and rollback.
+
+## The Color Game
 
 A multiplayer-first Color Link game for 2–8 players, built with a Vue SPA, a Hono API on Cloudflare Workers, D1 persistence, and a Durable Object per room for ordered commands and WebSocket updates. The interface uses a stripped-back dark arcade style. Vivid OKLCH accent colors on buttons and headings vary by page refresh; the game palette stays identical across clients. Additional token pairs display matching IDs. Create, Join, and Watch share one tabbed menu, with rules beside it on desktop and below on phones. Boards use light and gray tiles, outlined pieces, and an optional isometric view with solid piece depth. Surfaces use flat colors and raised edges without gradients or separator borders.
 
@@ -21,7 +27,7 @@ Choose **Watch room** on a shared screen or TV to follow a room without taking a
 
 ## Optional accounts
 
-Apply migration 0006 before enabling accounts. Local Wrangler reads the ignored file `.dev.vars`. Configure the same bindings separately for each Worker environment. Store secrets with Wrangler secrets, never in version control.
+Apply migrations through 0007 before starting the platform. Local Wrangler reads the ignored file `.dev.vars`. Configure the same bindings separately for each Worker environment. Store secrets with Wrangler secrets, never in version control.
 
 - Set `BETTER_AUTH_URL` to the public origin (locally `http://localhost:5173`) and `BETTER_AUTH_SECRET` to a stable, randomly generated secret of at least 32 bytes. Better Auth uses the default session cookie and D1 session table. Game seat tokens are independent.
 - Set `RESEND_API_KEY` and `EMAIL_FROM` with a verified sender for email verification and password reset.
@@ -29,7 +35,7 @@ Apply migration 0006 before enabling accounts. Local Wrangler reads the ignored 
 
 Missing provider pairs disable that method. Guest play works without credentials. On first verified sign-in, players choose a nickname and a unique username. Terms acceptance is recorded with their profile.
 
-## Rules implemented
+## The Color Game rules
 
 - Two to eight players; eight-player room handling is covered by Workers integration tests, and three-device gameplay is covered by browser tests.
 - Shape-only arena editor up to 64 by 64, within the range set by the host in the lobby. Drag from an existing square to erase, or an empty square to add; undo restores the last stroke. New arenas start without tokens.
@@ -55,13 +61,16 @@ When no two-token placement is available, the player can still challenge a prece
 ## Code organization
 
 ```text
+packages/platform/src/  Shared contracts, game catalogue, room client and session storage
 apps/web/src/
+  platform/       Game directory and board preview
   components/     Reusable board, outlined tokens/palette, panels, game controls and replay
   composables/    Arena editing, placement, proof, room and countdown state
-  services/       API, reconnecting WebSockets and device session persistence
+  services/       Color Game client bindings and view helpers
   views/          Thin screens selected by room phase
   styles/         Shared dark game styles, checkerboard and font tokens
 apps/server/src/
+  games/          Rules registry and Color Game projections
   routes/         Hono HTTP endpoints
   coordinator/    Room Durable Object, serialized commands, broadcasts and alarms
   repositories/   D1 state, projections, events, authentication and replay queries
@@ -103,27 +112,17 @@ npm run test:workers     # Real local D1, Durable Objects, alarms, receipts, rep
 npm run test:e2e         # Multi-device browser gameplay, editor, proof, replay and elimination/recovery
 npm run typecheck       # Vue, server, shared package and test/tool TypeScript
 npm run build
+npm run accounts:rehearse # Synthetic account transfer and rollback
 npm run check           # All of the above
 ```
 
 Playwright builds the SPA and starts a local Worker on `http://localhost:8788`, with its own D1 storage in `.wrangler/e2e`. It does not use the development server or remote D1. Traces, screenshots and reports are ignored by Git. The editor/game screenshot is written into the test's output directory for visual inspection.
 
-UI/UX sweep verification passed: 131 Vitest tests, 21 Workers integration tests, 20 Playwright browser tests, type checking, and the production build. Editor, placement, proof, and recovery fit at 320 x 568, 390 x 844, and 844 x 390. Browser coverage includes cropped and isometric boards, live drafts/proofs, reconnect, submitted-proof visibility, and viewer permissions. Desktop, phone, isometric piece depth, and shared-display screenshots were visually inspected. Physical phones have not been tested.
-
-Viewer mode adds `migrations/0004_viewer_sessions.sql`; apply it to the target D1 database before releasing the new server. Local startup and browser tests apply it automatically. See [the completed UI/UX checklist](PLANS/uiux-sweep.md).
-
 PostCSS nesting is configured in `postcss.config.js`. Global styles and small reusable Vue components keep repeated CSS and markup limited.
 
 ## Cloudflare resources
 
-Migrations `0001_initial`, `0002_proof_geometry`, and `0003_retention_indexes` are applied to the local D1 emulator and both remote databases:
-
-| Target      | D1 database                | Worker / route / status                                                                                                                                 |
-| ----------- | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Development | `color-vision-development` | Default `wrangler.jsonc` bindings; local `wrangler dev` uses an emulator                                                                                |
-| Production  | `color-vision-production`  | Worker `thecolorgame`, deployed at [https://thecolorgame.byaidan.com](https://thecolorgame.byaidan.com); version `051db629-a328-41f1-841a-b4853351c481` |
-
-Production deployment and custom domain are verified. Migration `0004_viewer_sessions.sql` is also applied to the production D1 database. The Worker uses the required lowercase name `thecolorgame`. Public multiplayer and shared-viewer smoke tests passed 2/2 without local servers; the site root, `/api/health`, `/privacy`, and `/terms` returned HTTP 200, and a finished test room was verified in remote D1. The scheduled cleanup runs at 04:17 UTC (`17 4 * * *`).
+The local Worker uses the games-development emulator. The production configuration targets a new Worker named `byaidan-games` and D1 database named `games-production`. The existing Color Game Worker and database remain separate. The owner must provision and pin the new D1 ID, configure credentials and complete [cutover](PLANS/games-platform.md#owner-run-production-cutover) before launch. Production deployment is outside the development workflow.
 
 To validate packaging without deploying:
 
@@ -137,7 +136,5 @@ Regenerate binding/runtime types after configuration changes:
 ```sh
 npm run types
 ```
-
-For a production release, apply any future migrations to `color-vision-production` with `npx wrangler d1 migrations apply color-vision-production --remote --env production`, then deploy with `npx wrangler deploy --env production`. Production and development D1 databases are separate. The default development binding points to `color-vision-development`, but local `wrangler dev` uses its local emulator.
 
 The font is copied from the local EIGHTFOLD reference at `C:/Users/aidan/Documents/programming/selfForFun/HTML/KnightsTour/assets/Endless Boss Battle.ttf`. No chess artwork is used.

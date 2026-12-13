@@ -14,7 +14,7 @@ describe("legal pages", () => {
   it("describes actual guest data, browser storage, hosting and expiry", () => {
     const wrapper = mount(LegalView, { props: { page: "privacy" } });
     expect(wrapper.get("h1").text()).toBe("Privacy policy");
-    expect(wrapper.text()).toContain("December 12, 2026");
+    expect(wrapper.text()).toContain("December 13, 2026");
     expect(wrapper.text()).toContain("localStorage");
     expect(wrapper.text()).toContain("seven days");
     expect(wrapper.text()).toContain("10 minutes");

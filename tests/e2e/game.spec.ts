@@ -604,7 +604,7 @@ test("three devices enter recovery after a proof forfeit and finish on the last 
         token: joined.token,
       },
     );
-    await third.goto("/");
+    await third.goto("/color");
     await third.getByTestId("ready-toggle").click();
     await start(host, guest);
     const selected = await command(host, {
@@ -728,8 +728,9 @@ test("rejects direct off-map placements without changing the board", async ({
 test("host board size range is shared and controls the large editor", async ({ browser }) => {
   const { host, guest, close } = await devices(browser);
   try {
-    await guest.getByTestId("ready-toggle").click();
     await host.getByTestId("board-size-min").fill("20");
+    await guest.getByTestId("ready-toggle").click();
+    await expect.poll(async () => (await snapshot(host)).players[1]?.ready).toBe(true);
     await host.getByTestId("board-size-max").fill("64");
     await host.getByTestId("save-board-size").click();
     await expect(guest.getByText(/Allowed dimensions: 20 to 64/)).toBeVisible();

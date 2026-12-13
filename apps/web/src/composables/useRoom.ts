@@ -45,6 +45,7 @@ function attach(response: api.SessionResponse) {
     ...(response.viewer ? { viewer: true } : {}),
   };
   storeSession(session.value);
+  history.replaceState(null, "", "/color?room=" + response.room.code);
   accept(response.room);
   stopLive?.();
   stopLive = connectRoom(
@@ -114,7 +115,7 @@ export function useRoom() {
           cause instanceof api.ApiError &&
           [401, 403, 404].includes(cause.status)
         ) {
-          storeSession(null);
+          storeSession(null, existing.code);
           session.value = null;
         }
         throw cause;
@@ -135,8 +136,9 @@ export function useRoom() {
     stopLive?.();
     stopLive = undefined;
     room.value = null;
+    storeSession(null, session.value?.code);
+    history.replaceState(null, "", "/color");
     session.value = null;
-    storeSession(null);
     connection.value = "Offline";
     error.value = "";
   }

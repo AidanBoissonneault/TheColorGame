@@ -219,7 +219,7 @@ test("desktop menu uses one tabbed card with rules beside it", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.goto("/");
+  await page.goto("/color");
   await expect(page).toHaveTitle("The Color Game ByAidan");
   const card = page.locator(".menu-card");
   await expect(card).toHaveCount(1);
@@ -264,7 +264,7 @@ test("mobile lobby and legal pages fit the viewport and keep controls usable", a
   });
   const page = await context.newPage();
   try {
-    await page.goto("/");
+    await page.goto("/color");
     await expect(page).toHaveTitle("The Color Game ByAidan");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
       "The Color Game ByAidan",
@@ -457,7 +457,7 @@ test("menu cards retain their contents and footprint while switching", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.goto("/");
+  await page.goto("/color");
   await page.getByTestId("create-name").fill("Ada");
   const card = page.locator(".menu-card");
   const rules = page.getByRole("region", { name: "Game rules" });
@@ -518,7 +518,7 @@ test("menu cards retain their contents and footprint while switching", async ({
 test("reels start from the previous display and keep a shared code between join and watch", async ({
   page,
 }) => {
-  await page.goto("/");
+  await page.goto("/color");
   await page.getByTestId("create-name").fill("Ada");
   await page.getByTestId("join-tab").click();
   const arriving = page.locator(".menu-slide-enter-active");
@@ -553,7 +553,7 @@ test("lobby keeps the leave action on your player card and explains the start re
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.goto("/");
+  await page.goto("/color");
   await page.getByTestId("create-name").fill("Ada");
   await page.getByTestId("create-room").click();
   await expect(page.getByTestId("start-game")).toHaveText("Need 2 players");
@@ -607,7 +607,7 @@ test("lobby keeps the leave action on your player card and explains the start re
 test("ambient background stays seeded across screens and respects reduced motion", async ({
   page,
 }) => {
-  await page.goto("/");
+  await page.goto("/color");
   const background = page.locator(".ambient-background");
   const seed = await background.getAttribute("style");
   await page.getByTestId("create-name").fill("Ada");

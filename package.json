@@ -21,13 +21,15 @@
     "test:workers": "vitest run --config vitest.workers.config.ts",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
-    "check": "npm run typecheck && npm test && npm run test:workers && npm run build && npm run test:e2e",
+    "accounts:rehearse": "node scripts/rehearse-accounts.mjs",
+    "check": "npm run accounts:rehearse && npm run typecheck && npm test && npm run test:workers && npm run build && npm run test:e2e",
     "deploy:check": "npm run build && wrangler deploy --dry-run",
     "db:migrate:e2e": "wrangler d1 migrations apply DB --local --persist-to .wrangler/e2e",
     "serve:e2e": "wrangler dev --port 8788 --persist-to .wrangler/e2e",
     "deploy:check:production": "npm run build && wrangler deploy --dry-run --env production"
   },
   "dependencies": {
+    "@byaidan/platform": "*",
     "better-auth": "^1.7.30",
     "hono": "^4.0.0",
     "vue": "^3.5.0",

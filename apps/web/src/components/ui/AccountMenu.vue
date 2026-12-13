@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { termsVersion } from "@byaidan/platform/contracts";
 import { onMounted, ref } from "vue";
 
 type Mode =
@@ -25,7 +26,7 @@ const query = new URLSearchParams(location.search);
 const token = query.get("token");
 const callbackURL =
   location.origin +
-  "/" +
+  location.pathname +
   (query.has("room") ? "?room=" + encodeURIComponent(query.get("room")!) : "");
 
 function show(next: Mode) {
@@ -43,7 +44,7 @@ async function request(path: string, data?: object) {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
-            ...(accepted.value && { "x-accept-terms": "2026-12-12" }),
+            ...(accepted.value && { "x-accept-terms": termsVersion }),
           },
           body: JSON.stringify(data),
         }

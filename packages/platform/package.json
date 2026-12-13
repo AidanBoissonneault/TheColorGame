@@ -1,0 +1,14 @@
+{
+  "name": "@byaidan/platform",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    "./contracts": "./src/contracts.ts",
+    "./command-id": "./src/command-id.ts",
+    "./client": "./src/client.ts"
+  },
+  "dependencies": {
+    "zod": "^4.0.0"
+  }
+}

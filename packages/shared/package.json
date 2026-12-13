@@ -5,6 +5,7 @@
   "type": "module",
   "exports": "./src/index.ts",
   "dependencies": {
+    "@byaidan/platform": "*",
     "zod": "^4.3.6"
   }
 }

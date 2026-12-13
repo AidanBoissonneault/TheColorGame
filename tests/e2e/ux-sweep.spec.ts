@@ -22,7 +22,7 @@ test("a shared viewer screen follows the game live without joining the player ro
   const viewer = await context.newPage();
   try {
     const before = await snapshot(host);
-    await viewer.goto("/");
+    await viewer.goto("/color");
     await viewer.getByTestId("watch-tab").click();
     await expect(viewer.getByTestId("join-name")).toHaveCount(0);
     await viewer.getByTestId("join-code").fill(before.code);
@@ -99,7 +99,7 @@ test("the room menu keeps its frame when creating a lobby", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.goto("/");
+  await page.goto("/color");
   const before = await page.locator(".menu-card").boundingBox();
   await page.getByTestId("create-name").fill("Ada");
   await page.getByTestId("create-room").click();
@@ -153,7 +153,7 @@ test("cropped corner boards share drafts and proofs live, including reconnect an
       (cell) => cell.x >= 2 && cell.x < 8 && cell.y >= 3 && cell.y < 9,
     );
     await setupArena(host, guest, arena);
-    await display.goto("/");
+    await display.goto("/color");
     await display.getByTestId("watch-tab").click();
     await display.getByTestId("join-code").fill((await session(host)).code);
     await display.getByTestId("watch-room").click();

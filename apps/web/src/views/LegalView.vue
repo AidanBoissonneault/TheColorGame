@@ -9,17 +9,17 @@ defineProps<{ page: LegalPage }>();
 </script>
 <template>
   <article class="legal-page">
-    <a class="legal-back" href="/">← Back to game</a>
+    <a class="legal-back" href="/">← All games</a>
     <h1>{{ page === "privacy" ? "Privacy policy" : "Terms of use" }}</h1>
     <p class="muted small">
-      The Color Game ByAidan · Updated {{ LEGAL_UPDATED }}
+      Games ByAidan · Updated {{ LEGAL_UPDATED }}
     </p>
 
     <template v-if="page === 'privacy'">
       <section>
         <h2>Who runs the game</h2>
         <p>
-          The Color Game ByAidan is operated by Aidan, also known as ByAidan.
+          Games ByAidan is operated by Aidan, also known as ByAidan.
           Contact
           <a :href="LEGAL_CONTACT_URL">{{ LEGAL_CONTACT_LABEL }}</a> with
           privacy questions or requests about your game data.
@@ -28,7 +28,7 @@ defineProps<{ page: LegalPage }>();
       <section>
         <h2>Information used to run a room</h2>
         <p>
-          Guests choose a nickname. The game does not require an account or
+          One profile works across all games on this site. Guests choose a nickname. The game does not require an account or
           email address. Do not include your real name or sensitive personal
           information in nicknames or arena names.
         </p>
@@ -63,8 +63,9 @@ defineProps<{ page: LegalPage }>();
         <p>
           Better Auth uses an essential cookie and a server session in D1
           that can include IP address and browser information. Account sessions
-          normally last seven days and can renew with use. Room expiry leaves
-          your account signed in. Sign out on shared devices. We retain your
+          normally last seven days and can renew with use. When you join while signed in, we link your seat to your account.
+          Room expiry leaves your account signed in. Signing out leaves saved
+          seats accessible on this browser until you leave or the room expires. Sign out on shared devices. We retain your
           profile while your account exists. Contact us below for deletion.
         </p>
       </section>
@@ -141,7 +142,7 @@ defineProps<{ page: LegalPage }>();
       <section>
         <h2>Playing the game</h2>
         <p>
-          The Color Game ByAidan is a free, casual multiplayer game operated by
+          Games ByAidan is a collection of free multiplayer games operated by
           Aidan (ByAidan). By using it, you agree to these terms. There are no
           bets, payments, cash prizes or purchase obligations in the game.
         </p>

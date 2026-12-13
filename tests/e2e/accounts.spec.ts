@@ -15,7 +15,7 @@ test("mobile account signup requires acceptance and a saved profile replaces gue
       },
     }),
   );
-  await page.goto("/");
+  await page.goto("/color");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByText("Create an account").click();

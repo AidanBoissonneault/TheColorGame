@@ -1,4 +1,4 @@
-import type { RoomState } from "@color-link/shared";
+import { adapter, project } from "../games/registry";
 import { HttpError } from "../lib/errors";
 
 interface EventRecord {
@@ -15,6 +15,7 @@ export async function readHistory(
   roomId: string,
   rawAfter?: string,
   rawLimit?: string,
+  audience: string | null = null,
 ) {
   const after = rawAfter === undefined ? -1 : Number(rawAfter);
   const limit = rawLimit === undefined ? 10 : Number(rawLimit);
@@ -40,14 +41,20 @@ export async function readHistory(
     .all<EventRecord>();
   const records = result.results.slice(0, limit);
   return {
-    events: records.map((record) => ({
-      revision: record.revision,
-      actorId: record.actor_id,
-      type: record.event_type,
-      action: JSON.parse(record.action_json) as Record<string, unknown>,
-      room: JSON.parse(record.state_json) as RoomState,
-      createdAt: record.created_at,
-    })),
+    events: records.map((record) => {
+      const room = JSON.parse(record.state_json);
+      return {
+        revision: record.revision,
+        actorId: record.actor_id,
+        type: record.event_type,
+        action: adapter(room).replayAction(
+          JSON.parse(record.action_json),
+          audience,
+        ),
+        room: project(room, audience),
+        createdAt: record.created_at,
+      };
+    }),
     nextAfter: result.results.length > limit ? records.at(-1)!.revision : null,
   };
 }
