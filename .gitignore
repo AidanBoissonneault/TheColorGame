@@ -11,3 +11,5 @@ coverage/
 
 *.private.sql
 *.sqlite*
+
+PLANS/
