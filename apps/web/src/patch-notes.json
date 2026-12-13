@@ -1,5 +1,15 @@
 [
   {
+    "date": "2026-12-12",
+    "title": "Solo rivals and faster clocks",
+    "changes": [
+      "Open Local to play against Fizz, Orbit, Bolt or Echo. Echo learns where you like to play during each match.",
+      "Draw your own arena, pick one of four shapes or play on a classic 8×8 board. Skip to let the bot pick the arena and choose who starts yourself.",
+      "Try Bullet, Blitz or Rapid in solo and online games. Each player gets a clock for the whole game. In 5 + 3, you start with five minutes and earn three seconds after each move.",
+      "Challenges pause the game clocks while the defender proves the board. Prefer a fresh three minutes each turn? Classic is still the default."
+    ]
+  },
+  {
     "date": "2026-12-10",
     "title": "Spectators and rematches",
     "changes": [
