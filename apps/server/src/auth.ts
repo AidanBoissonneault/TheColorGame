@@ -1,3 +1,4 @@
+import { friendRoutes } from "./friends";
 import { googleCallback, hub, legacy } from "./domains";
 import { betterAuth } from "better-auth";
 import { Hono } from "hono";
@@ -121,6 +122,17 @@ export async function playerIdentity(env: Env, request: Request) {
 }
 
 export const accounts = new Hono<{ Bindings: Env }>();
+accounts.route("/friends", friendRoutes(identity));
+accounts.get("/profile/stats", async (c) => {
+  c.header("Cache-Control", "private, no-store");
+  const id = await identity(c.env, c.req.raw);
+  if (!id) return c.json({ message: "Sign in to see your stats." }, 401);
+  const game = c.req.query("game");
+  const stats = await c.env.DB.prepare(
+    "SELECT game_id AS game, played, wins FROM game_stats WHERE user_id = ? AND (? IS NULL OR game_id = ?)",
+  ).bind(id, game ?? null, game ?? null).all();
+  return c.json(stats.results);
+});
 accounts.get("/profile", async (c) => {
   let id: string | undefined;
   if (

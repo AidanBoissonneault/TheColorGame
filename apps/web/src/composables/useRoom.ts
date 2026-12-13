@@ -10,6 +10,7 @@ import { dispatchCommand } from "../services/setup-command";
 const room = ref<RoomState | null>(null);
 const session = ref(readSession());
 const error = ref("");
+const viewerName = ref("");
 const busy = ref(false);
 const connection = ref("Offline");
 const preview = ref<LivePreview | null>(null);
@@ -165,10 +166,20 @@ export function useRoom() {
       }),
     join: (code: string, name: string) =>
       run(async () => {
-        attach(await api.joinRoom(code.trim().toUpperCase(), name));
+        const normalized = code.trim().toUpperCase();
+        try {
+          attach(await api.joinRoom(normalized, name));
+        } catch (cause) {
+          if (session.value?.viewer || !(cause instanceof api.ApiError) ||
+              !["ROOM_STARTED", "ROOM_FULL"].includes(cause.code)) throw cause;
+          viewerName.value = name;
+          attach(await api.watchRoom(normalized));
+        }
       }),
+    viewerName,
     watchRoom: (code: string) =>
       run(async () => {
+        viewerName.value = "";
         attach(await api.watchRoom(code.trim().toUpperCase()));
       }),
     command,

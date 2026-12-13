@@ -53,6 +53,11 @@ defineProps<{ page: LegalPage }>();
           Short room codes are easy to guess. Keep personal details out of both names.
         </p>
         <p>
+          Signed-in players can search by username and see your nickname.
+          We store friend requests and friendships until removed or an account is deleted.
+          Accepted friends can see your lobby and active game codes, join or watch.
+        </p>
+        <p>
           Email sign-up uses a password hash. Resend processes the account email
           address and message contents to deliver verification and password
           reset links. If you choose Google, we receive account
@@ -66,7 +71,7 @@ defineProps<{ page: LegalPage }>();
           normally last seven days and can renew with use. When you join while signed in, we link your seat to your account.
           Room expiry leaves your account signed in. Signing out leaves saved
           seats accessible on this browser until you leave or the room expires. Sign out on shared devices. We retain your
-          profile while your account exists. Contact us below for deletion.
+          profile and per-game totals for online rounds played and won while your account exists. Contact us below for deletion.
         </p>
       </section>
       <section>

@@ -1,8 +1,38 @@
 <script setup lang="ts">
-import { termsVersion } from "@byaidan/platform/contracts";
-import { onMounted, ref } from "vue";
+import Friends from "./Friends.vue";
+import { games, termsVersion, type GameId } from "@byaidan/platform/contracts";
+import { computed, onMounted, ref } from "vue";
+
+const props = defineProps<{ game?: GameId }>();
+type Result = { game: GameId; played: number; wins: number };
+const results = ref<Result[]>();
+const summaries = computed(() => {
+  const ids = props.game ? [props.game] : Object.keys(games) as GameId[];
+  const rows: { title: string; played: number; wins: number }[] = ids.map(id => {
+    const row = results.value?.find(result => result.game === id);
+    return { title: games[id].title, played: row?.played ?? 0, wins: row?.wins ?? 0 };
+  });
+  if (!props.game) rows.unshift({
+    title: "All games",
+    played: rows.reduce((sum, row) => sum + row.played, 0),
+    wins: rows.reduce((sum, row) => sum + row.wins, 0),
+  });
+  return rows;
+});
+
+async function showStats() {
+  show("Stats");
+  results.value = undefined;
+  try {
+    results.value = await request("profile/stats" + (props.game ? "?game=" + props.game : ""));
+  } catch {
+    if (mode.value === "Stats") message.value = "Could not load stats. Please try again.";
+  }
+}
 
 type Mode =
+  | "Friends"
+  | "Stats"
   | "Sign in"
   | "Sign up"
   | "Choose your name"
@@ -163,9 +193,33 @@ async function submit(provider?: "google") {
         <p>
           {{ player?.name }}<span class="handle">@{{ player?.username }}</span>
         </p>
+        <button class="button primary" :disabled="pending" @click="show('Friends')">Friends</button>
+        <button class="button" :disabled="pending" @click="showStats">My stats</button>
         <button class="button" :disabled="pending" @click="submit()">
           Sign out
         </button>
+      </template>
+      <template v-else-if="mode === 'Friends'">
+        <Friends :request="request" />
+        <button @click="show('Account')">Back to account</button>
+      </template>
+      <template v-else-if="mode === 'Stats'">
+        <template v-if="results">
+          <p class="muted">Online rounds played as @{{ player?.username }}</p>
+          <section v-for="row in summaries" :key="row.title" class="stats">
+            <h3>{{ row.title }}</h3>
+            <dl>
+              <div><dt>Played</dt><dd>{{ row.played }}</dd></div>
+              <div><dt>Wins</dt><dd>{{ row.wins }}</dd></div>
+              <div><dt>Losses</dt><dd>{{ row.played - row.wins }}</dd></div>
+              <div><dt>Win rate</dt><dd>{{ row.played ? Math.round(100 * row.wins / row.played) + "%" : "?" }}</dd></div>
+            </dl>
+          </section>
+          <p v-if="!summaries[0]?.played">Finish an online round to see your first result.</p>
+        </template>
+        <button v-else-if="message" @click="showStats">Retry</button>
+        <p v-else role="status">Loading stats?</p>
+        <button @click="show('Account')">Back to account</button>
       </template>
       <template
         v-else-if="
@@ -290,6 +344,20 @@ async function submit(provider?: "google") {
   </dialog>
 </template>
 <style scoped>
+.stats {
+  background: #141414;
+  padding: 16px;
+  border-radius: 10px;
+}
+.stats h3 { color: var(--cyan); }
+.stats dl {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin: 16px 0 0;
+}
+.stats dt { color: var(--muted); font-size: 0.8rem; }
+.stats dd { margin: 6px 0 0; font-size: 1.35rem; }
 .account-link {
   position: absolute;
   right: 0;

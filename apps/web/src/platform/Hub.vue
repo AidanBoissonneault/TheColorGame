@@ -117,6 +117,7 @@ onMounted(() => {
     <nav class="legal-links">
       <a href="/privacy">Privacy</a
       ><a href="/terms">Terms</a>
+      <a href="https://byaidan.com">not games</a>
     </nav>
   </div>
 </template>

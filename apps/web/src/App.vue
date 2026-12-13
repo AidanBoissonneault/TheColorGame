@@ -103,6 +103,7 @@ function clearScreenSnapshot(element: Element) {
     </main>
     <nav v-if="!room" class="legal-links" aria-label="Legal">
       <a href="/">All games</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a>
+      <a href="https://byaidan.com">not games</a>
     </nav>
   </div>
 </template>

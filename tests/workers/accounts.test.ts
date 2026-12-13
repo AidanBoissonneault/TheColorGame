@@ -1,3 +1,5 @@
+import type { RoomState } from "@color-link/shared";
+import { colorProjections } from "../../apps/server/src/games/color-projections";
 import { env, exports } from "cloudflare:workers";
 import { applyD1Migrations } from "cloudflare:test";
 import { expect, it, vi } from "vitest";
@@ -54,12 +56,50 @@ it("verifies email through Resend, persists a profile and uses it for room ident
     expect(await room.json()).toMatchObject({ room: { players: [player] } });
     const other = await post("v1/games/color/rooms", { name: "Wrong" });
     expect(other.status).toBe(201);
-    const seat = await other.json<{ playerId: string; room: { players: unknown[] } }>();
+    const seat = await other.json<{ playerId: string; room: RoomState }>();
     expect(seat.room.players).toMatchObject([player]);
     expect(seat.room.players[0]).not.toHaveProperty("userId");
     const linked = await env.DB.prepare("SELECT username FROM players JOIN profiles ON players.user_id=profiles.userId WHERE players.id=?")
       .bind(seat.playerId).first();
     expect(linked).toEqual({ username: player.username });
+    const adaCookie = cookie;
+    cookie = "";
+    const getFriends = async (path = "") => (await exports.default.fetch(
+      "https://game.test/api/friends" + path, { headers: { cookie } },
+    )).json();
+    expect(await getFriends()).toMatchObject({ message: "Sign in first." });
+    const signup2 = await post("auth/sign-up/email", {
+      email: "ben@example.com", password: "correct horse test 456", name: "Player",
+    });
+    expect(signup2.status).toBe(200);
+    const verify2 = await exports.default.fetch(link, { redirect: "manual" });
+    cookie = verify2.headers.get("set-cookie")?.split(";")[0] ?? "";
+    expect((await post("profile", { name: "Ben", username: "ben_2", accepted: true })).status).toBe(200);
+    const benCookie = cookie;
+    expect(await getFriends("?q=ADA")).toEqual([{ ...player, status: "none" }]);
+    const change = async (action: string, username = "ada_1") =>
+      (await post("friends", { action, username })).status;
+    expect(await change("request")).toBe(200);
+    expect(await change("accept")).toBe(409);
+    expect(await getFriends("/rooms/color")).toEqual([]);
+    cookie = adaCookie;
+    expect(await getFriends()).toEqual([{ name: "Ben", username: "ben_2", status: "received" }]);
+    expect(await change("accept", "ben_2")).toBe(200);
+    cookie = benCookie;
+    expect(await getFriends("/rooms/color")).toContainEqual({
+      username: "ada_1", code: seat.room.code, status: "In lobby",
+    });
+    expect(await change("remove")).toBe(200);
+    expect(await getFriends("/rooms/color")).toEqual([]);
+    cookie = adaCookie;
+    const playing: RoomState = { ...seat.room, phase: "playing", order: [seat.playerId] };
+    const finished: RoomState = { ...playing, phase: "finished", winnerId: seat.playerId };
+    await env.DB.batch(colorProjections(env.DB, finished, playing));
+    await env.DB.batch(colorProjections(env.DB, finished, finished));
+    const statsUrl = "https://game.test/api/profile/stats";
+    expect((await exports.default.fetch(statsUrl)).status).toBe(401);
+    const stats = await exports.default.fetch(statsUrl + "?game=color", { headers: { cookie } });
+    expect(await stats.json()).toEqual([{ game: "color", played: 1, wins: 1 }]);
     expect((await post("auth/sign-out", {})).status).toBe(200);
     expect((await post("rooms", player)).status).toBe(400);
     const login = await post("auth/sign-in/email", {
@@ -76,4 +116,4 @@ it("verifies email through Resend, persists a profile and uses it for room ident
   } finally {
     vi.unstubAllGlobals();
   }
-}, 20000);
+}, 40000);

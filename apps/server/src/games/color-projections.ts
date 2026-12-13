@@ -31,6 +31,20 @@ export function colorProjections(
         state.initialPlayerCount,
       ),
   ];
+  // Turn order freezes the roster at first play. Ignore setup exits and
+  // subsequent events on the results screen. Count each account once.
+  if (state.phase === "finished" && previous && previous.phase !== "finished" && state.order.length) {
+    statements.push(
+      db.prepare(
+        `INSERT INTO game_stats(user_id, game_id, played, wins)
+         SELECT user_id, 'color', 1, MAX(id IS ?)
+         FROM players WHERE user_id IS NOT NULL AND id IN (SELECT value FROM json_each(?))
+         GROUP BY user_id
+         ON CONFLICT(user_id, game_id) DO UPDATE SET
+           played = played + 1, wins = wins + excluded.wins`,
+      ).bind(state.winnerId, JSON.stringify(state.order)),
+    );
+  }
   // Remove pieces before replacing geometry to satisfy the composite FK.
   statements.push(
     db.prepare("DELETE FROM round_pieces WHERE round_id = ?").bind(state.id),

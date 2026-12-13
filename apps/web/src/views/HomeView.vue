@@ -52,10 +52,10 @@ function selectTab(next: MenuTab) {
 </script>
 <template>
   <div class="game-menu">
-    <AccountMenu v-model="player" />
+    <AccountMenu v-model="player" game="color" />
     <h1 class="menu-title">
       <span class="title-the">The</span> <span class="title-color">Color</span
-      >{{ " " }} <span class="title-game">Game</span> <small><ByAidan /></small>
+      >{{ " " }} <span class="title-game">Game</span> <small><a href="https://games.byaidan.com"><ByAidan /></a></small>
     </h1>
     <div class="menu-layout">
       <section class="menu-card">
@@ -126,6 +126,7 @@ function selectTab(next: MenuTab) {
               v-model:name="name"
               v-model:code="joinCode"
               :busy="busy"
+              @friend="(code, watch) => watch ? watchRoom(code) : join(code, player!.name)"
               @submit="submit(tab)"
           /></Transition>
         </div>

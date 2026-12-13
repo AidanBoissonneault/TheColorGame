@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FriendRooms from "./FriendRooms.vue";
 import RoomCode from "./RoomCode.vue";
 const props = defineProps<{
   mode: "create" | "join" | "watch";
@@ -13,6 +14,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   "update:name": [value: string];
   "update:code": [value: string];
+  friend: [code: string, watch: boolean];
   submit: [];
 }>();
 </script>
@@ -46,6 +48,8 @@ const emit = defineEmits<{
             : "Enter your three-letter room code above."
       }}
     </p>
+    <FriendRooms v-if="player && mode === 'join'" :key="player.username" game="color"
+      :busy="busy" @select="(code, watch) => emit('friend', code, watch)" />
     <form
       :id="`room-action-${mode}`"
       class="stack"

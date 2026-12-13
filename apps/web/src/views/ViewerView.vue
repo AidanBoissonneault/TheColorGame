@@ -1,11 +1,23 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { MAX_PLAYERS } from "@color-link/shared";
+import { computed, onMounted, ref } from "vue";
 import { useRoom } from "../composables/useRoom";
 import { useCountdown } from "../composables/useCountdown";
 import PlayerList from "../components/lobby/PlayerList.vue";
 import GameBoard from "../components/board/GameBoard.vue";
 import RoomCode from "../components/ui/RoomCode.vue";
-const { room, preview, leave, connection } = useRoom();
+const { room, preview, leave, connection, join, busy, viewerName } = useRoom();
+const account = ref<string>();
+const available = computed(() => room.value?.phase === "lobby" &&
+  room.value.players.filter(player => !player.eliminated).length < MAX_PLAYERS);
+onMounted(async () => {
+  try {
+    const response = await fetch("/api/profile");
+    if (response.ok) account.value = (await response.json()).player?.name;
+  } catch {
+    // Guests can still enter a name.
+  }
+});
 const countdown = useCountdown(computed(() => room.value?.deadline));
 const actorId = computed(() =>
   room.value?.phase === "proof"
@@ -44,7 +56,7 @@ const pieces = computed(() => [
 const headline = computed(() => {
   switch (room.value?.phase) {
     case "lobby":
-      return "Join the room to play";
+      return available.value ? "Join the room to play" : "Lobby full";
     case "arena_submission":
       return "Players are shaping the arena";
     case "order_choice":
@@ -133,6 +145,13 @@ async function fullscreen() {
         </ul>
       </div>
       <aside class="viewer-roster">
+        <form v-if="available" class="stack" @submit.prevent="join(room.code, account || viewerName)">
+          <label v-if="!account">Player name<input required maxlength="24" v-model="viewerName" /></label>
+          <button class="button primary" :disabled="busy" data-testid="viewer-join">
+            {{ account ? "Join as " + account : "Join room" }}
+          </button>
+        </form>
+        <p v-else class="small muted">Watching only. You can join when a lobby seat opens.</p>
         <p class="muted small">
           ROOM <b>{{ room.code }}</b> ·
           {{

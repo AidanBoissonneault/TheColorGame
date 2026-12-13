@@ -619,7 +619,10 @@ main {
   gap: 10px;
   font-size: 0.9rem;
 }
+.menu-title small a { color: inherit; text-decoration: none; }
+.menu-title small a:hover { text-decoration: underline; }
 .legal-links {
+  flex-wrap: wrap;
   display: flex;
   justify-content: center;
   gap: 24px;
