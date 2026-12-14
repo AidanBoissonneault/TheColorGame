@@ -32,10 +32,11 @@ describe("GameBoard", () => {
     });
     const tile = wrapper.get<HTMLElement>('[data-testid="board-cell-0-0"]').element;
     const token = wrapper.get(".board-piece").attributes("style");
-    expect(tile.style.backgroundColor).toBe("rgb(18, 52, 86)");
+    expect(tile.classList.contains("recent")).toBe(true);
+    expect(tile.parentElement!.style.getPropertyValue("--player-color")).toBe("#123456");
     expect(token).toContain(colorHex(piece.color));
     await wrapper.setProps({ recent: [] });
-    expect(tile.style.backgroundColor).toBe("");
+    expect(tile.classList.contains("recent")).toBe(false);
     expect(wrapper.get(".board-piece").attributes("style")).toBe(token);
     wrapper.unmount();
   });

@@ -87,13 +87,19 @@ it("verifies email through Resend, persists a profile and uses it for room ident
     cookie = adaCookie;
     expect(await getFriends()).toEqual([{ name: "Ben", username: "ben_2", icon: null, status: "received" }]);
     expect((await post("presence?room=" + seat.room.code, {})).status).toBe(204);
+    const invite = () => post("friends/invites", { username: "ben_2", code: seat.room.code });
+    expect((await invite()).status).toBe(409);
     expect(await change("accept", "ben_2")).toBe(200);
+    expect((await invite()).status).toBe(200);
+    expect(await getFriends("/invites")).toEqual([]);
     cookie = benCookie;
     expect(await getFriends()).toMatchObject([{ username: "ada_1", online: true, code: seat.room.code, stats: [] }]);
     expect(await getFriends("/rooms/color")).toContainEqual({
       username: "ada_1", code: seat.room.code, status: "In lobby",
     });
+    expect(await getFriends("/invites")).toMatchObject([{ username: "ada_1", code: seat.room.code }]);
     expect(await change("remove")).toBe(200);
+    expect(await getFriends("/invites")).toEqual([]);
     expect(await getFriends("/rooms/color")).toEqual([]);
     cookie = adaCookie;
     const playing: RoomState = { ...seat.room, phase: "playing", order: [seat.playerId] };

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import StatsPage from "./components/ui/StatsPage.vue";
 import PatchNotes from "./components/ui/PatchNotes.vue";
 import GamesHeader from "./components/ui/GamesHeader.vue";
 import ByAidan from "./components/ui/ByAidan.vue";
@@ -21,16 +22,19 @@ const { room, session, busy, error, connection, restore } = useRoom();
 const player = ref<{ name: string; username: string } | null>(null);
 usePresence(player, () => session.value?.viewer ? "" : room.value?.code ?? "");
 const menu = computed(() => !room.value || (room.value.phase === "lobby" && !session.value?.viewer));
-const notes = ref(location.hash === "#patch-notes");
-function syncNotes() {
-  notes.value = location.hash === "#patch-notes";
-  if (!menu.value && notes.value) {
+const hash = ref(location.hash);
+const notes = computed(() => hash.value === "#patch-notes");
+const stats = computed(() => hash.value === "#stats");
+const showingPage = computed(() => notes.value || stats.value);
+function syncPage() {
+  hash.value = location.hash;
+  if (!menu.value && showingPage.value) {
     history.replaceState(history.state, "", location.pathname + location.search);
-    notes.value = false;
+    hash.value = "";
   }
 }
-watch(menu, syncNotes);
-onUnmounted(() => window.removeEventListener("hashchange", syncNotes));
+watch(menu, syncPage);
+onUnmounted(() => window.removeEventListener("hashchange", syncPage));
 const currentColor = computed(() => {
   const player = room.value?.players.find(
     (player) => player.id === room.value?.currentPlayerId,
@@ -39,7 +43,7 @@ const currentColor = computed(() => {
   return player ? PALETTE[player.seat % PALETTE.length]?.color : undefined;
 });
 onMounted(() => {
-  window.addEventListener("hashchange", syncNotes);
+  window.addEventListener("hashchange", syncPage);
   void restore();
 });
 let departingScreen: HTMLElement | null = null;
@@ -79,16 +83,16 @@ function clearScreenSnapshot(element: Element) {
   <div
     class="app-shell"
     :class="{
-      'page-shell': !room || notes,
-      'room-app-shell': !!room && !notes,
+      'page-shell': !room || showingPage,
+      'room-app-shell': !!room && !showingPage,
       'menu-app-shell': menu,
       'viewer-app-shell': !!session?.viewer,
     }"
   >
-    <GamesHeader v-if="menu" :notes="notes" v-model="player" game="color" />
+    <GamesHeader v-if="menu" :lobby="room?.code" :stats="stats" :notes="notes" v-model="player" game="color" />
     <header v-else-if="room" class="site-header">
       <a class="wordmark" href="/" aria-label="The Color Game ByAidan home"
-        >The Color Game <small><ByAidan /></small></a
+        >The Color Game<span class="game-period">.</span> <small><ByAidan /></small></a
       >
       <div class="header-meta">
         <span class="header-room"
@@ -102,10 +106,11 @@ function clearScreenSnapshot(element: Element) {
         <div id="desktop-topbar"></div>
       </div>
     </header>
-    <RoomBottomDock v-if="room && !session?.viewer" v-show="!notes" />
+    <RoomBottomDock v-if="room && !session?.viewer" v-show="!showingPage" />
     <RoomTopBar v-if="!menu && !session?.viewer" />
     <main v-if="notes"><PatchNotes game="color" :lobby="!!room" /></main>
-    <main v-show="!notes" :class="{ 'room-main': !!room }" :aria-busy="busy">
+    <main v-else-if="stats"><StatsPage game="color" :lobby="!!room" :username="player?.username" /></main>
+    <main v-show="!showingPage" :class="{ 'room-main': !!room }" :aria-busy="busy">
       <ErrorBanner v-model="error" data-testid="server-error" />
       <Transition
         name="screen"

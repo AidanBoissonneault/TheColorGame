@@ -47,7 +47,7 @@ function selectTab(next: MenuTab) {
   <div class="game-menu">
     <h1 class="menu-title">
       <span class="title-the">The</span> <span class="title-color">Color</span
-      >{{ " " }} <span class="title-game">Game</span>
+      >{{ " " }} <span class="title-game">Game<span class="game-period">.</span></span>
     </h1>
     <div class="menu-layout">
       <section class="menu-card">

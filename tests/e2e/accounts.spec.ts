@@ -58,11 +58,20 @@ test("account stats follow the game context and home links go to the right sites
     await page.getByRole("button", { name: "Ada" }).click();
     const dialog = page.getByRole("dialog");
     await expect(dialog.getByText("75%")).toBeVisible();
+    await dialog.getByRole("button", { name: "Close" }).click();
+    const stats = page.getByRole("link", { name: "Stats", exact: true });
+    await stats.click();
+    await expect(stats).toHaveAttribute("aria-current", "page");
+    await expect(page).toHaveURL(/#stats$/);
+    await expect(dialog).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Stats." })).toBeVisible();
+    await expect(page.locator("main").getByText("75%")).toHaveCount(path === "/" ? 2 : 1);
+    await expect(page.getByRole("heading", { name: /All games/ })).toHaveCount(path === "/" ? 1 : 0);
+    await page.goBack();
+    await page.getByRole("button", { name: "Ada" }).click();
     await dialog.getByText("My stats").click();
-    await expect(dialog.getByText("75%")).toHaveCount(path === "/" ? 2 : 1);
-    await expect(dialog.getByText("All games")).toHaveCount(path === "/" ? 1 : 0);
-    await dialog.getByText("Back to profile").click();
-    await expect(dialog.getByText("Sign out")).toBeVisible();
+    await expect(stats).toHaveAttribute("aria-current", "page");
+    await expect(dialog).toHaveCount(0);
   }
 });
 
@@ -91,7 +100,7 @@ test("mobile friend search and room discovery", async ({ page }) => {
   await page.getByRole("button", { name: "Add friend" }).click();
   expect(await popup.boundingBox()).toEqual(bounds);
   await page.getByPlaceholder("Username").fill("ben");
-  await page.getByRole("button", { name: "Search" }).click();
+  await expect(page.getByText("Search results")).toBeVisible();
   await page.getByText("Send request", { exact: true }).click();
   await page.getByRole("button", { name: "Sent (1)" }).click();
   await expect(page.getByText("Sent requests")).toBeVisible();
@@ -215,6 +224,8 @@ test("hub friends page shows activity, joins and profile actions", async ({ page
   await page.setViewportSize({ width: 360, height: 740 });
   await page.getByRole("button", { name: /@ben/ }).click();
   await expect(page.getByText("75%")).toBeVisible();
+  await page.getByRole("button", { name: "Back to friends" }).click();
+  await page.getByRole("button", { name: /@ben/ }).click();
   await page.getByRole("button", { name: "Remove friend" }).click();
   await expect(page.getByText("No friends yet.", { exact: false })).toBeVisible();
 });
@@ -255,4 +266,74 @@ test("mobile patch notes return to the same lobby after refresh", async ({ page 
   await page.getByRole("link", { name: "Back to lobby" }).click();
   await expect(room).toBeVisible();
   await expect(room).toHaveText(code);
+});
+
+test("signup invites open registration and find the inviter once signed in", async ({ page }) => {
+  let signedIn = false;
+  await page.route("**/api/profile", route => route.fulfill({
+    json: { methods: { email: true }, signedIn, player: signedIn ? { name: "Ben", username: "ben" } : null },
+  }));
+  await page.route("**/api/friends**", route => route.fulfill({
+    json: route.request().url().endsWith("?q=ada_1") ? [{ name: "Ada", username: "ada_1", status: "none" }] : [],
+  }));
+  await page.goto("/?signup=ada_1#friends");
+  await expect(page.getByRole("heading", { name: "Sign up" })).toBeVisible();
+  signedIn = true;
+  await page.reload();
+  await expect(page.getByPlaceholder("Username")).toHaveValue("ada_1");
+  await expect(page.getByText("Send request")).toBeVisible();
+  await page.getByPlaceholder("Username").fill("ad");
+  await expect(page.getByText("Send request")).toHaveCount(0);
+});
+
+test("incoming invites link to the lobby and can be dismissed", async ({ page }) => {
+  await page.route("**/api/profile", route => route.fulfill({
+    json: { signedIn: true, player: { name: "Ben", username: "ben" } },
+  }));
+  await page.route("**/api/friends/invites", route => route.fulfill({
+    json: [{ username: "ada_1", game: "color", code: "ABC", sent: Date.now() }],
+  }));
+  await page.goto("/");
+  const join = page.getByRole("link", { name: "Join ABC" });
+  await expect(join).toHaveAttribute("href", "/color?room=ABC");
+  await page.getByRole("button", { name: "Dismiss" }).click();
+  await expect(join).toHaveCount(0);
+});
+
+test("lobby invites send the active code to a selected friend", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.route("**/api/profile", route => route.fulfill({
+    json: { signedIn: true, player: { name: "Ada", username: "ada_1" } },
+  }));
+  await page.route("**/api/friends", route => route.fulfill({
+    json: [{ username: "ben", name: "Ben", status: "friends" }],
+  }));
+  let sent;
+  await page.route("**/api/friends/invites", route => {
+    if (route.request().method() === "POST") sent = route.request().postDataJSON();
+    return route.fulfill({ json: [] });
+  });
+  await page.goto("/color");
+  await expect(page.getByText("@ada_1")).toBeVisible();
+  await page.getByTestId("create-room").click();
+  const code = await page.getByTestId("room-code").textContent();
+  await page.getByRole("button", { name: "Invite friends" }).click();
+  await page.getByRole("button", { name: "Invite", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Invited", exact: true })).toBeDisabled();
+  expect(sent).toEqual({ username: "ben", code });
+});
+
+test("mobile Stats returns signed-out players to the same lobby", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto("/color");
+  await page.getByTestId("create-name").fill("Ada");
+  await page.getByTestId("create-room").click();
+  const room = page.getByTestId("room-code");
+  const code = (await room.textContent())!;
+  await page.getByRole("link", { name: "Stats", exact: true }).click();
+  await expect(page.getByText("Sign in to see your stats.")).toBeVisible();
+  await page.reload();
+  await page.getByRole("link", { name: "Back to lobby" }).click();
+  await expect(room).toHaveText(code);
+  await expect(room).toBeVisible();
 });

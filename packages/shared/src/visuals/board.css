@@ -50,7 +50,9 @@
 .board-cell {
   position: relative;
   border: 0;
-  background: #f5f5f1;
+  --tile-base: #f5f5f1;
+  --tile-fill: var(--tile-base);
+  background: var(--tile-fill);
   padding: 0;
   display: grid;
   place-items: center;
@@ -59,7 +61,7 @@
   isolation: isolate;
 }
 .board-cell.dark {
-  background: #deded9;
+  --tile-base: #deded9;
 }
 .board-cell::before {
   content: "";
@@ -85,7 +87,7 @@
   z-index: 4;
 }
 .board-cell.inactive {
-  background: #1a1a1a;
+  --tile-base: #1a1a1a;
   border-color: #262b30;
 }
 .board-cell.inactive::before {
@@ -214,16 +216,58 @@
 
 .polygonal .checkerboard { position:absolute; inset:0; display:block }
 .polygonal .board-cell { position:absolute; display:block }
-.polygonal .board-cell:not(:disabled):hover { transform:none; background:#badee9 }
-.polygonal .board-cell.selected { background:#ffe899 }
+.polygonal .board-cell:not(:disabled):hover { transform:none; --tile-base:#badee9 }
+.polygonal .board-cell.selected { --tile-base:#ffe899 }
 .polygonal .board-cell .board-piece, .polygonal .token-drop-preview {
   position:absolute; top:var(--center); left:50%; translate:-50% -50%; width:70%; height:auto; aspect-ratio:1;
 }
 .triangular .board-cell .board-piece, .triangular .token-drop-preview { width:43% }
-.board-cell .board-piece.recent {
-  translate:0 -3px;
+@property --tile-rise {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
 }
-.polygonal .board-cell .board-piece.recent { translate:-50% calc(-50% - 2px) }
+.board-cell.recent {
+  --tile-rise: min(3px, var(--cell-size) * .09);
+  --tile-fill: color-mix(in oklch, var(--player-color, var(--tile-base)) 65%, var(--tile-base));
+  z-index: 3;
+}
+.board-cell {
+  translate: 0 calc(-1 * var(--tile-rise));
+  overflow: visible;
+}
+.corner-view .board-cell {
+  translate: var(--tile-rise) calc(-1 * var(--tile-rise));
+}
+/* Clip only the hit surface so the token can extend beyond the face. */
+.polygonal .checkerboard .board-cell {
+  background: transparent;
+  pointer-events: none;
+}
+.polygonal .checkerboard .board-cell:not(.inactive)::before,
+.polygonal .checkerboard .board-cell.show-inactive::before,
+.polygonal .checkerboard .board-cell:not(.inactive)::after {
+  content: "";
+  position: absolute;
+  display: block;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  clip-path: var(--tile-shape);
+  transform: none;
+  background: var(--tile-fill);
+  pointer-events: auto;
+  z-index: -1;
+}
+.polygonal .checkerboard .board-cell:not(.inactive)::after {
+  translate: 0 var(--tile-rise);
+  background: color-mix(in oklch, var(--tile-fill), black 24%);
+  pointer-events: none;
+  z-index: -2;
+}
+.corner-view .polygonal .checkerboard .board-cell:not(.inactive)::after {
+  translate: calc(-1 * var(--tile-rise)) var(--tile-rise);
+}
 .path-overlay .wire-spark {
   stroke-dasharray:.32 2.3;
   animation:current-flow 950ms linear infinite, connected-flash 360ms ease-out;

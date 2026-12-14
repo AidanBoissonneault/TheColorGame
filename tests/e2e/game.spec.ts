@@ -771,7 +771,7 @@ for (const tile of ["triangle","hexagon"]) {
       await expect(host.getByTestId("board-stage")).toHaveClass(/polygonal/);
       await host.getByTestId("board-cell-0-0").tap();
       await host.getByTestId("commit-turn").click();
-      await expect(guest.locator(".board-piece.recent")).toHaveCount(1);
+      await expect(guest.locator(".board-cell.recent .board-piece")).toHaveCount(1);
       await guest.getByTestId("board-cell-5-0").tap();
       await guest.getByTestId("board-cell-0-1").click({delay:500});
       await expect(guest.getByTestId("board-cell-0-1").locator("[data-color=B]")).toBeVisible();

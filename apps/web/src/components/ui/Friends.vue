@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import PlayerToken from "../lobby/PlayerToken.vue";
-import { computed, onMounted, onUnmounted, ref } from "vue";
+import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 
 import { games, type GameId } from "@byaidan/sdk/contracts";
 
@@ -16,10 +16,12 @@ type Contact = {
   username: string;
   status: "received" | "sent" | "friends" | "none";
 };
-const props = defineProps<{ request: (path: string, data?: object) => Promise<Contact[]> }>();
+const props = defineProps<{ username: string; lobby?: string; request: (path: string, data?: object) => Promise<Contact[]> }>();
 const sections = { friends: "My friends", add: "Add friend", sent: "Sent" };
 type Section = keyof typeof sections;
-const section = ref<Section>("friends");
+const inviter = new URLSearchParams(location.search).get("signup") ?? "";
+const referred = /^[a-z0-9_]{3,20}$/i.test(inviter) && inviter !== props.username;
+const section = ref<Section>(referred ? "add" : "friends");
 const contacts = ref<Contact[]>([]);
 const selected = ref("");
 const friend = computed(() => friends.value.find(row => row.username === selected.value));
@@ -47,7 +49,7 @@ const actions = {
   friends: {},
   none: { request: "Send request" },
 };
-const query = ref("");
+const query = ref(referred ? inviter : "");
 const search = ref("");
 const rows = ref<Contact[]>([]);
 const pending = ref(false);
@@ -66,18 +68,67 @@ const empty = computed(() => ({
   add: "No players found.",
 })[section.value]);
 
-async function load(term = "", change?: { username: string; action: string }) {
+const signupLink = location.origin + "/?signup=" + encodeURIComponent(props.username) + "#friends";
+const copyState = ref("");
+async function copySignup() {
+  try {
+    await navigator.clipboard.writeText(signupLink);
+    copyState.value = "Copied!";
+  } catch {
+    copyState.value = "manual";
+  }
+}
+const invited = ref(new Set<string>());
+async function invite(username: string) {
+  pending.value = true;
+  message.value = "";
+  try {
+    await props.request("friends/invites", { code: props.lobby, username });
+    invited.value.add(username);
+  } catch (error) {
+    message.value = error instanceof Error ? error.message : "Could not send invite.";
+  } finally {
+    pending.value = false;
+  }
+}
+const searching = ref(false);
+const revision = ref(0);
+const term = computed(() => query.value.trim().replace(/^@/, ""));
+watch([term, section, revision], ([value, tab], _, cleanup) => {
+  search.value = "";
+  rows.value = [];
+  searching.value = false;
+  message.value = "";
+  if (tab !== "add" || !/^[a-z0-9_]{3,20}$/i.test(value)) return;
+  searching.value = true;
+  let current = true;
+  const timeout = window.setTimeout(async () => {
+    try {
+      const results = await props.request("friends?q=" + encodeURIComponent(value));
+      if (!current) return;
+      rows.value = results;
+      search.value = value;
+    } catch (error) {
+      if (current) message.value = error instanceof Error ? error.message : "Please try again.";
+    } finally {
+      if (current) searching.value = false;
+    }
+  }, 280);
+  cleanup(() => {
+    current = false;
+    clearTimeout(timeout);
+  });
+}, { immediate: true });
+
+async function load(change?: { username: string; action: string }) {
   if (pending.value) return;
   pending.value = true;
   message.value = "";
   try {
     if (change) await props.request("friends", change);
-    if (!term || change) contacts.value = await props.request("friends");
+    contacts.value = await props.request("friends");
     if (change?.action === "remove") selected.value = "";
-    if (term) {
-      rows.value = await props.request("friends?q=" + encodeURIComponent(term));
-      search.value = term;
-    }
+    if (change) revision.value++;
   } catch (error) {
     message.value = error instanceof Error ? error.message : "Please try again.";
   } finally {
@@ -88,7 +139,6 @@ function select(next: Section) {
   section.value = next;
   message.value = "";
   if (next !== "add") void load();
-  else if (search.value) void load(search.value);
 }
 let timer: number;
 onMounted(() => {
@@ -106,16 +156,20 @@ onUnmounted(() => clearInterval(timer));
 </script>
 <template>
   <template v-if="friend">
-    <button class="button back" @click="selected = ''">Back to friends</button>
+    <button class="button friend-back" @click="selected = ''">Back to friends</button>
     <section class="profile stack">
       <div class="person">
         <span class="avatar"><PlayerToken :icon="friend.icon" :seat="0" /><i :class="{ online: friend.online }" /></span>
         <h2>{{ friend.name }} <span class="handle">@{{ friend.username }}</span></h2>
       </div>
-      <p>Last played ? {{ elapsed(friend) }}</p>
-      <a v-if="friend.online && friend.code && friend.game" class="button primary" :href="join(friend)">
+      <p>Last played &middot; {{ elapsed(friend) }}</p>
+      <a v-if="!lobby && friend.online && friend.code && friend.game" class="button primary" :href="join(friend)">
         Join {{ games[friend.game].title }}
       </a>
+      <button v-if="lobby && friend.code !== lobby" class="button primary"
+        :disabled="pending || invited.has(friend.username)" @click="invite(friend.username)">
+        {{ invited.has(friend.username) ? 'Invited' : 'Invite to game' }}
+      </button>
       <h3>Online stats</h3>
       <dl>
         <div><dt>Played</dt><dd>{{ totals.played }}</dd></div>
@@ -124,7 +178,7 @@ onUnmounted(() => clearInterval(timer));
       </dl>
       <p v-if="message" role="alert">{{ message }}</p>
       <button class="button remove" :disabled="pending"
-        @click="load(section === 'add' ? search : '', { username: friend.username, action: 'remove' })">Remove friend</button>
+        @click="load({ username: friend.username, action: 'remove' })">Remove friend</button>
     </section>
   </template>
   <template v-else>
@@ -136,15 +190,19 @@ onUnmounted(() => clearInterval(timer));
     </button>
   </nav>
   <div :key="section" class="friend-content stack">
-    <form v-if="section === 'add'" class="stack" @submit.prevent="load(query.trim().replace(/^@/, ''))">
+    <template v-if="section === 'add'">
       <label>Find a player
-        <input v-model="query" placeholder="Username" required pattern="@?[a-zA-Z0-9_]{3,20}" title="Enter 3 to 20 letters, digits or underscores" />
+        <input v-model="query" placeholder="Username" autocomplete="off" maxlength="21" />
       </label>
-      <button class="button primary" :disabled="pending">Search</button>
-    </form>
+      <p v-if="!search && !searching" class="muted small">Enter 3 to 20 letters, digits or underscores.</p>
+      <button class="button secondary" @click="copySignup">
+        {{ copyState === 'Copied!' ? 'Signup link copied' : 'Copy signup invite link' }}
+      </button>
+      <input v-if="copyState === 'manual'" aria-label="Signup invite link" readonly :value="signupLink" @focus="($event.target as HTMLInputElement).select()" />
+    </template>
     <p v-if="section === 'add'" class="muted small">Friends can see your room code and join or watch your online games.</p>
     <p v-if="message" role="alert">{{ message }}</p>
-    <p v-else-if="pending" role="status">Loading...</p>
+    <p v-else-if="pending || searching" role="status">Loading...</p>
     <section v-for="group in groups" :key="group.title">
       <h3>{{ group.title }}</h3>
       <p class="muted" v-if="!pending && !message && !group.members.length">{{ empty }}</p>
@@ -158,7 +216,11 @@ onUnmounted(() => clearInterval(timer));
             <span class="name">{{ row.name }}<span class="handle">@{{ row.username }}</span></span>
             <span class="activity"><small>Last played</small>{{ elapsed(row) }}</span>
           </button>
-          <a v-if="row.online && row.code && row.game" class="button primary" :href="join(row)">Join</a>
+          <button v-if="lobby && row.code !== lobby" class="button primary"
+            :disabled="pending || invited.has(row.username)" @click="invite(row.username)">
+            {{ invited.has(row.username) ? 'Invited' : 'Invite' }}
+          </button>
+          <a v-else-if="!lobby && row.online && row.code && row.game" class="button primary" :href="join(row)">Join</a>
         </template>
         <template v-else>
         <div class="person">
@@ -170,12 +232,12 @@ onUnmounted(() => clearInterval(timer));
         </span>
         <div class="contact-actions">
           <button v-for="(label, action) in actions[row.status]" :key="action"
-          class="button" :disabled="pending" @click="load(section === 'add' ? search : '', { username: row.username, action: String(action) })">{{ label }}</button>
+          class="button" :disabled="pending" @click="load({ username: row.username, action: String(action) })">{{ label }}</button>
         </div>
         </template>
       </div>
     </section>
-    <button v-if="message" class="button" @click="load(section === 'add' ? query.trim().replace(/^@/, '') : '')">Retry</button>
+    <button v-if="message" class="button" @click="section === 'add' ? revision++ : load()">Retry</button>
   </div>
   </template>
 </template>
@@ -191,7 +253,20 @@ onUnmounted(() => clearInterval(timer));
 .handle, .activity small { display: block; color: #bbb; font-size: .78rem; margin: 4px 0; }
 .activity { margin-left: auto; text-align: right; flex: none; }
 .profile { overflow-y: auto; align-content: start; padding: 22px; }
-.back { justify-self: start; }
+.friend-back.button {
+  display: flex;
+  width: fit-content;
+  margin: 0 0 12px;
+  justify-self: start;
+  position: static;
+  align-self: start;
+  min-height: 44px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .profile, .friend-content, .friend-back, nav, .contact { animation: reveal 180ms ease-out; }
+  nav button, .card { transition: background-color 160ms, color 160ms, opacity 160ms; }
+}
+@keyframes reveal { from { opacity: 0; transform: translateY(6px); } }
 .profile h3 { margin: 16px 0 0; }
 dl { display: flex; justify-content: space-around; background: #141414; padding: 18px 0; text-align: center; margin: 0; }
 dt { color: #bbb; font-size: .8rem; }

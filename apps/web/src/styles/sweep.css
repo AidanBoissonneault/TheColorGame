@@ -1358,8 +1358,10 @@ select {
   padding: 16px;
   box-shadow: 0 6px 0 #090909;
 }
-.board-cell:not(:disabled) {
+.board-cell {
   transition:
+    --tile-rise 240ms ease-in-out,
+    background-color 240ms ease-in-out,
     transform 130ms ease,
     filter 130ms ease;
 }
@@ -2137,10 +2139,36 @@ body, #app {
 .room-app-shell {
   z-index: 1;
 }
-/* Only exposed edges have side faces; internal tiles must not show through. */
-.corner-view .board-cell:not(.exposed-bottom)::before,
-.corner-view .board-cell:not(.exposed-left)::after {
-  display: none;
+/* Interior faces extend only as far as the tile rises. */
+.board-stage:not(.polygonal) .board-cell:not(.inactive)::before {
+  height: var(--tile-rise);
+  pointer-events: none;
+}
+.board-stage:not(.polygonal) .board-cell.exposed-bottom::before {
+  height: calc(4px + var(--tile-rise));
+}
+.corner-view .board-stage:not(.polygonal) .board-cell.exposed-bottom::before {
+  height: calc(var(--depth) + var(--tile-rise));
+}
+.corner-view .board-stage:not(.polygonal) .board-cell::after {
+  width: var(--tile-rise);
+}
+.corner-view .board-stage:not(.polygonal) .board-cell.exposed-left::after {
+  width: calc(var(--depth) + var(--tile-rise));
+}
+.board-stage:not(.polygonal) .board-cell.recent::before {
+  background: color-mix(in oklch, var(--tile-fill), black 22%);
+}
+.corner-view .board-stage:not(.polygonal) .board-cell.recent::after {
+  background: color-mix(in oklch, var(--tile-fill), black 32%);
+}
+.board-cell::before, .board-cell::after {
+  transition: background-color 240ms ease-in-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .board-cell, .board-cell::before, .board-cell::after {
+    transition: none;
+  }
 }
 @media (max-width: 700px), ((max-height: 500px) and (pointer: coarse)) {
   .phase-action-dock:not(:empty) {
@@ -2267,7 +2295,7 @@ body, #app {
 .palette-pages span { font-size: .75rem; }
 
 /* Only the outside edge of a playable tile has a slab face. */
-.board-cell:not(.exposed-bottom)::before { display: none; }
+
 .corner-view .board-cell.inactive::before,
 .corner-view .board-cell.inactive::after { display: none; }
 
@@ -2296,3 +2324,25 @@ body, #app {
 .room-bottom-dock:has(.token-picker-content.open) { z-index:1001 }
 .token-picker-content.dragging { pointer-events:none; opacity:.28 }
 #phase-action-dock:not(:has(.phase-dock-content)) > .topbar-forfeit { grid-column:1/-1; justify-self:center; max-width:180px }
+
+.game-period { color: var(--cyan); }
+@view-transition { navigation: auto; }
+@media (prefers-reduced-motion: no-preference) {
+  .game-menu:not(.lobby-screen) { view-transition-name: color-game; }
+  ::view-transition-group(*) { animation-duration: 300ms; }
+  dialog[open] { animation: dialog-open 160ms ease-out; }
+  .lobby-board-settings, .game-screen > .results-screen { animation: panel-arrive 180ms ease-out; }
+  .tile, .account-nav > :is(a, button) { transition: transform 160ms, color 160ms, background-color 160ms; }
+}
+@keyframes dialog-open { from { opacity: 0; } }
+@supports not (view-transition-name: entry) {
+  @media (prefers-reduced-motion: no-preference) {
+    .page-shell .game-menu { animation: panel-arrive 240ms ease-out; }
+  }
+}
+@keyframes panel-arrive {
+  from { opacity: 0; transform: translateY(8px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+}

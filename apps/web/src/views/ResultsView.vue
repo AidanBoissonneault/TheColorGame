@@ -56,7 +56,7 @@ const showReplay = ref(false);
 <style scoped>
 .results-screen { position:relative; flex:1; min-height:0; display:flex; flex-direction:column }
 .results-screen > .game-board-panel {background:transparent; padding:0; border:0; box-shadow:none}
-.victory { position:absolute; z-index:8; top:52%; left:50%; translate:-50% -50%; width:min(282px,86%); text-align:center; background:#191919; border:3px solid #ffd360; box-shadow:0 7px #080808; padding:12px; }
+.victory { position:absolute; z-index:8; top:52%; left:50%; translate:-50% -50%; width:min(282px,86%); text-align:center; background:#191919eb; border:0; border-radius:14px; box-shadow:0 8px 28px #0006; padding:12px; }
 .victory .actions { justify-content:center; flex-wrap:nowrap; gap:8px }
 .victory .button {flex:1; padding:6px 4px; min-height:44px}
 .victory strong {color:#ffd360}

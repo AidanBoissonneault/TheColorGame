@@ -13,16 +13,18 @@ import LegalView from "../views/LegalView.vue";
 import { getLegalPage } from "../services/legal";
 
 import PatchNotes from "../components/ui/PatchNotes.vue";
+import StatsPage from "../components/ui/StatsPage.vue";
 import Friends from "../components/ui/Friends.vue";
 import { request } from "../components/ui/accountRequest";
 import { usePresence } from "../composables/usePresence";
 
 const player = ref<{ name: string; username: string } | null>(null);
 usePresence(player);
-const tabs = ["#games", "#watch", "#friends", "#patch-notes"];
+const tabs = ["#games", "#watch", "#friends", "#stats", "#patch-notes"];
 const readTab = () => tabs.includes(location.hash) ? location.hash : "#games";
 const tab = ref(readTab());
 const direction = ref("forward");
+const stats = computed(() => tab.value === "#stats");
 const notes = computed(() => tab.value === "#patch-notes");
 const friends = computed(() => tab.value === "#friends");
 const legal = getLegalPage(location.pathname);
@@ -64,7 +66,7 @@ async function resolve() {
 }
 onMounted(() => {
   window.addEventListener("hashchange", syncTab);
-  if (legal || watching.value || friends.value || notes.value) return;
+  if (legal || tab.value !== "#games") return;
   const invite =
     location.pathname.match(/^\/r\/([a-z]{3})\/?$/i)?.[1] ||
     new URLSearchParams(location.search).get("room");
@@ -77,13 +79,14 @@ onMounted(() => {
 <template>
   <AmbientBackground />
   <div class="arcade page-shell">
-    <GamesHeader v-model="player" :notes="notes && !legal" :friends="friends && !legal" :legal="!!legal" :watching="watching" />
+    <GamesHeader v-model="player" :stats="stats && !legal" :notes="notes && !legal" :friends="friends && !legal" :legal="!!legal" :watching="watching" />
     <LegalView v-if="legal" :page="legal" />
     <Transition v-else :name="direction" mode="out-in">
     <main v-if="notes"><PatchNotes /></main>
+    <main v-else-if="stats"><StatsPage :username="player?.username" /></main>
     <main v-else-if="friends">
       <div class="intro"><h1>Friends<span>.</span></h1></div>
-      <Friends v-if="player" :key="player.username" :request="request" />
+      <Friends v-if="player" :key="player.username" :username="player.username" :request="request" />
       <p v-else>Sign in to manage friends.</p>
     </main>
     <main v-else :key="tab" :class="{ watching }">
@@ -112,13 +115,14 @@ onMounted(() => {
           :href="'/' + id"
           :class="id"
           class="tile"
+          :style="{ viewTransitionName: id + '-game' }"
         >
           <div class="art" aria-hidden="true">
             <GameBoard thumbnail :arena="arena" :pieces="pieces" inert />
           </div>
           <div class="caption">
             <small>{{ game.seats }}</small>
-            <h2>{{ game.title }} <span aria-hidden="true">&gt;</span></h2>
+            <h2>{{ game.title }}<span class="game-period">.</span> <span class="arrow" aria-hidden="true">&gt;</span></h2>
             <p>{{ game.description }}</p>
           </div>
         </a>
@@ -138,7 +142,7 @@ onMounted(() => {
           </div>
           <div class="caption">
             <small>Coming soon</small>
-            <h2>The Hidden Stock Game</h2>
+            <h2>The Hidden Stock Game<span class="game-period">.</span></h2>
             <p>Trade mystery stocks and use market clues to uncover their identities.</p>
           </div>
         </article>
@@ -249,9 +253,9 @@ a.tile:hover {
   padding: 24px;
 }
 
+.arrow { float: right; }
+.stock .game-period { color: #ffd360; }
 h2 {
-  display: flex;
-  justify-content: space-between;
   margin: 10px 0;
   color: white;
   font-size: clamp(1.15rem, 2.5vw, 1.65rem);

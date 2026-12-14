@@ -91,7 +91,7 @@ function tileStyle(c: Cell) {
     top:(p.y-bounds.value.y-top*height)*unit+'px',
     width:unit+'px',height:height*unit+'px',
     '--center':top*100+'%',
-    clipPath:hex.value ? 'polygon(50% 1%,99% 25%,99% 75%,50% 99%,1% 75%,1% 25%)'
+    '--tile-shape':hex.value ? 'polygon(50% 1%,99% 25%,99% 75%,50% 99%,1% 75%,1% 25%)'
       : down ? 'polygon(1% 1%,99% 1%,50% 99%)' : 'polygon(50% 1%,99% 99%,1% 99%)'
   };
 }
@@ -491,6 +491,7 @@ watch(
       >
         <div
           ref="grid"
+          :style="{ '--player-color': playerColor }"
           class="checkerboard"
           role="group"
           aria-label="Arena board"
@@ -502,10 +503,10 @@ watch(
             :key="key(cell)"
             type="button"
             class="board-cell"
-            :style="[tileStyle(cell), recent.has(key(cell)) && piecesByCell.has(key(cell))
-              ? { backgroundColor: playerColor } : undefined]"
+            :style="tileStyle(cell)"
             @contextmenu="tokenDrops && $event.preventDefault()"
             :class="{
+              recent: recent.has(key(cell)) && piecesByCell.has(key(cell)),
               dark: (cell.x + cell.y) % 2 === 1,
               inactive: !active.has(key(cell)),
               selected: selectedCells.has(key(cell)),
@@ -527,7 +528,7 @@ watch(
               ><span
                 v-if="piecesByCell.has(key(cell))"
                 :key="piecesByCell.get(key(cell))!.color"
-                class="board-piece" :class="{recent: recent.has(key(cell))}"
+                class="board-piece"
                 :data-color="piecesByCell.get(key(cell))!.color"
                 :style="{
                   '--piece-color': colors.get(

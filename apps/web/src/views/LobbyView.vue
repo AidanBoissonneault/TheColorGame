@@ -46,7 +46,7 @@ async function copyInvite() {
   <div v-if="room" class="game-menu lobby-screen">
     <h1 class="menu-title">
       <span class="title-the">The</span> <span class="title-color">Color</span>{{ " " }}
-      <span class="title-game">Game</span>
+      <span class="title-game">Game<span class="game-period">.</span></span>
     </h1>
     <div class="menu-layout">
       <section class="menu-card">

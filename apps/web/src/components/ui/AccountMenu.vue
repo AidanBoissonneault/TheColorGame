@@ -1,51 +1,16 @@
 <script setup lang="ts">
 import { basePalette } from "@byaidan/sdk/visuals";
 import PlayerToken from "../lobby/PlayerToken.vue";
+import GameInvites from "./GameInvites.vue";
 import Friends from "./Friends.vue";
 import { request as accountRequest } from "./accountRequest";
-import { games, type GameId } from "@byaidan/sdk/contracts";
-import { computed, onMounted, ref } from "vue";
+import PlayerStats from "./PlayerStats.vue";
+import type { GameId } from "@byaidan/sdk/contracts";
+import { onMounted, ref } from "vue";
 
-const props = defineProps<{ game?: GameId }>();
-type Result = { game: GameId; played: number; wins: number };
-const results = ref<Result[]>();
-const summaries = computed(() => {
-  const ids = props.game ? [props.game] : Object.keys(games) as GameId[];
-  const rows: { title: string; played: number; wins: number }[] = ids.map(id => {
-    const row = results.value?.find(result => result.game === id);
-    return { title: games[id].title, played: row?.played ?? 0, wins: row?.wins ?? 0 };
-  });
-  if (!props.game) rows.unshift({
-    title: "All games",
-    played: rows.reduce((sum, row) => sum + row.played, 0),
-    wins: rows.reduce((sum, row) => sum + row.wins, 0),
-  });
-  return rows;
-});
-
-const highlights = computed(() => summaries.value[0]);
-const statsFailed = ref(false);
-let statsRequest = 0;
-
-async function loadStats() {
-  const current = ++statsRequest;
-  results.value = undefined;
-  statsFailed.value = false;
-  try {
-    const rows = await request("profile/stats" + (props.game ? "?game=" + props.game : ""));
-    if (current === statsRequest) results.value = rows;
-  } catch {
-    if (current === statsRequest) statsFailed.value = true;
-  }
-}
-
-function showStats() {
-  show("Stats");
-}
-
+const props = defineProps<{ game?: GameId; lobby?: string; legal?: boolean }>();
 type Mode =
   | "Friends"
-  | "Stats"
   | "Sign in"
   | "Sign up"
   | "Choose your name"
@@ -70,12 +35,12 @@ const token = query.get("token");
 const callbackURL =
   location.origin +
   location.pathname +
-  (query.has("room") ? "?room=" + encodeURIComponent(query.get("room")!) : "");
+  (query.has("signup") ? "?signup=" + encodeURIComponent(query.get("signup")!) + "#friends" :
+   query.has("room") ? "?room=" + encodeURIComponent(query.get("room")!) : "");
 
 function show(next: Mode) {
   message.value = password.value = "";
   accepted.value = false;
-  if (next === "Stats" || (next === "Account" && player.value)) void loadStats();
   mode.value = next;
   dialog.value?.showModal();
 }
@@ -98,12 +63,16 @@ async function selectIcon(icon: string) {
   }
 }
 
-function openSection(section: "Friends" | "Stats") {
+function openStats() {
+  dialog.value?.close();
+  location.assign(props.legal ? "/#stats" : "#stats");
+}
+
+function openFriends() {
   if (!player.value) {
     show("Sign in");
-    message.value = section === "Friends" ? "Sign in to manage friends." : "Sign in to see your stats.";
-  } else if (section === "Stats") void showStats();
-  else if (props.game) show(section);
+    message.value = "Sign in to manage friends.";
+  } else if (props.game) show("Friends");
   else {
     dialog.value?.close();
     location.assign("/#friends");
@@ -115,7 +84,10 @@ async function refresh() {
   player.value = result.player;
   methods.value = result.methods;
   if (result.signedIn && !result.player) show("Choose your name");
-  else dialog.value?.close();
+  else if (!result.signedIn && query.has("signup")) {
+    query.delete("signup");
+    show("Sign up");
+  } else dialog.value?.close();
 }
 
 onMounted(async () => {
@@ -196,14 +168,14 @@ async function submit(provider?: "google") {
 <template>
   <nav class="account-nav" :class="{ internal: game }" aria-label="Main navigation">
     <slot />
-    <button v-if="game" @click="openSection('Friends')">Friends</button>
-    <button class="stats-link" @click="openSection('Stats')">Stats</button>
-    <slot name="notes" />
+    <button v-if="game" @click="openFriends()">{{ lobby ? "Invite friends" : "Friends" }}</button>
+    <slot name="pages" />
     <button class="account-link" @click="show(player ? 'Account' : 'Sign in')">
       <PlayerToken v-if="player" :seat="0" :icon="player.icon" />
       <span class="nickname">{{ player?.name ?? "Sign in" }}</span>
     </button>
   </nav>
+  <GameInvites v-if="player && !lobby" :key="player.username" />
   <dialog
     ref="dialog"
     :class="{ expanded: mode === 'Account' || mode === 'Friends' }"
@@ -226,16 +198,7 @@ async function submit(provider?: "google") {
           <PlayerToken :seat="0" :icon="player?.icon" />
           <p>{{ player?.name }}<span class="handle">@{{ player?.username }}</span></p>
         </div>
-        <section v-if="results && highlights" class="highlights">
-          <h3>{{ highlights.title }}</h3>
-          <dl>
-            <div><dt>Played</dt><dd>{{ highlights.played }}</dd></div>
-            <div><dt>Wins</dt><dd>{{ highlights.wins }}</dd></div>
-            <div><dt>Win rate</dt><dd>{{ highlights.played ? Math.round(100 * highlights.wins / highlights.played) + "%" : "-" }}</dd></div>
-          </dl>
-        </section>
-        <button v-else-if="statsFailed" @click="loadStats">Retry loading stats</button>
-        <p v-else role="status">Loading stats...</p>
+        <PlayerStats v-if="player" compact :game="game" :username="player.username" />
         <span class="small muted">Choose your icon</span>
         <div role="group" aria-label="Choose your icon" class="icons">
           <button v-for="token in basePalette" :key="token.id"
@@ -244,32 +207,14 @@ async function submit(provider?: "google") {
             <PlayerToken :seat="0" :icon="token.id" />
           </button>
         </div>
-        <button class="button primary" :disabled="pending" @click="openSection('Friends')">Friends</button>
-        <button class="button" :disabled="pending" @click="showStats">My stats</button>
+        <button class="button primary" :disabled="pending" @click="openFriends()">Friends</button>
+        <button class="button" :disabled="pending" @click="openStats()">My stats</button>
         <button class="button" :disabled="pending" @click="submit()">
           Sign out
         </button>
       </template>
       <template v-else-if="mode === 'Friends'">
-        <Friends :request="request" />
-        <button @click="show('Account')">Back to profile</button>
-      </template>
-      <template v-else-if="mode === 'Stats'">
-        <template v-if="results">
-          <p class="muted">Online rounds played as @{{ player?.username }}</p>
-          <section v-for="row in summaries" :key="row.title" class="stats">
-            <h3>{{ row.title }}</h3>
-            <dl>
-              <div><dt>Played</dt><dd>{{ row.played }}</dd></div>
-              <div><dt>Wins</dt><dd>{{ row.wins }}</dd></div>
-              <div><dt>Losses</dt><dd>{{ row.played - row.wins }}</dd></div>
-              <div><dt>Win rate</dt><dd>{{ row.played ? Math.round(100 * row.wins / row.played) + "%" : "-" }}</dd></div>
-            </dl>
-          </section>
-          <p v-if="!summaries[0]?.played">Finish an online round to see your first result.</p>
-        </template>
-        <button v-else-if="statsFailed" @click="loadStats">Retry loading stats</button>
-        <p v-else role="status">Loading stats...</p>
+        <Friends v-if="player" :username="player.username" :lobby="lobby" :request="request" />
         <button @click="show('Account')">Back to profile</button>
       </template>
       <template
@@ -407,28 +352,6 @@ dialog.expanded { width: min(94vw, 540px); }
 .identity { display: flex; align-items: center; gap: 14px; }
 .identity p { font-size: 1.3rem; overflow-wrap: anywhere; }
 .identity .handle { display: block; font-size: 0.82rem; margin: 0; }
-.highlights { background: #141414; border-radius: 10px; padding: 16px 8px; text-align: center; }
-.highlights h3 { margin: 0 0 14px; font-size: 0.9rem; color: var(--muted); }
-.highlights dl { display: grid; grid-template-columns: repeat(3, 1fr); margin: 0; }
-.highlights dl div { display: flex; flex-direction: column-reverse; gap: 6px; }
-.highlights dt { font-size: clamp(0.65rem, 2vw, 0.82rem); }
-.highlights dd { margin: 0; font-size: clamp(1.25rem, 5vw, 2rem); color: var(--cyan); }
-.highlights div:nth-child(2) dd { color: var(--lime); }
-.highlights div:last-child dd { color: var(--yellow); }
-.stats {
-  background: #141414;
-  padding: 16px;
-  border-radius: 10px;
-}
-.stats h3 { color: var(--cyan); }
-.stats dl {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 16px;
-  margin: 16px 0 0;
-}
-.stats dt { color: var(--muted); font-size: 0.8rem; }
-.stats dd { margin: 6px 0 0; font-size: 1.35rem; }
 .account-nav {
   display: flex;
   align-items: center;
@@ -468,10 +391,11 @@ dialog.expanded { width: min(94vw, 540px); }
 .account-link .player-token { flex-shrink: 0; }
 .account-nav .player-token { width: 24px; height: 24px; }
 @media (max-width: 490px) {
-  .account-nav:not(.internal) .stats-link { display: none; }
+  .account-nav { flex-wrap: wrap; row-gap: 0; }
+  .account-nav:not(.internal) { font-size: clamp(.61rem, 2.65vw, .75rem); }
+  .account-nav:not(.internal) .account-link { max-width: 19vw; gap: 3px; }
 }
 @media (max-width: 370px) {
-  .account-nav .stats-link { display: none; }
   .account-nav { font-size: 0.65rem; }
   .account-nav .account-link { gap: 4px; }
 }
@@ -498,9 +422,9 @@ dialog {
   margin: auto;
   width: min(92vw, 400px);
   padding: 24px;
-  background: #202020;
   color: #fff;
-  border: 3px solid #484848;
+  border: 0;
+  background: #202020f5;
   border-radius: 16px;
   font-family: var(--font-display);
 }

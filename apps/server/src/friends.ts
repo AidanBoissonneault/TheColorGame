@@ -74,6 +74,40 @@ export function friendRoutes(identity: (env: Env, request: Request) => Promise<s
     if (!result.meta.changes) return c.json({ message: "Friend list changed. Refresh and try again." }, 409);
     return c.json({ ok: true });
   });
+  app.post("/invites", async c => {
+    assertSameOrigin(c.req.raw);
+    await checkLobbyRateLimit(c.env.DB, c.req.raw);
+    const parsed = z.object({ username, code: z.string().regex(/^[A-Z]{3}$/) })
+      .safeParse(await readJson(c.req.raw));
+    if (!parsed.success) return c.json({ message: "Invalid invitation." }, 400);
+    const result = await c.env.DB.prepare(`
+      UPDATE friendships SET invite_room=r.id, invited_by=?1, invited_at=?4
+      FROM profiles p, rooms r
+      WHERE accepted=1 AND p.username=?2 AND r.code=?3 AND r.phase='lobby' AND r.expires_at>?4
+        AND ((sender=?1 AND recipient=p.userId) OR (recipient=?1 AND sender=p.userId))
+        AND EXISTS (SELECT 1 FROM room_players rp JOIN players s ON s.id=rp.player_id
+          WHERE rp.room_id=r.id AND rp.eliminated=0 AND s.user_id=?1)
+        AND NOT EXISTS (SELECT 1 FROM room_players rp JOIN players s ON s.id=rp.player_id
+          WHERE rp.room_id=r.id AND rp.eliminated=0 AND s.user_id=p.userId)
+    `).bind(c.get("user"), parsed.data.username, parsed.data.code, Date.now()).run();
+    if (!result.meta.changes) return c.json({ message: "This friend or lobby is unavailable." }, 409);
+    return c.json({ ok: true });
+  });
+  app.get("/invites", async c => {
+    const rows = await c.env.DB.prepare(`
+      SELECT p.username, r.code, r.game_id AS game, f.invited_at AS sent
+      FROM friendships f JOIN profiles p ON p.userId=f.invited_by
+      JOIN rooms r ON r.id=f.invite_room
+      WHERE f.accepted=1 AND (f.sender=?1 OR f.recipient=?1) AND f.invited_by<>?1
+        AND f.invited_at>?2-600000 AND r.phase='lobby' AND r.expires_at>?2
+        AND EXISTS (SELECT 1 FROM room_players rp JOIN players s ON s.id=rp.player_id
+          WHERE rp.room_id=r.id AND rp.eliminated=0 AND s.user_id=f.invited_by)
+        AND NOT EXISTS (SELECT 1 FROM room_players rp JOIN players s ON s.id=rp.player_id
+          WHERE rp.room_id=r.id AND rp.eliminated=0 AND s.user_id=?1)
+      ORDER BY f.invited_at DESC
+    `).bind(c.get("user"), Date.now()).all();
+    return c.json(rows.results);
+  });
   app.get("/rooms/:game", async c => {
     const game = c.req.param("game");
     if (!isGame(game)) return c.json({ message: "Unknown game." }, 404);
