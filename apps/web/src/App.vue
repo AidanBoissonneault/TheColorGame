@@ -1,8 +1,9 @@
 <script setup lang="ts">
+import GamesHeader from "./components/ui/GamesHeader.vue";
 import ByAidan from "./components/ui/ByAidan.vue";
 import ErrorBanner from "./components/ui/ErrorBanner.vue";
 import { colorHex, PALETTE } from "@color-link/shared";
-import { computed, onMounted } from "vue";
+import { computed, onMounted, ref } from "vue";
 import { useRoom } from "./composables/useRoom";
 import ViewerView from "./views/ViewerView.vue";
 import HomeView from "./views/HomeView.vue";
@@ -15,6 +16,8 @@ import RoomTopBar from "./components/room/RoomTopBar.vue";
 import RoomBottomDock from "./components/room/RoomBottomDock.vue";
 import AmbientBackground from "./components/ui/AmbientBackground.vue";
 const { room, session, busy, error, connection, restore } = useRoom();
+const player = ref<{ name: string; username: string } | null>(null);
+const menu = computed(() => !room.value || (room.value.phase === "lobby" && !session.value?.viewer));
 const currentColor = computed(() => {
   const player = room.value?.players.find(
     (player) => player.id === room.value?.currentPlayerId,
@@ -64,11 +67,12 @@ function clearScreenSnapshot(element: Element) {
     :class="{
       'page-shell': !room,
       'room-app-shell': !!room,
-      'menu-app-shell': !room || (room.phase === 'lobby' && !session?.viewer),
+      'menu-app-shell': menu,
       'viewer-app-shell': !!session?.viewer,
     }"
   >
-    <header v-if="room" class="site-header">
+    <GamesHeader v-if="menu" v-model="player" game="color" />
+    <header v-else-if="room" class="site-header">
       <a class="wordmark" href="/" aria-label="The Color Game ByAidan home"
         >The Color Game <small><ByAidan /></small></a
       >
@@ -85,7 +89,7 @@ function clearScreenSnapshot(element: Element) {
       </div>
     </header>
     <RoomBottomDock v-if="room && !session?.viewer" />
-    <RoomTopBar v-if="room && !session?.viewer" />
+    <RoomTopBar v-if="!menu && !session?.viewer" />
     <main :class="{ 'room-main': !!room }" :aria-busy="busy">
       <ErrorBanner v-model="error" data-testid="server-error" />
       <Transition
@@ -94,7 +98,7 @@ function clearScreenSnapshot(element: Element) {
         @before-leave="captureScreen"
         @after-leave="clearScreenSnapshot"
         @leave-cancelled="clearScreenSnapshot"
-        ><HomeView v-if="!room" />
+        ><HomeView v-if="!room" :player="player" />
         <ViewerView v-else-if="session?.viewer" />
         <LobbyView v-else-if="room.phase === 'lobby'" />
         <ArenaView v-else-if="room.phase === 'arena_submission'" />

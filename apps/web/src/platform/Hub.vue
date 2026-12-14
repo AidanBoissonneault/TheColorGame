@@ -5,16 +5,14 @@ import {
   isGame,
   roomCodeSchema,
 } from "@byaidan/platform/contracts";
-import ByAidan from "../components/ui/ByAidan.vue";
+import GamesHeader from "../components/ui/GamesHeader.vue";
 import AmbientBackground from "../components/ui/AmbientBackground.vue";
 import GameBoard from "../components/board/GameBoard.vue";
 import { arena, pieces } from "./color-preview";
 import LegalView from "../views/LegalView.vue";
 import { getLegalPage } from "../services/legal";
-import AccountMenu from "../components/ui/AccountMenu.vue";
 
 const legal = getLegalPage(location.pathname);
-const player = ref<{ name: string; username: string } | null>(null);
 const watching = ref(location.hash === "#watch");
 const code = ref("");
 function syncTab() {
@@ -64,14 +62,7 @@ onMounted(() => {
 <template>
   <AmbientBackground />
   <div class="arcade page-shell">
-    <header>
-      <a href="/" class="brand"><ByAidan /></a>
-      <AccountMenu v-model="player">
-        <a :href="legal ? '/' : '#games'" :aria-current="!legal && !watching ? 'page' : undefined">Games</a>
-        <a :href="legal ? '/#watch' : '#watch'" data-testid="watch-tab"
-          :aria-current="!legal && watching ? 'page' : undefined">Watch</a>
-      </AccountMenu>
-    </header>
+    <GamesHeader :legal="!!legal" :watching="watching" />
     <LegalView v-if="legal" :page="legal" />
     <Transition v-else :name="watching ? 'forward' : 'back'" mode="out-in">
     <main :key="String(watching)" :class="{ watching }">
@@ -148,13 +139,6 @@ onMounted(() => {
   width: min(960px, 90%);
   margin: auto;
 }
-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  min-height: 72px;
-}
 .watching {
   display: grid;
   align-content: center;
@@ -167,10 +151,6 @@ header {
   gap: 32px;
 }
 .watching form { justify-content: center; text-align: left; }
-@media (max-width: 590px) {
-  header { flex-direction: column; gap: 0; padding-top: 18px; }
-  header :deep(.account-nav) { width: 100%; justify-content: space-between; gap: 4px; }
-}
 @media (prefers-reduced-motion: no-preference) {
   .forward-enter-active, .forward-leave-active,
   .back-enter-active, .back-leave-active {
@@ -178,13 +158,6 @@ header {
   }
   .forward-enter-from, .back-leave-to { opacity: 0; transform: translateX(6%); }
   .forward-leave-to, .back-enter-from { opacity: 0; transform: translateX(-6%); }
-}
-.brand {
-  display: flex;
-  align-items: center;
-  gap: 18px;
-  font-size: 1.25rem;
-  text-decoration: none;
 }
 .intro,
 form {

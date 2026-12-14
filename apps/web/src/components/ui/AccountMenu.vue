@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { basePalette } from "@color-link/shared";
+import PatchNotes from "./PatchNotes.vue";
 import PlayerToken from "../lobby/PlayerToken.vue";
 import Friends from "./Friends.vue";
 import { games, termsVersion, type GameId } from "@byaidan/platform/contracts";
@@ -43,6 +44,7 @@ function showStats() {
 }
 
 type Mode =
+  | "Patch notes"
   | "Friends"
   | "Stats"
   | "Sign in"
@@ -205,10 +207,11 @@ async function submit(provider?: "google") {
 }
 </script>
 <template>
-  <nav class="account-nav" aria-label="Main navigation">
+  <nav class="account-nav" :class="{ internal: game }" aria-label="Main navigation">
     <slot />
     <button @click="openSection('Friends')">Friends</button>
-    <button @click="openSection('Stats')">Stats</button>
+    <button class="stats-link" @click="openSection('Stats')">Stats</button>
+    <button data-testid="patch-tab" @click="show('Patch notes')">Patch notes</button>
     <button class="account-link" @click="show(player ? 'Account' : 'Sign in')">
       <PlayerToken v-if="player" :seat="0" :icon="player.icon" />
       <span class="nickname">{{ player?.name ?? "Sign in" }}</span>
@@ -216,7 +219,7 @@ async function submit(provider?: "google") {
   </nav>
   <dialog
     ref="dialog"
-    :class="{ expanded: mode === 'Account' || mode === 'Friends' }"
+    :class="{ expanded: mode === 'Account' || mode === 'Friends' || mode === 'Patch notes' }"
     aria-labelledby="account-title"
     @cancel="mode === 'Choose your name' && $event.preventDefault()"
   >
@@ -231,7 +234,8 @@ async function submit(provider?: "google") {
           X
         </button>
       </header>
-      <template v-if="mode === 'Account'">
+      <PatchNotes v-if="mode === 'Patch notes'" :game="game" />
+      <template v-else-if="mode === 'Account'">
         <div class="identity">
           <PlayerToken :seat="0" :icon="player?.icon" />
           <p>{{ player?.name }}<span class="handle">@{{ player?.username }}</span></p>
@@ -477,6 +481,14 @@ dialog.expanded { width: min(94vw, 540px); }
 .nickname { overflow: hidden; text-overflow: ellipsis; }
 .account-link .player-token { flex-shrink: 0; }
 .account-nav .player-token { width: 24px; height: 24px; }
+@media (max-width: 490px) {
+  .account-nav:not(.internal) .stats-link { display: none; }
+}
+@media (max-width: 370px) {
+  .account-nav .stats-link { display: none; }
+  .account-nav { font-size: 0.65rem; }
+  .account-nav .account-link { gap: 4px; }
+}
 .icons {
   display: grid;
   grid-template-columns: repeat(8, minmax(0, 1fr));

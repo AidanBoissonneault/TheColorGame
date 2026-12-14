@@ -164,3 +164,28 @@ test("footer fills short pages and follows long content", async ({ page }) => {
     await expect(footer).toBeInViewport();
   }
 });
+
+test("shared navigation and mobile backdrop cover the viewport through the footer", async ({ browser }) => {
+  const page = await browser.newPage({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+  try {
+    for (const path of ["/", "/color"]) {
+      await page.goto(path);
+      const nav = page.getByRole("navigation", { name: "Main navigation" });
+      await expect(nav.getByTestId("watch-tab")).toHaveCount(path === "/" ? 1 : 0);
+      await expect(nav.getByTestId("patch-tab")).toBeVisible();
+      await expect(page.locator(".menu-tabs")).toHaveCount(path === "/" ? 0 : 1);
+      await expect(page.locator(".menu-tabs #patch-tab")).toHaveCount(0);
+      await expect(page.locator('meta[name="viewport"]')).toHaveAttribute("content", /viewport-fit=cover/);
+      const background = page.locator(".ambient-background");
+      for (const bottom of [false, true]) {
+        if (bottom) await page.getByRole("contentinfo").scrollIntoViewIfNeeded();
+        expect(await background.evaluate(el => {
+          const rect = el.getBoundingClientRect();
+          return rect.top < 0 && rect.bottom > innerHeight && document.body.scrollWidth <= innerWidth;
+        })).toBe(true);
+      }
+    }
+  } finally {
+    await page.close();
+  }
+});

@@ -267,7 +267,7 @@ test("mobile lobby and legal pages fit the viewport and keep controls usable", a
     await page.goto("/color");
     await expect(page).toHaveTitle("The Color Game ByAidan");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-      "The Color Game ByAidan",
+      "The Color Game",
     );
     expect(
       await page

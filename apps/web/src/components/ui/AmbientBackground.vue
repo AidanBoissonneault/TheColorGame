@@ -45,6 +45,14 @@ const style = {
   );
   transition: background 500ms ease;
 }
+/* Keep moving artwork behind the screen edges as mobile browser bars resize. */
+@media (pointer: coarse), (hover: none) {
+  .ambient-background {
+    --bleed: max(96px, 12lvh, env(safe-area-inset-top), env(safe-area-inset-bottom));
+    inset-block: calc(-1 * var(--bleed));
+    min-height: calc(100lvh + 2 * var(--bleed));
+  }
+}
 .ambient-wave,
 .ambient-splash {
   position: absolute;

@@ -7,7 +7,7 @@ export interface UiAccent {
 }
 const GOLDEN_ANGLE = 137.507764;
 const SELECTOR =
-  ".button, .panel, .panel-heading h2, .menu-title, .menu-title > span, .menu-title > small, .wordmark, .wordmark > small, .timer, .menu-rules h2, .room-code, .winner-name";
+  ".button, .panel, .panel-heading h2, .menu-title, .menu-title > span, .wordmark, .wordmark > small, .timer, .menu-rules h2, .room-code, .winner-name";
 
 /** UI accents change per load; the fixed gameplay palette is never modified. */
 export function createAccentSequence(seed: number): () => UiAccent {

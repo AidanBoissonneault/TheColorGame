@@ -238,13 +238,6 @@ select:focus {
 .menu-title > span {
   color: var(--cyan);
 }
-.menu-title > small {
-  display: block;
-  color: var(--yellow);
-  font-size: 0.8rem;
-  line-height: 1.6;
-  margin-top: 6px;
-}
 .menu-options {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -624,8 +617,6 @@ select:focus {
   gap: 10px;
   font-size: 0.9rem;
 }
-.menu-title small a { color: inherit; text-decoration: none; }
-.menu-title small a:hover { text-decoration: underline; }
 .legal-links {
   flex-wrap: wrap;
   display: flex;
@@ -697,7 +688,6 @@ select:focus {
 .wordmark > small[data-ui-accent],
 [data-ui-accent].menu-title,
 .menu-title > span[data-ui-accent],
-.menu-title > small[data-ui-accent],
 [data-ui-accent].timer,
 [data-ui-accent].room-code,
 [data-ui-accent].winner-name,
