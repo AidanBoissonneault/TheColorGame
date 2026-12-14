@@ -3,10 +3,11 @@ import { describe, expect, it, vi } from "vitest";
 import { mount } from "@vue/test-utils";
 import { nextTick } from "vue";
 import { flushPromises } from "@vue/test-utils";
-import { colorHex, createSquareArena } from "@color-link/shared";
-import GameBoard from "./GameBoard.vue";
-import { cellAtPoint, orthogonalCellsBetween } from "./pointer-geometry";
-import { TOKEN_DRAG_START_EVENT } from "../../services/token-drag";
+import { colorHex } from "@byaidan/sdk/visuals";
+import { createSquareArena } from "@byaidan/sdk/board";
+import GameBoard from "@byaidan/sdk/visuals/GameBoard";
+import { cellAtPoint, orthogonalCellsBetween } from "@byaidan/sdk/visuals/pointer-geometry";
+import { TOKEN_DRAG_START_EVENT } from "@byaidan/sdk/visuals/token-drag";
 
 function pointerWindowEvent(
   name: string,

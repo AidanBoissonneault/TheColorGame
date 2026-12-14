@@ -1,5 +1,5 @@
 import { MAX_BOARD_SIZE } from "./constants";
-import { ensure } from "./errors";
+import { ensure } from "../errors";
 import type { Arena, Cell } from "./types";
 
 export const cellKey = (cell: Cell): string => `${cell.x},${cell.y}`;

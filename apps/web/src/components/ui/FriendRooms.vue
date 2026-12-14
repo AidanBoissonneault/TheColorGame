@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from "vue";
-import type { GameId } from "@byaidan/platform/contracts";
+import type { GameId } from "@byaidan/sdk/contracts";
 
 const props = defineProps<{ game: GameId; busy: boolean }>();
 defineEmits<{ select: [code: string, watch: boolean] }>();

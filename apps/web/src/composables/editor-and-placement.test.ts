@@ -1,11 +1,8 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 import { nextTick, ref } from "vue";
-import {
-  createRoomState,
-  createSquareArena,
-  type RoomState,
-} from "@color-link/shared";
+import { createRoomState, type RoomState } from "@byaidan/sdk/room";
+import { createSquareArena } from "@byaidan/sdk/board";
 import { useArenaEditor } from "./useArenaEditor";
 import { usePlacement } from "./usePlacement";
 import { useProof } from "./useProof";

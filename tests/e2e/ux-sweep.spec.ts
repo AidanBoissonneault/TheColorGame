@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { createSquareArena } from "@color-link/shared";
+import { createSquareArena } from "@byaidan/sdk/board";
 import {
   chooseColor,
   devices,

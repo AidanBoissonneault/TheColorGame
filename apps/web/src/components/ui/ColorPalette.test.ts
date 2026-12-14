@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
 import { mount } from "@vue/test-utils";
-import { PALETTE, colorHex } from "@color-link/shared";
+import { PALETTE, colorHex } from "@byaidan/sdk/visuals";
 import ColorPalette from "./ColorPalette.vue";
-import { TOKEN_DRAG_START_EVENT } from "../../services/token-drag";
+import { TOKEN_DRAG_START_EVENT } from "@byaidan/sdk/visuals/token-drag";
 
 describe("ColorPalette", () => {
   it("uses distinct extended colors and keeps their IDs off the chips", () => {

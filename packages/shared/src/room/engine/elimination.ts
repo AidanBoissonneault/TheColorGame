@@ -1,7 +1,8 @@
-import { ensure } from "../errors";
+import { ensure } from "../../errors";
 import type { RandomInt, RoomState } from "../types";
 import { replaceChooser, selectArena } from "./selection";
-import { activePlayers, nextActivePlayer, turnDuration } from "./state";
+import { activePlayers, nextActivePlayer } from "./state";
+import { turnDuration } from "../../timer";
 
 function finishRoom(state: RoomState, winnerId: string | null): void {
   state.phase = "finished";

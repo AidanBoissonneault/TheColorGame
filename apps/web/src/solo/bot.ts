@@ -1,14 +1,6 @@
-﻿import {
-  COLOR_IDS,
-  MIN_PATH_CELLS,
-  createSquareArena,
-  type Arena,
-  type Cell,
-  type Piece,
-  type Proof,
-  type GameAction,
-  type RoomState,
-} from "@color-link/shared";
+﻿import { COLOR_IDS } from "@byaidan/sdk/visuals";
+import { MIN_PATH_CELLS, createSquareArena, type Arena, type Cell, type Piece, type Proof } from "@byaidan/sdk/board";
+import { type GameAction, type RoomState } from "@byaidan/sdk/room";
 
 export const bots = [
   {

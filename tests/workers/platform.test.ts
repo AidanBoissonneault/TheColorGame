@@ -1,7 +1,7 @@
 import { env, exports } from "cloudflare:workers";
 import { applyD1Migrations } from "cloudflare:test";
 import { expect, it } from "vitest";
-import type { RoomState } from "@color-link/shared";
+import type { RoomState } from "@byaidan/sdk/room";
 
 const games = "/v1/games/";
 const base = games + "color/rooms";

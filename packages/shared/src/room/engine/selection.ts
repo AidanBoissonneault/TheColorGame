@@ -1,6 +1,6 @@
-import { DEFAULT_BOARD_SIZE_RANGE } from "../constants";
-import { createSquareArena } from "../geometry";
-import { ensure } from "../errors";
+import { DEFAULT_BOARD_SIZE_RANGE } from "../../board";
+import { createSquareArena } from "../../board";
+import { ensure } from "../../errors";
 import type { RandomInt, RoomState } from "../types";
 import { activePlayers } from "./state";
 

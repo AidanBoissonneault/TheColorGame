@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { MAX_PLAYERS } from "@color-link/shared";
+import { MAX_PLAYERS } from "@byaidan/sdk/room";
 import { computed, onMounted, ref } from "vue";
 import { useRoom } from "../composables/useRoom";
-import { useCountdown } from "../composables/useCountdown";
+import { useCountdown } from "@byaidan/sdk/timer/vue";
 import PlayerList from "../components/lobby/PlayerList.vue";
 import GameBoard from "../components/board/GameBoard.vue";
 import RoomCode from "../components/ui/RoomCode.vue";

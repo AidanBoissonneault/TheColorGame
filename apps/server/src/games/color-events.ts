@@ -1,4 +1,4 @@
-import type { RoomState, GameAction } from "@color-link/shared";
+import type { RoomState, GameAction } from "@byaidan/sdk/room";
 import type { Mutation } from "../repositories/events";
 
 export function colorEvents(

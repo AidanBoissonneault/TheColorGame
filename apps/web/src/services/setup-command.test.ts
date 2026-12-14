@@ -1,10 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  createRoomState,
-  MAX_PLAYERS,
-  type RoomState,
-} from "@color-link/shared";
+import { createRoomState, MAX_PLAYERS, type RoomState } from "@byaidan/sdk/room";
 import { ApiError, loadRoom, sendCommand } from "./api";
 import { dispatchCommand } from "./setup-command";
 

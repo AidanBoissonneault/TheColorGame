@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { validatePlacement, type Piece } from "@color-link/shared";
+import { validatePlacement, type Piece } from "@byaidan/sdk/board";
 import { arena, turns } from "./color-preview";
 
 it("builds the directory artwork from legal Color Game turns", () => {

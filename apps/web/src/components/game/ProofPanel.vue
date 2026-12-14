@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import ErrorBanner from "../ui/ErrorBanner.vue";
 import { computed, ref } from "vue";
-import type { Cell } from "@color-link/shared";
+import type { Cell } from "@byaidan/sdk/board";
 import { useLivePreview } from "../../composables/useLivePreview";
 import { useRoom } from "../../composables/useRoom";
 import { useProof } from "../../composables/useProof";

@@ -1,8 +1,4 @@
-import {
-  MAX_PLAYERS,
-  type GameAction,
-  type RoomState,
-} from "@color-link/shared";
+import { MAX_PLAYERS, type GameAction, type RoomState } from "@byaidan/sdk/room";
 import { ApiError, loadRoom, sendCommand, type Session } from "./api";
 
 /** Only independent setup decisions may be rebased onto another player's revision. */

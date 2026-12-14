@@ -1,4 +1,5 @@
-import { DEFAULT_BOARD_SIZE_RANGE, TURN_DURATION_MS, PROOF_DURATION_MS } from "../constants";
+import { DEFAULT_BOARD_SIZE_RANGE } from "../../board";
+import { TURN_DURATION_MS, PROOF_DURATION_MS } from "../../timer";
 import type { Player, RoomState } from "../types";
 
 export function createRoomState(
@@ -48,10 +49,3 @@ export function nextActivePlayer(state: RoomState, afterId: string): string {
   }
   throw new Error("No active player remains.");
 }
-
-/** Legacy rooms without timer settings retain the original limits. */
-export const turnDuration = (state: RoomState): number =>
-  state.remainingMs?.[state.currentPlayerId!] ??
-  (state.timers ? state.timers.turnSeconds * 1000 : TURN_DURATION_MS);
-export const proofDuration = (state: RoomState): number =>
-  state.timers ? state.timers.proofSeconds * 1000 : PROOF_DURATION_MS;

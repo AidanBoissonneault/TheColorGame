@@ -1,27 +1,6 @@
-export interface Cell {
-  x: number;
-  y: number;
-}
-export interface Piece extends Cell {
-  color: string;
-}
-export interface Arena {
-  name: string;
-  width: number;
-  height: number;
-  cells: Cell[];
-  pieces: Piece[];
-}
+import type { Arena, Cell, Piece, Proof } from "../board";
 import type { Player } from "@byaidan/platform/contracts";
 export type { Player };
-export interface ProofPath {
-  color: string;
-  cells: Cell[];
-}
-export interface Proof {
-  partners: Piece[];
-  paths: ProofPath[];
-}
 export interface Challenge {
   challengerId: string;
   defenderId: string;
@@ -61,11 +40,11 @@ export interface RoomState {
   winnerId: string | null;
   initialPlayerCount: number;
   boardSizeRange?: { min: number; max: number };
-  timers?: import("./clocks").Timers;
+  timers?: import("../timer").Timers;
   remainingMs?: Record<string, number>;
 }
 export type GameAction =
-  | { type: "set_timers"; preset: import("./clocks").ClockId }
+  | { type: "set_timers"; preset: import("../timer").ClockId }
   | { type: "play_again" }
   | { type: "leave_room" }
   | { type: "ready"; ready: boolean }

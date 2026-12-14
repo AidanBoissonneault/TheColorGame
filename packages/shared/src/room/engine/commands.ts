@@ -1,4 +1,4 @@
-import { ensure } from "../errors";
+import { ensure } from "../../errors";
 import { gameActionSchema } from "../schemas";
 import type { GameAction, RandomInt, RoomState } from "../types";
 import { createRoomState } from "./state";

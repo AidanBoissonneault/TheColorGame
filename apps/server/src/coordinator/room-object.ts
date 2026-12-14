@@ -5,7 +5,7 @@ import {
   project,
   type PlatformRoom as RoomState,
 } from "../games/registry";
-import type { Player, GameId } from "@byaidan/platform/contracts";
+import type { Player, GameId } from "@byaidan/sdk/contracts";
 import { hash, sessionToken } from "../lib/crypto";
 import { errorResponse, HttpError } from "../lib/errors";
 import { readJson } from "../lib/input";

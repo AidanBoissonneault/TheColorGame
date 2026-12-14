@@ -1,5 +1,5 @@
 ﻿<script setup lang="ts">
-import { clockIds, clocks, type ClockId } from "@color-link/shared";
+import { clockIds, clocks, type ClockId } from "@byaidan/sdk/timer";
 import { computed } from "vue";
 const props = defineProps<{
   selected: ClockId;

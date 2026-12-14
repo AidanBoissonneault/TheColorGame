@@ -1,14 +1,15 @@
 import {
   MAX_RECOVERY_REMOVALS,
-} from "../constants";
-import { pauseClock } from "../clocks";
-import { ensure } from "../errors";
-import { cellKey } from "../geometry";
+  cellKey,
+  validatePlacement,
+  validateProof,
+  validateProofDraft,
+} from "../../board";
+import { pauseClock, turnDuration, proofDuration } from "../../timer";
+import { ensure } from "../../errors";
 import type { GameAction, RoomState } from "../types";
-import { validatePlacement } from "../validation/placement";
-import { validateProof, validateProofDraft } from "../validation/proof";
 import { eliminatePlayer } from "./elimination";
-import { nextActivePlayer, turnDuration, proofDuration } from "./state";
+import { nextActivePlayer } from "./state";
 
 export function applyPlayAction(
   state: RoomState,

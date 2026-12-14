@@ -1,4 +1,4 @@
-import type { RoomState } from "@color-link/shared";
+import type { RoomState } from "@byaidan/sdk/room";
 import { colorProjections } from "../../apps/server/src/games/color-projections";
 import { env, exports } from "cloudflare:workers";
 import { applyD1Migrations } from "cloudflare:test";

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { GameId } from "@byaidan/platform/contracts";
+import type { GameId } from "@byaidan/sdk/contracts";
 import ByAidan from "./ByAidan.vue";
 import AccountMenu from "./AccountMenu.vue";
 

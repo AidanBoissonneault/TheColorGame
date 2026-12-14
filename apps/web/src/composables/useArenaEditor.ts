@@ -1,11 +1,5 @@
 import { computed, ref, watch } from "vue";
-import {
-  arenaSchema,
-  createSquareArena,
-  validateArenaSubmission,
-  type Arena,
-  type Cell,
-} from "@color-link/shared";
+import { arenaSchema, createSquareArena, validateArenaSubmission, type Arena, type Cell } from "@byaidan/sdk/board";
 
 type Stroke = {
   operation: "add" | "remove";

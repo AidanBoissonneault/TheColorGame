@@ -75,9 +75,12 @@ apps/server/src/
   coordinator/    Room Durable Object, serialized commands, broadcasts and alarms
   repositories/   D1 state, projections, events, authentication and replay queries
   lib/            Request validation, cryptography and error responses
-packages/shared/
-  src/engine/     Pure game transitions split by responsibility
-  src/validation/ Board, placement and proof validators
+packages/sdk/       Public imports and usage examples in packages/sdk/README.md
+packages/shared/src/
+  board/            Arena geometry, placement, proof types and validators
+  room/             Color Game commands and room transitions
+  timer/            Clock presets, budgets and optional Vue countdown
+  visuals/          Palette, board component, input helpers and styles
 migrations/       Versioned SQLite schema migrations
 tests/workers/    Integration tests in the actual Workers runtime
 tests/e2e/        Playwright tests against the built SPA and local Worker

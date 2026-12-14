@@ -1,9 +1,6 @@
 ﻿import { afterEach, expect, test, vi } from "vitest";
-import {
-  createSquareArena,
-  validateProof,
-  type RoomState,
-} from "@color-link/shared";
+import { createSquareArena, validateProof } from "@byaidan/sdk/board";
+import { type RoomState } from "@byaidan/sdk/room";
 import { bots, presets, priority, findProof } from "./bot";
 import { soloMatch } from "./match";
 

@@ -1,8 +1,8 @@
 import { createApp } from "vue";
-import { games, isGame } from "@byaidan/platform/contracts";
-import "./styles/tokens.css";
+import { games, isGame } from "@byaidan/sdk/contracts";
+import "@byaidan/sdk/visuals/tokens.css";
 import "./styles/global.css";
-import "./styles/board.css";
+import "@byaidan/sdk/visuals/board.css";
 import "./styles/sweep.css";
 import { installUiAccents } from "./services/ui-accents";
 

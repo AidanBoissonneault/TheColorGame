@@ -3,7 +3,23 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "exports": "./src/index.ts",
+  "peerDependencies": { "vue": "^3.5.0" },
+  "peerDependenciesMeta": { "vue": { "optional": true } },
+  "exports": {
+    "./timer/vue": "./src/timer/vue.ts",
+    "./visuals/board-types": "./src/visuals/board-types.ts",
+    "./visuals/token-drag": "./src/visuals/token-drag.ts",
+    "./visuals/pointer-geometry": "./src/visuals/pointer-geometry.ts",
+    "./visuals/GameBoard.vue": "./src/visuals/GameBoard.vue",
+    ".": "./src/index.ts",
+    "./board": "./src/board/index.ts",
+    "./room": "./src/room/index.ts",
+    "./timer": "./src/timer/index.ts",
+    "./errors": "./src/errors.ts",
+    "./visuals": "./src/visuals/palette.ts",
+    "./visuals/tokens.css": "./src/visuals/tokens.css",
+    "./visuals/board.css": "./src/visuals/board.css"
+  },
   "dependencies": {
     "@byaidan/platform": "*",
     "zod": "^4.3.6"

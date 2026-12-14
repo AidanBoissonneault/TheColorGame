@@ -3,7 +3,7 @@ import {
   isGame,
   roomCodeSchema,
   type GameId,
-} from "@byaidan/platform/contracts";
+} from "@byaidan/sdk/contracts";
 import { findRoom } from "./repositories/rooms";
 import { checkLobbyRateLimit } from "./repositories/rate-limit";
 import { accounts } from "./auth";

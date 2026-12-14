@@ -5,13 +5,8 @@ import {
   runDurableObjectAlarm,
 } from "cloudflare:test";
 import { beforeAll, describe, expect, it } from "vitest";
-import {
-  applyCommand,
-  createSquareArena,
-  type GameAction,
-  type Proof,
-  type RoomState,
-} from "@color-link/shared";
+import { applyCommand, type GameAction, type RoomState } from "@byaidan/sdk/room";
+import { createSquareArena, type Proof } from "@byaidan/sdk/board";
 import { commitMutation } from "../../apps/server/src/repositories/events";
 import { cleanExpiredData } from "../../apps/server/src/services/retention";
 

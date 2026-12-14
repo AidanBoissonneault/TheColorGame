@@ -1,13 +1,6 @@
-﻿import {
-  applyCommand,
-  createRoomState,
-  expireTurn,
-  type Arena,
-  type ClockId,
-  type GameAction,
-  type Piece,
-  type RoomState,
-} from "@color-link/shared";
+﻿import { applyCommand, createRoomState, expireTurn, type GameAction, type RoomState } from "@byaidan/sdk/room";
+import { type Arena, type Piece } from "@byaidan/sdk/board";
+import { type ClockId } from "@byaidan/sdk/timer";
 import { decide, pick, presets, type Bot } from "./bot";
 
 export function soloMatch(

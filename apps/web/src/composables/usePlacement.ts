@@ -1,11 +1,6 @@
 import { computed, ref, watch, type Ref } from "vue";
-import {
-  isCellOnBoard,
-  validatePlacement,
-  type Cell,
-  type Piece,
-  type RoomState,
-} from "@color-link/shared";
+import { isCellOnBoard, validatePlacement, type Cell, type Piece } from "@byaidan/sdk/board";
+import { type RoomState } from "@byaidan/sdk/room";
 
 export function usePlacement(room: Ref<RoomState | null>) {
   const color = ref("A");

@@ -1,5 +1,5 @@
 import type { z } from "zod";
-import type { BaseRoom, GameId, Player } from "@byaidan/platform/contracts";
+import type { BaseRoom, GameId, Player } from "@byaidan/sdk/contracts";
 import type { Mutation } from "../repositories/events";
 import { color } from "./color";
 import { randomInt } from "../lib/crypto";

@@ -1,5 +1,7 @@
 import { computed, ref } from "vue";
-import type { Arena, ClockId, GameAction, RoomState } from "@color-link/shared";
+import type { Arena } from "@byaidan/sdk/board";
+import type { ClockId } from "@byaidan/sdk/timer";
+import type { GameAction, RoomState } from "@byaidan/sdk/room";
 import { soloMatch } from "../solo/match";
 import type { Bot } from "../solo/bot";
 import * as api from "../services/api";

@@ -7,12 +7,12 @@ import {
   ref,
   watch,
 } from "vue";
-import { PALETTE } from "@color-link/shared";
+import { PALETTE } from "@byaidan/sdk/visuals";
 import ColorPalette from "../ui/ColorPalette.vue";
 import {
   TOKEN_DRAG_START_EVENT,
   type TokenDragStartDetail,
-} from "../../services/token-drag";
+} from "@byaidan/sdk/visuals/token-drag";
 import { useCompactLayout } from "../../composables/useCompactLayout";
 
 const props = withDefaults(

@@ -1,6 +1,7 @@
 ﻿<script setup lang="ts">
 import { ref, nextTick } from "vue";
-import { createSquareArena, type ClockId } from "@color-link/shared";
+import { createSquareArena } from "@byaidan/sdk/board";
+import { type ClockId } from "@byaidan/sdk/timer";
 import ClockPicker from "../components/ui/ClockPicker.vue";
 const preset = ref<ClockId>("classic");
 type Screen = "rival" | "clock" | "arena" | "gallery";

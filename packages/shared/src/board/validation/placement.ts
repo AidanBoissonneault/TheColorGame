@@ -1,6 +1,6 @@
-import { ensure } from "../errors";
+import { ensure } from "../../errors";
 import { cellKey } from "../geometry";
-import { COLOR_ID_SET } from "../palette";
+import { COLOR_ID_SET } from "../../visuals/palette";
 import type { Arena, Piece } from "../types";
 
 export function validatePieceLayout(arena: Arena, pieces: Piece[]): void {

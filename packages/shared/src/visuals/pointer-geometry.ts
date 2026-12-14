@@ -1,4 +1,4 @@
-import type { Cell } from "@color-link/shared";
+import type { Cell } from "../board";
 
 export type BoardRect = Pick<DOMRect, "left" | "top" | "width" | "height">;
 

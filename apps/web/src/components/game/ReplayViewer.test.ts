@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { flushPromises, mount } from "@vue/test-utils";
-import { createRoomState, createSquareArena } from "@color-link/shared";
+import { createRoomState } from "@byaidan/sdk/room";
+import { createSquareArena } from "@byaidan/sdk/board";
 import { loadEvents, type ReplayEvent } from "../../services/api";
 import ReplayViewer from "./ReplayViewer.vue";
 

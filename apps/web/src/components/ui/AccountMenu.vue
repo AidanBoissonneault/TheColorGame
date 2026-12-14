@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { basePalette } from "@color-link/shared";
+import { basePalette } from "@byaidan/sdk/visuals";
 import PatchNotes from "./PatchNotes.vue";
 import PlayerToken from "../lobby/PlayerToken.vue";
 import Friends from "./Friends.vue";
-import { games, termsVersion, type GameId } from "@byaidan/platform/contracts";
+import { games, termsVersion, type GameId } from "@byaidan/sdk/contracts";
 import { computed, onMounted, ref } from "vue";
 
 const props = defineProps<{ game?: GameId }>();

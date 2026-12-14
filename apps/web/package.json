@@ -9,8 +9,7 @@
     "typecheck": "vue-tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
-    "@byaidan/platform": "*",
-    "@color-link/shared": "*",
+    "@byaidan/sdk": "*",
     "vue": "^3.5.0"
   }
 }

@@ -2,7 +2,7 @@
 import GamesHeader from "./components/ui/GamesHeader.vue";
 import ByAidan from "./components/ui/ByAidan.vue";
 import ErrorBanner from "./components/ui/ErrorBanner.vue";
-import { colorHex, PALETTE } from "@color-link/shared";
+import { colorHex, PALETTE } from "@byaidan/sdk/visuals";
 import { computed, onMounted, ref } from "vue";
 import { useRoom } from "./composables/useRoom";
 import ViewerView from "./views/ViewerView.vue";

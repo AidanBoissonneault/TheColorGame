@@ -1,7 +1,7 @@
 import { MAX_NEW_ARENA_SIZE, MIN_PATH_CELLS } from "../constants";
-import { ensure } from "../errors";
+import { ensure } from "../../errors";
 import { cellKey } from "../geometry";
-import { COLOR_IDS } from "../palette";
+import { COLOR_IDS } from "../../visuals/palette";
 import { arenaSchema } from "../schemas";
 import type { Arena } from "../types";
 import { validatePieceLayout } from "./placement";

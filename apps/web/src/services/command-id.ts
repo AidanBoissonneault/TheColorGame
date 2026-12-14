@@ -1,1 +1,1 @@
-export { createCommandId } from "@byaidan/platform/command-id";
+export { createCommandId } from "@byaidan/sdk/command-id";

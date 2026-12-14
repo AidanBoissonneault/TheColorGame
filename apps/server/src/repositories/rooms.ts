@@ -1,4 +1,4 @@
-import type { GameId } from "@byaidan/platform/contracts";
+import type { GameId } from "@byaidan/sdk/contracts";
 import { adapter, type PlatformRoom as RoomState } from "../games/registry";
 import { HttpError } from "../lib/errors";
 

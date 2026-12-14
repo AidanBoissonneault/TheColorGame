@@ -1,5 +1,5 @@
 import { MIN_PATH_CELLS } from "../constants";
-import { ensure } from "../errors";
+import { ensure } from "../../errors";
 import { cellKey, sameCell } from "../geometry";
 import { proofSchema } from "../schemas";
 import type { Arena, Piece, Proof } from "../types";

@@ -1,5 +1,6 @@
 import { expect, type Browser, type Page } from "@playwright/test";
-import type { Arena, GameAction, RoomState } from "@color-link/shared";
+import type { Arena } from "@byaidan/sdk/board";
+import type { GameAction, RoomState } from "@byaidan/sdk/room";
 
 export interface DeviceSession {
   code: string;

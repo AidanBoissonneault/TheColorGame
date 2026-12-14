@@ -1,6 +1,6 @@
 ﻿<script setup lang="ts">
 import { computed } from "vue";
-import { colorHex, PALETTE } from "@color-link/shared";
+import { colorHex, PALETTE } from "@byaidan/sdk/visuals";
 const props = defineProps<{ seat: number; icon?: string | null }>();
 const color = computed(
   () => props.icon ? colorHex(props.icon) : PALETTE[props.seat % PALETTE.length]?.color ?? "#ffffff",

@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { z } from "zod";
-import { isGame } from "@byaidan/platform/contracts";
+import { isGame } from "@byaidan/sdk/contracts";
 import { assertSameOrigin, readJson } from "./lib/input";
 import { checkLobbyRateLimit } from "./repositories/rate-limit";
 import { rules } from "./games/registry";

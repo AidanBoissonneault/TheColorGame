@@ -1,10 +1,12 @@
-import { clocks } from "../clocks";
-import { DEFAULT_BOARD_SIZE_RANGE, MAX_PLAYERS } from "../constants";
-import { ensure } from "../errors";
+import { clocks } from "../../timer";
+import { DEFAULT_BOARD_SIZE_RANGE } from "../../board";
+import { MAX_PLAYERS } from "../constants";
+import { ensure } from "../../errors";
 import type { GameAction, RandomInt, RoomState } from "../types";
-import { validateArenaSubmission } from "../validation/arena";
+import { validateArenaSubmission } from "../../board";
 import { selectArena } from "./selection";
-import { activePlayers, turnDuration } from "./state";
+import { activePlayers } from "./state";
+import { turnDuration } from "../../timer";
 
 export function applySetupAction(
   state: RoomState,

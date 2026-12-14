@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Player } from "@color-link/shared";
+import type { Player } from "@byaidan/sdk/room";
 import PlayerToken from "./PlayerToken.vue";
 defineProps<{
   players: Player[];

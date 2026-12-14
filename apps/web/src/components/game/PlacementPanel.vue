@@ -2,7 +2,7 @@
 import ErrorBanner from "../ui/ErrorBanner.vue";
 import { computed } from "vue";
 import { useLivePreview } from "../../composables/useLivePreview";
-import { PALETTE, colorHex } from "@color-link/shared";
+import { PALETTE, colorHex } from "@byaidan/sdk/visuals";
 import { useRoom } from "../../composables/useRoom";
 import { usePlacement } from "../../composables/usePlacement";
 import { useCompactLayout } from "../../composables/useCompactLayout";

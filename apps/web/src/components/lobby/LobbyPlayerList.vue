@@ -1,5 +1,5 @@
 ﻿<script setup lang="ts">
-import type { Player } from "@color-link/shared";
+import type { Player } from "@byaidan/sdk/room";
 import { useRoom } from "../../composables/useRoom";
 import PlayerList from "./PlayerList.vue";
 import LobbyLeaveAction from "./LobbyLeaveAction.vue";

@@ -2,7 +2,7 @@
 import { computed } from "vue";
 import { useCompactLayout } from "../composables/useCompactLayout";
 import { useRoom } from "../composables/useRoom";
-import { useCountdown } from "../composables/useCountdown";
+import { useCountdown } from "@byaidan/sdk/timer/vue";
 import PlayerList from "../components/lobby/PlayerList.vue";
 import PlacementPanel from "../components/game/PlacementPanel.vue";
 import ProofPanel from "../components/game/ProofPanel.vue";

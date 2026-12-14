@@ -6,12 +6,8 @@ import {
   type D1Migration,
 } from "cloudflare:test";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  createSquareArena,
-  type Arena,
-  type GameAction,
-  type RoomState,
-} from "@color-link/shared";
+import { createSquareArena, type Arena } from "@byaidan/sdk/board";
+import { type GameAction, type RoomState } from "@byaidan/sdk/room";
 
 declare global {
   namespace Cloudflare {

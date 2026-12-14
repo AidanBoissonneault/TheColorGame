@@ -1,4 +1,4 @@
-import { createSquareArena, type Piece } from "@color-link/shared";
+import { createSquareArena, type Piece } from "@byaidan/sdk/board";
 
 export const arena = createSquareArena(6);
 // One opening move followed by three two-piece turns.

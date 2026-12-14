@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {clockId,clocks} from "@color-link/shared";
+import { clockId, clocks } from "@byaidan/sdk/timer";
 import { computed } from "vue";
 import { useRoom } from "../../composables/useRoom";
 import { useCompactLayout } from "../../composables/useCompactLayout";

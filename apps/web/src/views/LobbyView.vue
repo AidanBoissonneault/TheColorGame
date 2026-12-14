@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import ClockPicker from "../components/ui/ClockPicker.vue";
-import { clockId } from "@color-link/shared";
+import { clockId } from "@byaidan/sdk/timer";
 import { computed, ref, watch } from "vue";
 import { useRoom } from "../composables/useRoom";
 import { useCompactLayout } from "../composables/useCompactLayout";

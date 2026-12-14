@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { GameId } from "@byaidan/platform/contracts";
+import type { GameId } from "@byaidan/sdk/contracts";
 import colorNotes from "../../patch-notes.json";
 import hubNotes from "../../platform/patch-notes.json";
 defineProps<{ game?: GameId }>();

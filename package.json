@@ -30,6 +30,7 @@
   },
   "dependencies": {
     "@byaidan/platform": "*",
+    "@byaidan/sdk": "*",
     "better-auth": "^1.7.30",
     "hono": "^4.0.0",
     "vue": "^3.5.0",

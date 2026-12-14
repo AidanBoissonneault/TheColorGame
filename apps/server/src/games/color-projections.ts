@@ -1,4 +1,4 @@
-import type { RoomState } from "@color-link/shared";
+import type { RoomState } from "@byaidan/sdk/room";
 
 // Each projection is committed in the same batch as the authoritative snapshot/event.
 // JSON table functions keep statement counts bounded for 32x32 boards.

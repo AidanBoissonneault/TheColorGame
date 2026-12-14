@@ -1,0 +1,25 @@
+{
+  "name": "@byaidan/sdk",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "peerDependencies": { "vue": "^3.5.0" },
+  "peerDependenciesMeta": { "vue": { "optional": true } },
+  "exports": {
+    "./timer/vue": "./countdown.ts",
+    "./visuals/*.css": "./*.css",
+    "./visuals/*": "./visuals/*.ts",
+    "./board": "./board.ts",
+    "./room": "./room.ts",
+    "./timer": "./timer.ts",
+    "./errors": "./errors.ts",
+    "./visuals": "./visuals.ts",
+    "./client": "./client.ts",
+    "./contracts": "./contracts.ts",
+    "./command-id": "./command-id.ts"
+  },
+  "dependencies": {
+    "@color-link/shared": "*",
+    "@byaidan/platform": "*"
+  }
+}

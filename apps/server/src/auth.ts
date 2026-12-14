@@ -1,10 +1,10 @@
-import { basePalette } from "@color-link/shared";
+import { basePalette } from "@byaidan/sdk/visuals";
 import { friendRoutes } from "./friends";
 import { googleCallback, hub, legacy } from "./domains";
 import { betterAuth } from "better-auth";
 import { Hono } from "hono";
 import { z } from "zod";
-import { playerNameSchema, termsVersion } from "@byaidan/platform/contracts";
+import { playerNameSchema, termsVersion } from "@byaidan/sdk/contracts";
 import { assertSameOrigin, nameSchema, readJson } from "./lib/input";
 import { HttpError } from "./lib/errors";
 

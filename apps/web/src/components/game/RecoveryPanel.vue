@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from "vue";
-import type { Cell } from "@color-link/shared";
+import type { Cell } from "@byaidan/sdk/board";
 import { useRoom } from "../../composables/useRoom";
 import { useCompactLayout } from "../../composables/useCompactLayout";
 import ArcadePanel from "../ui/ArcadePanel.vue";

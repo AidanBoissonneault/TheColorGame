@@ -1,4 +1,4 @@
-import type { Piece, Proof } from "@color-link/shared";
+import type { Piece, Proof } from "@byaidan/sdk/board";
 export { connectRoom, publishPreview } from "./api";
 
 export interface LivePreview {

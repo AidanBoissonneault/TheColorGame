@@ -1,12 +1,6 @@
 import { computed, ref, watch, type Ref } from "vue";
-import {
-  isCellOnBoard,
-  MIN_PATH_CELLS,
-  validateProof,
-  type Cell,
-  type Proof,
-  type RoomState,
-} from "@color-link/shared";
+import { isCellOnBoard, MIN_PATH_CELLS, validateProof, type Cell, type Proof } from "@byaidan/sdk/board";
+import { type RoomState } from "@byaidan/sdk/room";
 
 const copy = (proof: Proof): Proof =>
   JSON.parse(JSON.stringify(proof)) as Proof;

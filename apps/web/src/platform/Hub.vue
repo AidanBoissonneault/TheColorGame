@@ -4,7 +4,7 @@ import {
   games,
   isGame,
   roomCodeSchema,
-} from "@byaidan/platform/contracts";
+} from "@byaidan/sdk/contracts";
 import GamesHeader from "../components/ui/GamesHeader.vue";
 import AmbientBackground from "../components/ui/AmbientBackground.vue";
 import GameBoard from "../components/board/GameBoard.vue";

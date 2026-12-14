@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import { PALETTE } from "@color-link/shared";
-import { TOKEN_DRAG_START_EVENT } from "../../services/token-drag";
+import { PALETTE } from "@byaidan/sdk/visuals";
+import { TOKEN_DRAG_START_EVENT } from "@byaidan/sdk/visuals/token-drag";
 const props = withDefaults(
   defineProps<{
     modelValue: string;

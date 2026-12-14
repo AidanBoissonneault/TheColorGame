@@ -1,5 +1,5 @@
 import { onBeforeUnmount, watch } from "vue";
-import type { Piece, Proof } from "@color-link/shared";
+import type { Piece, Proof } from "@byaidan/sdk/board";
 import { useRoom } from "./useRoom";
 import { publishPreview } from "../services/live-room";
 export function useLivePreview(

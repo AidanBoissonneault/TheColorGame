@@ -1,4 +1,4 @@
-import type { GameId } from "@byaidan/platform/contracts";
+import type { GameId } from "@byaidan/sdk/contracts";
 import { playerIdentity } from "../auth";
 import { Hono } from "hono";
 import { roomCode, sessionToken, hash } from "../lib/crypto";

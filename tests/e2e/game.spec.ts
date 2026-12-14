@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
-import { colorHex, createSquareArena } from "@color-link/shared";
+import { colorHex } from "@byaidan/sdk/visuals";
+import { createSquareArena } from "@byaidan/sdk/board";
 import {
   boardCellCenter,
   chooseColor,

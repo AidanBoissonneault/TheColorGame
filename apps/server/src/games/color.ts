@@ -1,16 +1,7 @@
 import { colorEvents } from "./color-events";
 import { colorProjections } from "./color-projections";
-import {
-  applyCommand,
-  commandSchema,
-  createRoomState,
-  expireTurn,
-  MAX_PLAYERS,
-  previewSchema,
-  isCellOnBoard,
-  validateProofDraft,
-  type RoomState,
-} from "@color-link/shared";
+import { applyCommand, commandSchema, createRoomState, expireTurn, MAX_PLAYERS, previewSchema, type RoomState } from "@byaidan/sdk/room";
+import { isCellOnBoard, validateProofDraft } from "@byaidan/sdk/board";
 
 export const color = {
   version: 1,
