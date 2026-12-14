@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted } from "vue";
+import { computed, ref, onMounted, onUnmounted } from "vue";
 import {
   games,
   isGame,
@@ -19,15 +19,19 @@ import { usePresence } from "../composables/usePresence";
 
 const player = ref<{ name: string; username: string } | null>(null);
 usePresence(player);
-const notes = ref(location.hash === "#patch-notes");
-const friends = ref(location.hash === "#friends");
+const tabs = ["#games", "#watch", "#friends", "#patch-notes"];
+const readTab = () => tabs.includes(location.hash) ? location.hash : "#games";
+const tab = ref(readTab());
+const direction = ref("forward");
+const notes = computed(() => tab.value === "#patch-notes");
+const friends = computed(() => tab.value === "#friends");
 const legal = getLegalPage(location.pathname);
-const watching = ref(location.hash === "#watch");
+const watching = computed(() => tab.value === "#watch");
 const code = ref("");
 function syncTab() {
-  notes.value = location.hash === "#patch-notes";
-  friends.value = location.hash === "#friends";
-  watching.value = location.hash === "#watch";
+  const next = readTab();
+  direction.value = tabs.indexOf(next) > tabs.indexOf(tab.value) ? "forward" : "back";
+  tab.value = next;
   error.value = "";
 }
 onUnmounted(() => window.removeEventListener("hashchange", syncTab));
@@ -75,14 +79,14 @@ onMounted(() => {
   <div class="arcade page-shell">
     <GamesHeader v-model="player" :notes="notes && !legal" :friends="friends && !legal" :legal="!!legal" :watching="watching" />
     <LegalView v-if="legal" :page="legal" />
-    <main v-else-if="notes"><PatchNotes /></main>
+    <Transition v-else :name="direction" mode="out-in">
+    <main v-if="notes"><PatchNotes /></main>
     <main v-else-if="friends">
       <div class="intro"><h1>Friends<span>.</span></h1></div>
       <Friends v-if="player" :key="player.username" :request="request" />
       <p v-else>Sign in to manage friends.</p>
     </main>
-    <Transition v-else :name="watching ? 'forward' : 'back'" mode="out-in">
-    <main :key="String(watching)" :class="{ watching }">
+    <main v-else :key="tab" :class="{ watching }">
       <section class="intro">
         <h1>{{ watching ? "Watch" : "Games" }}<span>.</span></h1>
         <form @submit.prevent="resolve">

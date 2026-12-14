@@ -222,9 +222,6 @@
 .triangular .board-cell .board-piece, .triangular .token-drop-preview { width:43% }
 .board-cell .board-piece.recent {
   translate:0 -3px;
-  outline:3px solid var(--player-ink);
-  outline-offset:1px;
-  filter:drop-shadow(0 4px 0 #19191966);
 }
 .polygonal .board-cell .board-piece.recent { translate:-50% calc(-50% - 2px) }
 .path-overlay .wire-spark {

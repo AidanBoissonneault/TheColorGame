@@ -25,6 +25,20 @@ function pointerWindowEvent(
 }
 
 describe("GameBoard", () => {
+  it("highlights the last move's tile while keeping the original token color", async () => {
+    const piece = { x: 0, y: 0, color: "T138" };
+    const wrapper = mount(GameBoard, {
+      props: { arena: createSquareArena(3), pieces: [piece], recent: [piece], playerColor: "#123456" },
+    });
+    const tile = wrapper.get<HTMLElement>('[data-testid="board-cell-0-0"]').element;
+    const token = wrapper.get(".board-piece").attributes("style");
+    expect(tile.style.backgroundColor).toBe("rgb(18, 52, 86)");
+    expect(token).toContain(colorHex(piece.color));
+    await wrapper.setProps({ recent: [] });
+    expect(tile.style.backgroundColor).toBe("");
+    expect(wrapper.get(".board-piece").attributes("style")).toBe(token);
+    wrapper.unmount();
+  });
   it("renders extended tokens in their palette color without printing IDs", () => {
     const wrapper = mount(GameBoard, {
       props: { arena: createSquareArena(3), pieces: [{ x: 0, y: 0, color: "T138" }] },

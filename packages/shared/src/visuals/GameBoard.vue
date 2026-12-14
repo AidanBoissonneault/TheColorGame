@@ -502,7 +502,8 @@ watch(
             :key="key(cell)"
             type="button"
             class="board-cell"
-            :style="tileStyle(cell)"
+            :style="[tileStyle(cell), recent.has(key(cell)) && piecesByCell.has(key(cell))
+              ? { backgroundColor: playerColor } : undefined]"
             @contextmenu="tokenDrops && $event.preventDefault()"
             :class="{
               dark: (cell.x + cell.y) % 2 === 1,
@@ -529,7 +530,6 @@ watch(
                 class="board-piece" :class="{recent: recent.has(key(cell))}"
                 :data-color="piecesByCell.get(key(cell))!.color"
                 :style="{
-                  '--player-ink': playerColor,
                   '--piece-color': colors.get(
                     piecesByCell.get(key(cell))!.color,
                   ),
