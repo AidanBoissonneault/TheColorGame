@@ -1,5 +1,13 @@
 [
   {
+    "date": "2026-12-14",
+    "title": "See who's online",
+    "changes": [
+      "Open Friends in the main menu to see who's online and when friends last played. Choose Join next to a friend to open their room.",
+      "Select a friend to see how many online games they've played, how many they've won and their win rate."
+    ]
+  },
+  {
     "date": "2026-12-13",
     "title": "Welcome to Games ByAidan",
     "changes": [

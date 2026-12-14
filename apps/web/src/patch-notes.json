@@ -1,5 +1,15 @@
 [
   {
+    "date": "2026-12-14",
+    "title": "Triangles, hexagons and faster proofs",
+    "changes": [
+      "Choose square, triangle or hexagon tiles in Local or in an online lobby. Paths cross shared edges, so a triangle gives you three ways out and a hexagon gives you six.",
+      "Tap a piece before you play it to cycle through colors or clear it. Press and hold for a new color.",
+      "When you defend a challenge, the game submits your proof as soon as you finish the last valid path.",
+      "Echo is better at spotting moves that leave too little room for another path."
+    ]
+  },
+  {
     "date": "2026-12-13",
     "title": "Friends, rematches and more colors",
     "changes": [
