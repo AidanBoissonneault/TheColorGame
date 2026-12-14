@@ -52,7 +52,7 @@ function attach(response: api.SessionResponse) {
   const saved = readSession(response.room.code);
   const keepSeat = response.viewer && saved && !saved.viewer;
   if (!keepSeat) storeSession(session.value);
-  history.replaceState(null, "", "/color?" + (keepSeat ? "watch=" : "room=") + response.room.code);
+  history.replaceState(null, "", "/color?" + (keepSeat ? "watch=" : "room=") + response.room.code + (location.hash === "#patch-notes" ? location.hash : ""));
   accept(response.room);
   stopLive?.();
   stopLive = connectRoom(

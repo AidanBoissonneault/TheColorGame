@@ -218,3 +218,41 @@ test("hub friends page shows activity, joins and profile actions", async ({ page
   await page.getByRole("button", { name: "Remove friend" }).click();
   await expect(page.getByText("No friends yet.", { exact: false })).toBeVisible();
 });
+
+test("patch notes have dedicated hub and game screens", async ({ page }) => {
+  for (const path of ["/", "/color"]) {
+    await page.goto(path);
+    if (path === "/color") await page.getByRole("tab", { name: "Local" }).click();
+    const notes = page.getByRole("link", { name: "Patch notes" });
+    await notes.click();
+    await expect(notes).toHaveAttribute("aria-current", "page");
+    await expect(page.locator("main h1:visible")).toHaveText("Patch notes.");
+    await expect(page.locator("dialog[open]")).toHaveCount(0);
+    await expect(page.locator(".notes article").first()).toBeVisible();
+    await page.goBack();
+    await expect(page.locator(".notes")).toHaveCount(0);
+    if (path === "/color")
+      await expect(page.getByRole("tab", { name: "Local" })).toHaveAttribute("aria-selected", "true");
+    await page.goto(path + "#patch-notes");
+    await page.reload();
+    await expect(notes).toHaveAttribute("aria-current", "page");
+    await page.getByRole("link", { name: path === "/" ? "Games" : "Back to The Color Game", exact: true }).click();
+    await expect(page.locator(".notes")).toHaveCount(0);
+  }
+});
+
+test("mobile patch notes return to the same lobby after refresh", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/color");
+  await page.getByTestId("create-name").fill("Ada");
+  await page.getByTestId("create-room").click();
+  const room = page.getByTestId("room-code");
+  await expect(room).toBeVisible();
+  const code = (await room.textContent())!;
+  await page.getByRole("link", { name: "Patch notes" }).click();
+  await expect(room).toBeHidden();
+  await page.reload();
+  await page.getByRole("link", { name: "Back to lobby" }).click();
+  await expect(room).toBeVisible();
+  await expect(room).toHaveText(code);
+});

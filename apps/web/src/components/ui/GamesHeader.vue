@@ -3,7 +3,7 @@ import type { GameId } from "@byaidan/sdk/contracts";
 import ByAidan from "./ByAidan.vue";
 import AccountMenu from "./AccountMenu.vue";
 
-defineProps<{ game?: GameId; legal?: boolean; watching?: boolean; friends?: boolean }>();
+defineProps<{ game?: GameId; legal?: boolean; watching?: boolean; friends?: boolean; notes?: boolean }>();
 const player = defineModel<{ name: string; username: string; icon?: string | null } | null>({ default: null });
 </script>
 
@@ -11,11 +11,15 @@ const player = defineModel<{ name: string; username: string; icon?: string | nul
   <header class="games-header">
     <a :href="game ? 'https://games.byaidan.com' : '/'" class="brand"><ByAidan /></a>
     <AccountMenu v-model="player" :game="game">
-      <template v-if="!game">
-        <a :href="legal ? '/' : '#games'" :aria-current="!legal && !friends && !watching ? 'page' : undefined">Games</a>
+      <template v-if="!game" #default>
+        <a :href="legal ? '/' : '#games'" :aria-current="!legal && !friends && !notes && !watching ? 'page' : undefined">Games</a>
         <a :href="legal ? '/#watch' : '#watch'" data-testid="watch-tab"
           :aria-current="!legal && watching ? 'page' : undefined">Watch</a>
         <a :href="legal ? '/#friends' : '#friends'" :aria-current="friends ? 'page' : undefined">Friends</a>
+      </template>
+      <template #notes>
+        <a :href="legal ? '/#patch-notes' : '#patch-notes'" data-testid="patch-tab"
+          :aria-current="notes ? 'page' : undefined">Patch notes</a>
       </template>
     </AccountMenu>
   </header>

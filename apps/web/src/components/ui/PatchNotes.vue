@@ -2,16 +2,15 @@
 import type { GameId } from "@byaidan/sdk/contracts";
 import colorNotes from "../../patch-notes.json";
 import hubNotes from "../../platform/patch-notes.json";
-defineProps<{ game?: GameId }>();
+defineProps<{ game?: GameId; lobby?: boolean }>();
 </script>
 
 <template>
-  <div
-    class="notes"
-    tabindex="0"
-    aria-label="Patch notes"
-    role="region"
-  >
+  <div class="notes">
+    <div class="heading">
+      <h1>Patch notes<span>.</span></h1>
+      <a v-if="game" href="#game">Back to {{ lobby ? "lobby" : "The Color Game" }}</a>
+    </div>
     <article v-for="entry in (game ? colorNotes : hubNotes)" :key="entry.date + entry.title">
       <time :datetime="entry.date">{{
         new Date(entry.date).toLocaleDateString("en-US", {
@@ -29,15 +28,29 @@ defineProps<{ game?: GameId }>();
 
 <style scoped>
 .notes {
-  max-height: min(62dvh, 32rem);
-  padding-right: 10px;
-  overflow-y: auto;
+  width: min(960px, 100%);
+  margin: clamp(28px, 7vh, 72px) auto 0;
   text-align: left;
-  scrollbar-color: #666 transparent;
+}
+.heading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+  margin-bottom: 30px;
+}
+h1 {
+  font-size: clamp(2.4rem, 8vw, 5rem);
+  line-height: 1;
+}
+h1 span, a { color: var(--cyan); }
+article {
+  max-width: 76ch;
 }
 article + article {
   border-top: 1px solid #444;
-  margin-top: 1.25rem;
+  margin-top: clamp(1.25rem, 3vw, 1.75rem);
   padding-top: 1.25rem;
 }
 time,
@@ -56,7 +69,7 @@ ul {
   padding-left: 1.1rem;
   margin: 0;
   line-height: 1.5;
-  font-size: 0.93rem;
+  font-size: 1rem;
 }
 li + li {
   margin-top: 0.5rem;

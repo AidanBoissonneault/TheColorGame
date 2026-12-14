@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { basePalette } from "@byaidan/sdk/visuals";
-import PatchNotes from "./PatchNotes.vue";
 import PlayerToken from "../lobby/PlayerToken.vue";
 import Friends from "./Friends.vue";
 import { request as accountRequest } from "./accountRequest";
@@ -45,7 +44,6 @@ function showStats() {
 }
 
 type Mode =
-  | "Patch notes"
   | "Friends"
   | "Stats"
   | "Sign in"
@@ -200,7 +198,7 @@ async function submit(provider?: "google") {
     <slot />
     <button v-if="game" @click="openSection('Friends')">Friends</button>
     <button class="stats-link" @click="openSection('Stats')">Stats</button>
-    <button data-testid="patch-tab" @click="show('Patch notes')">Patch notes</button>
+    <slot name="notes" />
     <button class="account-link" @click="show(player ? 'Account' : 'Sign in')">
       <PlayerToken v-if="player" :seat="0" :icon="player.icon" />
       <span class="nickname">{{ player?.name ?? "Sign in" }}</span>
@@ -208,7 +206,7 @@ async function submit(provider?: "google") {
   </nav>
   <dialog
     ref="dialog"
-    :class="{ expanded: mode === 'Account' || mode === 'Friends' || mode === 'Patch notes' }"
+    :class="{ expanded: mode === 'Account' || mode === 'Friends' }"
     aria-labelledby="account-title"
     @cancel="mode === 'Choose your name' && $event.preventDefault()"
   >
@@ -223,8 +221,7 @@ async function submit(provider?: "google") {
           X
         </button>
       </header>
-      <PatchNotes v-if="mode === 'Patch notes'" :game="game" />
-      <template v-else-if="mode === 'Account'">
+      <template v-if="mode === 'Account'">
         <div class="identity">
           <PlayerToken :seat="0" :icon="player?.icon" />
           <p>{{ player?.name }}<span class="handle">@{{ player?.username }}</span></p>

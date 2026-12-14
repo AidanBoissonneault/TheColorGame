@@ -12,17 +12,20 @@ import { arena, pieces } from "./color-preview";
 import LegalView from "../views/LegalView.vue";
 import { getLegalPage } from "../services/legal";
 
+import PatchNotes from "../components/ui/PatchNotes.vue";
 import Friends from "../components/ui/Friends.vue";
 import { request } from "../components/ui/accountRequest";
 import { usePresence } from "../composables/usePresence";
 
 const player = ref<{ name: string; username: string } | null>(null);
 usePresence(player);
+const notes = ref(location.hash === "#patch-notes");
 const friends = ref(location.hash === "#friends");
 const legal = getLegalPage(location.pathname);
 const watching = ref(location.hash === "#watch");
 const code = ref("");
 function syncTab() {
+  notes.value = location.hash === "#patch-notes";
   friends.value = location.hash === "#friends";
   watching.value = location.hash === "#watch";
   error.value = "";
@@ -57,7 +60,7 @@ async function resolve() {
 }
 onMounted(() => {
   window.addEventListener("hashchange", syncTab);
-  if (legal || watching.value || friends.value) return;
+  if (legal || watching.value || friends.value || notes.value) return;
   const invite =
     location.pathname.match(/^\/r\/([a-z]{3})\/?$/i)?.[1] ||
     new URLSearchParams(location.search).get("room");
@@ -70,8 +73,9 @@ onMounted(() => {
 <template>
   <AmbientBackground />
   <div class="arcade page-shell">
-    <GamesHeader v-model="player" :friends="friends && !legal" :legal="!!legal" :watching="watching" />
+    <GamesHeader v-model="player" :notes="notes && !legal" :friends="friends && !legal" :legal="!!legal" :watching="watching" />
     <LegalView v-if="legal" :page="legal" />
+    <main v-else-if="notes"><PatchNotes /></main>
     <main v-else-if="friends">
       <div class="intro"><h1>Friends<span>.</span></h1></div>
       <Friends v-if="player" :key="player.username" :request="request" />
