@@ -35,6 +35,7 @@ export function selectArena(state: RoomState, randomInt: RandomInt): void {
   if (submitted.length === 0) {
     const range = state.boardSizeRange ?? DEFAULT_BOARD_SIZE_RANGE;
     state.arena = createSquareArena(range.min + randomInt(range.max - range.min + 1));
+    state.arena.tile = state.tile ?? "square";
     state.arenaOwnerId = null;
     state.chooserId = players[randomInt(players.length)]!.id;
   } else {

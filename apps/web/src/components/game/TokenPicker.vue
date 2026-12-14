@@ -27,7 +27,7 @@ const props = withDefaults(
   }>(),
   { dragToBoard: false },
 );
-const emit = defineEmits<{ "update:modelValue": [color: string] }>();
+const emit = defineEmits<{ pick: [color: string]; "update:modelValue": [color: string] }>();
 const compact = useCompactLayout();
 const open = ref(false);
 const toggle = ref<HTMLButtonElement>();
@@ -37,6 +37,7 @@ const dragPointerId = ref<number | null>(null);
 const isDragging = ref(false);
 let dragStart = { x: 0, y: 0 };
 let dragMoved = false;
+let dragThreshold = 5;
 let lastCompletedDrag = false;
 const colors = computed(() =>
   props.ids
@@ -111,6 +112,7 @@ function backdropClick(event: MouseEvent) {
 function onTokenDragStart(event: Event) {
   const detail = (event as CustomEvent<TokenDragStartDetail>).detail;
   dragPointerId.value = detail.pointerId;
+  dragThreshold = detail.pointerType === "touch" ? 14 : 5;
   dragStart = { x: detail.clientX, y: detail.clientY };
   dragMoved = false;
   isDragging.value = false;
@@ -118,7 +120,7 @@ function onTokenDragStart(event: Event) {
 function onPointerMove(event: PointerEvent) {
   if (dragPointerId.value !== event.pointerId) return;
   if (
-    Math.hypot(event.clientX - dragStart.x, event.clientY - dragStart.y) >= 5
+    Math.hypot(event.clientX - dragStart.x, event.clientY - dragStart.y) >= dragThreshold
   ) {
     dragMoved = true;
     isDragging.value = true;
@@ -126,7 +128,7 @@ function onPointerMove(event: PointerEvent) {
 }
 function onPointerEnd(event: PointerEvent) {
   if (dragPointerId.value !== event.pointerId) return;
-  if (Math.hypot(event.clientX - dragStart.x, event.clientY - dragStart.y) >= 5)
+  if (Math.hypot(event.clientX - dragStart.x, event.clientY - dragStart.y) >= dragThreshold)
     dragMoved = true;
   lastCompletedDrag = dragMoved;
   isDragging.value = false;
@@ -143,6 +145,7 @@ function onPointerCancel(event: PointerEvent) {
   isDragging.value = false;
 }
 function selectColor(nextColor: string) {
+  emit("pick", nextColor);
   emit("update:modelValue", nextColor);
   if (
     open.value &&

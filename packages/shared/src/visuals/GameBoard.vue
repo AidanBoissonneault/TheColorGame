@@ -10,7 +10,7 @@ import {
   watch,
 } from "vue";
 import { PALETTE } from "./palette";
-import { type Arena, type Cell, type Piece } from "../board";
+import { MIN_PATH_CELLS, type Arena, type Cell, type Piece } from "../board";
 import { cellAtPoint, orthogonalCellsBetween } from "./pointer-geometry";
 import {
   TOKEN_DRAG_START_EVENT,
@@ -58,6 +58,58 @@ const bounds = computed(() => {
     height: Math.max(...cells.map((cell) => cell.y)) - y + 1,
   };
 });
+
+const triangle = computed(() => props.arena.tile === "triangle");
+const hex = computed(() => props.arena.tile === "hexagon");
+const extent = computed(() => {
+  const {width,height} = bounds.value;
+  if (triangle.value) return {width:(width+1)/2, height:height*Math.sqrt(3)/2};
+  if (hex.value) return {width:width+.5, height:(height*.75+.25)*2/Math.sqrt(3)};
+  return {width,height};
+});
+function center(c: Cell) {
+  const b = bounds.value;
+  if (triangle.value) return {
+    x:b.x+(c.x-b.x+1)/2,
+    y:b.y+(c.y-b.y+((c.x+c.y)%2 ? 1/3 : 2/3))*Math.sqrt(3)/2
+  };
+  if (hex.value) return {
+    x:c.x+.5+(c.y%2)*.5,
+    y:b.y+((c.y-b.y)*1.5+1)/Math.sqrt(3)
+  };
+  return {x:c.x+.5,y:c.y+.5};
+}
+function tileStyle(c: Cell) {
+  if (!triangle.value && !hex.value) return;
+  const p = center(c);
+  const down = (c.x+c.y)%2;
+  const height = triangle.value ? Math.sqrt(3)/2 : 2/Math.sqrt(3);
+  const top = triangle.value ? (down ? 1/3 : 2/3) : .5;
+  const unit = cellSize.value;
+  return {
+    left:(p.x-bounds.value.x-.5)*unit+'px',
+    top:(p.y-bounds.value.y-top*height)*unit+'px',
+    width:unit+'px',height:height*unit+'px',
+    '--center':top*100+'%',
+    clipPath:hex.value ? 'polygon(50% 1%,99% 25%,99% 75%,50% 99%,1% 75%,1% 25%)'
+      : down ? 'polygon(1% 1%,99% 1%,50% 99%)' : 'polygon(50% 1%,99% 99%,1% 99%)'
+  };
+}
+const recent = computed(() => new Set(props.recent?.map(key)));
+const connected = computed(() => props.paths.filter(path =>
+  path.cells.length >= MIN_PATH_CELLS &&
+  [path.cells[0]!,path.cells.at(-1)!].every(c => piecesByCell.value.get(key(c))?.color === path.color)
+));
+// Every shared edge has the same center spacing within a tessellation.
+function wireLength(count:number) {
+  return Math.max(0,count-1) * (triangle.value ? 1 / Math.sqrt(3) : 1);
+}
+function points(cells: Cell[], shadow=false) {
+  return cells.map(c => {
+    const p = center(c);
+    return [p.x-(shadow && corner.value ? .09 : 0),p.y+(shadow ? .09 : 0)].join(',');
+  }).join(' ');
+}
 watch(corner, (value) => {
   try {
     localStorage.setItem("color-link.corner-view", String(value));
@@ -75,6 +127,7 @@ let tokenPointerId: number | null = null;
 let tokenDragColor = "";
 let tokenDragOrigin = { x: 0, y: 0 };
 let tokenDragMoved = false;
+let tokenThreshold = 5;
 function fitBoard() {
   const box = scrollBox.value;
   if (!box) return;
@@ -90,7 +143,7 @@ function fitBoard() {
     parseFloat(style.paddingBottom) -
     8;
   if (width <= 0 || height <= 0) return;
-  const b = bounds.value;
+  const b = extent.value;
   const projectedWidth = corner.value
     ? (b.width + b.height) * Math.SQRT1_2
     : b.width;
@@ -146,6 +199,10 @@ function targetCell(target: EventTarget | null): Cell | null {
   return { x: Number(button.dataset.cellX), y: Number(button.dataset.cellY) };
 }
 function mappedPoint(clientX: number, clientY: number): Cell | null {
+  if (triangle.value || hex.value) {
+    const hit = document.elementFromPoint(clientX,clientY);
+    return grid.value?.contains(hit) ? targetCell(hit) : null;
+  }
   const rect = grid.value?.getBoundingClientRect();
   if (!rect) return null;
   const b = bounds.value;
@@ -180,7 +237,14 @@ function canVisit(cell: Cell) {
     (props.allowInactiveGestures || active.value.has(key(cell)))
   );
 }
+let press: { id:number; time:number; cell:Cell } | null = null;
+let previousPoint = {x:0,y:0};
 function pointerDown(event: PointerEvent) {
+  previousPoint = {x:event.clientX,y:event.clientY};
+  if (props.interactive && props.tokenDrops && !props.gestures && event.button === 0) {
+    const cell = targetCell(event.target);
+    press = cell ? {id:event.pointerId,time:event.timeStamp,cell} : null;
+  }
   if (
     !props.interactive ||
     !props.gestures ||
@@ -202,6 +266,19 @@ function pointerDown(event: PointerEvent) {
   emit("stroke-start", cell);
 }
 function moveTo(event: PointerEvent) {
+  if (triangle.value || hex.value) {
+    const dx = event.clientX-previousPoint.x, dy = event.clientY-previousPoint.y;
+    const steps = Math.max(1,Math.ceil(Math.hypot(dx,dy)/Math.max(1,cellSize.value*.1)));
+    for (let i=1;i<=steps;i++) {
+      const c = mappedPoint(previousPoint.x+dx*i/steps,previousPoint.y+dy*i/steps);
+      if (c && canVisit(c) && previousCell && key(c)!==key(previousCell)) {
+        emit("stroke-move",c);
+        previousCell=c;
+      }
+    }
+    previousPoint={x:event.clientX,y:event.clientY};
+    return;
+  }
   const next = pointCell(event);
   if (!next || !previousCell) return;
   const segment = orthogonalCellsBetween(previousCell, next);
@@ -238,6 +315,7 @@ function pointerUp(event: PointerEvent) {
   finish(event);
 }
 function pointerCancel(event: PointerEvent) {
+  press = null;
   finish(event, true);
 }
 function lostCapture(event: PointerEvent) {
@@ -261,6 +339,12 @@ function cancelGesture() {
 }
 function cellClick(event: MouseEvent, cell: Cell) {
   if (!props.interactive || (props.gestures && event.detail !== 0)) return;
+  const start = press;
+  press = null;
+  if (props.tokenDrops && !props.gestures && event.detail) {
+    if (!start || key(start.cell)!==key(cell)) return;
+    if (event.timeStamp-start.time >= 420) return emit("hold",cell);
+  }
   emit("cell", cell);
 }
 function tokenPoint(event: PointerEvent): Cell | null {
@@ -271,6 +355,7 @@ function beginTokenDrag(event: Event) {
   const detail = (event as CustomEvent<TokenDragStartDetail>).detail;
   if (!detail?.color) return;
   tokenPointerId = detail.pointerId;
+  tokenThreshold = detail.pointerType === "touch" ? 14 : 5;
   tokenDragColor = detail.color;
   tokenDragOrigin = { x: detail.clientX, y: detail.clientY };
   tokenDragMoved = false;
@@ -282,7 +367,7 @@ function moveTokenDrag(event: PointerEvent) {
     Math.hypot(
       event.clientX - tokenDragOrigin.x,
       event.clientY - tokenDragOrigin.y,
-    ) < 5
+    ) < tokenThreshold
   )
     return;
   tokenDragMoved = true;
@@ -294,7 +379,7 @@ function endTokenDrag(event: PointerEvent) {
     Math.hypot(
       event.clientX - tokenDragOrigin.x,
       event.clientY - tokenDragOrigin.y,
-    ) >= 5
+    ) >= tokenThreshold
   )
     tokenDragMoved = true;
   if (!tokenDragMoved) {
@@ -345,6 +430,7 @@ onMounted(async () => {
 });
 watch(
   [
+    () => props.arena.tile,
     () => bounds.value.x,
     () => bounds.value.y,
     () => bounds.value.width,
@@ -390,10 +476,10 @@ watch(
       <div
         ref="stage"
         class="board-stage"
-        :class="{ 'gesture-board': interactive && gestures }"
+        :class="{ polygonal: triangle || hex, triangular: triangle, 'gesture-board': interactive && gestures }"
         :style="{
-          '--columns': bounds.width,
-          '--rows': bounds.height,
+          '--columns': extent.width,
+          '--rows': extent.height,
           '--cell-size': `${cellSize}px`,
         }"
         data-testid="board-stage"
@@ -416,6 +502,8 @@ watch(
             :key="key(cell)"
             type="button"
             class="board-cell"
+            :style="tileStyle(cell)"
+            @contextmenu="tokenDrops && $event.preventDefault()"
             :class="{
               dark: (cell.x + cell.y) % 2 === 1,
               inactive: !active.has(key(cell)),
@@ -438,9 +526,10 @@ watch(
               ><span
                 v-if="piecesByCell.has(key(cell))"
                 :key="piecesByCell.get(key(cell))!.color"
-                class="board-piece"
+                class="board-piece" :class="{recent: recent.has(key(cell))}"
                 :data-color="piecesByCell.get(key(cell))!.color"
                 :style="{
+                  '--player-ink': playerColor,
                   '--piece-color': colors.get(
                     piecesByCell.get(key(cell))!.color,
                   ),
@@ -472,7 +561,7 @@ watch(
         </div>
         <svg
           class="path-overlay"
-          :viewBox="`${bounds.x} ${bounds.y} ${bounds.width} ${bounds.height}`"
+          :viewBox="`${bounds.x} ${bounds.y} ${extent.width} ${extent.height}`"
           preserveAspectRatio="none"
           aria-label="Connection paths"
         >
@@ -482,22 +571,22 @@ watch(
               maskUnits="userSpaceOnUse"
               :x="bounds.x"
               :y="bounds.y"
-              :width="bounds.width"
-              :height="bounds.height"
+              :width="extent.width"
+              :height="extent.height"
             >
               <rect
                 :x="bounds.x"
                 :y="bounds.y"
-                :width="bounds.width"
-                :height="bounds.height"
+                :width="extent.width"
+                :height="extent.height"
                 fill="white"
               />
               <circle
                 v-for="piece in pieces"
                 :key="key(piece)"
-                :cx="piece.x + 0.5"
-                :cy="piece.y + 0.5"
-                r=".36"
+                :cx="center(piece).x"
+                :cy="center(piece).y"
+                :r="triangle ? .215 : .36"
                 fill="black"
               />
             </mask>
@@ -507,11 +596,8 @@ watch(
               class="path-shadow"
               v-for="path in paths"
               :key="`shadow-${path.color}`"
-              :points="
-                path.cells
-                  .map((cell) => `${cell.x + (corner ? 0.41 : 0.5)},${cell.y + 0.59}`)
-                  .join(' ')
-              "
+              :points="points(path.cells,true)"
+              :stroke-dasharray="wireLength(path.cells.length) + ' 8192'"
               :stroke="`color-mix(in srgb, ${colors.get(path.color)}, black 55%)`"
               fill="none"
               stroke-width="0.27"
@@ -522,35 +608,21 @@ watch(
               class="path-rail"
               v-for="path in paths"
               :key="path.color"
-              :points="
-                path.cells
-                  .map((cell) => `${cell.x + 0.5},${cell.y + 0.5}`)
-                  .join(' ')
-              "
+              :points="points(path.cells)"
+              :stroke-dasharray="wireLength(path.cells.length) + ' 8192'"
               :stroke="colors.get(path.color)"
               fill="none"
               stroke-width="0.2"
               stroke-linecap="round"
               stroke-linejoin="round"
             />
-            <g
-              v-for="path in paths"
-              :key="`highlights-${path.color}`"
-              :style="{ color: colors.get(path.color) }"
-            >
-              <line
-                v-for="(cell, index) in path.cells.slice(1)"
-                :key="`${cell.x},${cell.y}`"
-                class="path-highlight"
-                :x1="path.cells[index]!.x + 0.5"
-                :y1="path.cells[index]!.y + 0.5"
-                :x2="cell.x + 0.5"
-                :y2="cell.y + 0.5"
-                pathLength="1"
-                stroke-width="0.06"
-                stroke-linecap="round"
-              />
-            </g>
+            <polyline v-for="path in paths" :key="'light-'+path.color" class="wire-light"
+              :points="points(path.cells)" fill="none" stroke="white" opacity=".38"
+              :stroke-dasharray="wireLength(path.cells.length) + ' 8192'"
+              stroke-width=".06" stroke-linecap="round" stroke-linejoin="round"/>
+            <polyline v-for="path in connected" :key="'spark-'+path.color" class="wire-spark"
+              :points="points(path.cells)"
+              :stroke-dasharray="wireLength(path.cells.length) + ' 8192'" fill="none" stroke="white" stroke-width=".085" stroke-linecap="round"/>
           </g>
         </svg>
       </div>

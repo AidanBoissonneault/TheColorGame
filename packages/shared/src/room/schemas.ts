@@ -15,6 +15,7 @@ export const gameActionSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("play_again") }).strict(),
   z.object({ type: z.literal("leave_room") }).strict(),
   z.object({ type: z.literal("ready"), ready: z.boolean() }).strict(),
+  z.object({ type: z.literal("set_tile"), tile: z.enum(["square","triangle","hexagon"]) }).strict(),
   z.object({ type: z.literal("set_timers"), preset: z.enum(clockIds) }).strict(),
   z.object({ type: z.literal("set_board_size_range"), min: z.number().int().min(MIN_ROOM_BOARD_SIZE).max(MAX_BOARD_SIZE), max: z.number().int().min(MIN_ROOM_BOARD_SIZE).max(MAX_BOARD_SIZE) }).strict(),
   z.object({ type: z.literal("start") }).strict(),

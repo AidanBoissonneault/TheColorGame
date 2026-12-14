@@ -1,8 +1,16 @@
 <script setup lang="ts">
 import PlayerToken from "../lobby/PlayerToken.vue";
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, onUnmounted, ref } from "vue";
+
+import { games, type GameId } from "@byaidan/sdk/contracts";
 
 type Contact = {
+  online?: boolean;
+  lastSeen?: number;
+  code?: string;
+  game?: GameId;
+  phase?: string;
+  stats?: { game: GameId; played: number; wins: number }[];
   name: string;
   icon?: string;
   username: string;
@@ -13,13 +21,30 @@ const sections = { friends: "My friends", add: "Add friend", sent: "Sent" };
 type Section = keyof typeof sections;
 const section = ref<Section>("friends");
 const contacts = ref<Contact[]>([]);
+const selected = ref("");
+const friend = computed(() => friends.value.find(row => row.username === selected.value));
+const totals = computed(() => (friend.value?.stats ?? []).reduce((sum, row) => ({
+  played: sum.played + row.played, wins: sum.wins + row.wins,
+}), { played: 0, wins: 0 }));
+function elapsed(row: Contact) {
+  if (row.online) return "Online now";
+  if (!row.lastSeen) return "Unknown";
+  const minutes = Math.max(0, Math.floor((Date.now() - row.lastSeen) / 60000));
+  if (!minutes) return "Just now";
+  if (minutes < 60) return minutes + "m ago";
+  if (minutes < 1440) return Math.floor(minutes / 60) + "h ago";
+  return Math.floor(minutes / 1440) + "d ago";
+}
+function join(row: Contact) {
+  return "/" + row.game + (row.phase === "lobby" ? "?room=" : "?watch=") + row.code;
+}
 const received = computed(() => contacts.value.filter(row => row.status === "received"));
 const sent = computed(() => contacts.value.filter(row => row.status === "sent"));
 const friends = computed(() => contacts.value.filter(row => row.status === "friends"));
 const actions = {
   received: { accept: "Accept", decline: "Decline" },
   sent: { cancel: "Cancel" },
-  friends: { remove: "Remove" },
+  friends: {},
   none: { request: "Send request" },
 };
 const query = ref("");
@@ -48,6 +73,7 @@ async function load(term = "", change?: { username: string; action: string }) {
   try {
     if (change) await props.request("friends", change);
     if (!term || change) contacts.value = await props.request("friends");
+    if (change?.action === "remove") selected.value = "";
     if (term) {
       rows.value = await props.request("friends?q=" + encodeURIComponent(term));
       search.value = term;
@@ -64,9 +90,44 @@ function select(next: Section) {
   if (next !== "add") void load();
   else if (search.value) void load(search.value);
 }
-onMounted(() => load());
+let timer: number;
+onMounted(() => {
+  void load();
+  timer = window.setInterval(async () => {
+    if (document.hidden || pending.value || (section.value !== "friends" && !friend.value)) return;
+    const previous = contacts.value;
+    try {
+      const next = await props.request("friends");
+      if (!pending.value && previous === contacts.value) contacts.value = next;
+    } catch { /* Retry on the next refresh. */ }
+  }, 15000);
+});
+onUnmounted(() => clearInterval(timer));
 </script>
 <template>
+  <template v-if="friend">
+    <button class="button back" @click="selected = ''">Back to friends</button>
+    <section class="profile stack">
+      <div class="person">
+        <span class="avatar"><PlayerToken :icon="friend.icon" :seat="0" /><i :class="{ online: friend.online }" /></span>
+        <h2>{{ friend.name }} <span class="handle">@{{ friend.username }}</span></h2>
+      </div>
+      <p>Last played ? {{ elapsed(friend) }}</p>
+      <a v-if="friend.online && friend.code && friend.game" class="button primary" :href="join(friend)">
+        Join {{ games[friend.game].title }}
+      </a>
+      <h3>Online stats</h3>
+      <dl>
+        <div><dt>Played</dt><dd>{{ totals.played }}</dd></div>
+        <div><dt>Wins</dt><dd>{{ totals.wins }}</dd></div>
+        <div><dt>Win rate</dt><dd>{{ totals.played ? Math.round(100 * totals.wins / totals.played) : 0 }}%</dd></div>
+      </dl>
+      <p v-if="message" role="alert">{{ message }}</p>
+      <button class="button remove" :disabled="pending"
+        @click="load(section === 'add' ? search : '', { username: friend.username, action: 'remove' })">Remove friend</button>
+    </section>
+  </template>
+  <template v-else>
   <nav aria-label="Friend sections">
     <button v-for="(label, key) in sections" :key="key" :aria-pressed="section === key"
       :disabled="pending" @click="select(key)">
@@ -88,23 +149,58 @@ onMounted(() => load());
       <h3>{{ group.title }}</h3>
       <p class="muted" v-if="!pending && !message && !group.members.length">{{ empty }}</p>
       <div class="contact" v-for="row in group.members" :key="row.username">
+        <template v-if="row.status === 'friends'">
+          <button class="card" @click="selected = row.username">
+            <span class="avatar">
+              <PlayerToken :icon="row.icon" :seat="0" />
+              <i :class="{ online: row.online }" role="img" :aria-label="row.online ? 'Online' : 'Offline'" />
+            </span>
+            <span class="name">{{ row.name }}<span class="handle">@{{ row.username }}</span></span>
+            <span class="activity"><small>Last played</small>{{ elapsed(row) }}</span>
+          </button>
+          <a v-if="row.online && row.code && row.game" class="button primary" :href="join(row)">Join</a>
+        </template>
+        <template v-else>
         <div class="person">
           <PlayerToken :icon="row.icon" :seat="0" />
           <p>{{ row.name }} <span class="handle">@{{ row.username }}</span></p>
         </div>
         <span v-if="section === 'add' && row.status !== 'none'" class="small muted">
-          {{ row.status === "sent" ? "Request sent" : row.status === "friends" ? "Friends" : "Incoming request" }}
+          {{ row.status === "sent" ? "Request sent" : "Incoming request" }}
         </span>
         <div class="contact-actions">
           <button v-for="(label, action) in actions[row.status]" :key="action"
           class="button" :disabled="pending" @click="load(section === 'add' ? search : '', { username: row.username, action: String(action) })">{{ label }}</button>
         </div>
+        </template>
       </div>
     </section>
     <button v-if="message" class="button" @click="load(section === 'add' ? query.trim().replace(/^@/, '') : '')">Retry</button>
   </div>
+  </template>
 </template>
 <style scoped>
+.contact:has(.card), .profile { background: #202020; border: 0; padding: 14px; border-radius: 10px; margin-bottom: 10px; }
+.contact:has(.card:hover) { outline: 1px solid var(--cyan); }
+.card { display: flex; align-items: center; flex: 1; gap: 12px; color: inherit; background: transparent; border: none; text-align: left; padding: 0; min-width: 0; cursor: pointer; }
+.avatar { position: relative; display: inline-flex; flex: none; }
+.avatar .player-token { width: 40px; height: 40px; }
+.avatar i { position: absolute; bottom: -2px; right: -2px; width: 14px; height: 14px; border: 2px solid #202020; border-radius: 50%; background: #929292; }
+.avatar i.online { background: #43e580; }
+.name, h2 { overflow-wrap: anywhere; font-size: 1.1rem; }
+.handle, .activity small { display: block; color: #bbb; font-size: .78rem; margin: 4px 0; }
+.activity { margin-left: auto; text-align: right; flex: none; }
+.profile { overflow-y: auto; align-content: start; padding: 22px; }
+.back { justify-self: start; }
+.profile h3 { margin: 16px 0 0; }
+dl { display: flex; justify-content: space-around; background: #141414; padding: 18px 0; text-align: center; margin: 0; }
+dt { color: #bbb; font-size: .8rem; }
+dd { margin: 8px 0 0; font-size: 1.4rem; }
+.remove { margin-top: 24px; color: #ff9292; }
+@media (max-width: 520px) {
+  .card { flex-basis: 100%; }
+  .contact a { width: 100%; }
+}
 .friend-content {
   overflow-y: auto;
   overscroll-behavior: contain;

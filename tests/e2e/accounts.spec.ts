@@ -189,3 +189,32 @@ test("shared navigation and mobile backdrop cover the viewport through the foote
     await page.close();
   }
 });
+
+test("hub friends page shows activity, joins and profile actions", async ({ page }) => {
+  await page.route("**/api/profile", route => route.fulfill({
+    json: { signedIn: true, player: { name: "Ada", username: "ada_1" } },
+  }));
+  let removed = false;
+  await page.route("**/api/friends", route => {
+    if (route.request().method() === "POST") {
+      expect(route.request().postDataJSON()).toEqual({ username: "ben", action: "remove" });
+      removed = true;
+    }
+    return route.fulfill({ json: removed ? [] : [
+      { name: "Ben", username: "ben", status: "friends", online: true, code: "XYZ",
+        game: "color", phase: "playing", stats: [{ game: "color", played: 4, wins: 3 }] },
+      { name: "Lin", username: "lin", status: "friends", online: false, lastSeen: Date.now() - 7200000 },
+    ] });
+  });
+  await page.goto("/");
+  await page.getByRole("link", { name: "Friends", exact: true }).click();
+  await expect(page).toHaveURL(/#friends$/);
+  await expect(page.getByText("2h ago", { exact: false })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Join" })).toHaveAttribute("href", "/color?watch=XYZ");
+  await expect(page.getByText("Remove friend")).toHaveCount(0);
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.getByRole("button", { name: /@ben/ }).click();
+  await expect(page.getByText("75%")).toBeVisible();
+  await page.getByRole("button", { name: "Remove friend" }).click();
+  await expect(page.getByText("No friends yet.", { exact: false })).toBeVisible();
+});

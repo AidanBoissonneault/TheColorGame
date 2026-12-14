@@ -264,7 +264,7 @@ test("draws a valid proof through normal gameplay using continuous touch strokes
     await expect(
       host.getByTestId("board-cell-5-1").locator('[data-color="B"]'),
     ).toBeVisible();
-    await guest.getByTestId("submit-proof").click();
+    // The final valid connection submits the proof.
     await expect(host.getByTestId("winner")).toHaveText("Lin");
     await expect(guest.getByTestId("winner")).toHaveText("Lin");
     await host.getByTestId("open-replay").click();
@@ -758,3 +758,31 @@ test("fixed room timers are shared and visible during play", async ({ browser })
     await expect(guest.getByTestId("game-room-settings")).toContainText("Turn: 180 seconds.");
   } finally { await close(); }
 });
+
+for (const tile of ["triangle","hexagon"]) {
+  test(tile + " online placement, hold, and proof", async ({browser}) => {
+    const {host,guest,close} = await devices(browser,true,true);
+    try {
+      for (const page of [host,guest]) await page.getByRole("button",{name:"Tiles",exact:true}).click();
+      await host.getByRole("button",{name:tile,exact:true}).click();
+      await expect(guest.getByRole("button",{name:tile,exact:true})).toHaveAttribute("aria-pressed","true");
+      await start(host,guest);
+      await setupArena(host,guest,createSquareArena(8));
+      await expect(host.getByTestId("board-stage")).toHaveClass(/polygonal/);
+      await host.getByTestId("board-cell-0-0").tap();
+      await host.getByTestId("commit-turn").click();
+      await expect(guest.locator(".board-piece.recent")).toHaveCount(1);
+      await guest.getByTestId("board-cell-5-0").tap();
+      await guest.getByTestId("board-cell-0-1").click({delay:500});
+      await expect(guest.getByTestId("board-cell-0-1").locator("[data-color=B]")).toBeVisible();
+      await guest.getByTestId("commit-turn").click();
+      await turnTool(host,"challenge");
+      await chooseColor(guest,"B");
+      await guest.getByTestId("board-cell-5-1").tap();
+      for(const y of [0,1]) await mouseDragCells(guest,[{x:0,y},{x:5,y}]);
+      await expect(host.getByTestId("winner")).toHaveText("Lin");
+      await expect(host.locator(".wire-spark")).toHaveCount(2);
+      await host.screenshot({path:test.info().outputPath(tile+".png")});
+    } finally { await close(); }
+  });
+}

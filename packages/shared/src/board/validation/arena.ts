@@ -1,6 +1,6 @@
 import { MAX_NEW_ARENA_SIZE, MIN_PATH_CELLS } from "../constants";
 import { ensure } from "../../errors";
-import { cellKey } from "../geometry";
+import { neighbors as adjacentCells, cellKey } from "../geometry";
 import { COLOR_IDS } from "../../visuals/palette";
 import { arenaSchema } from "../schemas";
 import type { Arena } from "../types";
@@ -91,12 +91,7 @@ export function validateArenaSubmission(
     while (pending.length > 0) {
       const key = pending.pop()!;
       const [x, y] = key.split(",").map(Number) as [number, number];
-      for (const neighbor of [
-        `${x + 1},${y}`,
-        `${x - 1},${y}`,
-        `${x},${y + 1}`,
-        `${x},${y - 1}`,
-      ]) {
+      for (const neighbor of adjacentCells({x,y}, arena.tile).map(cellKey)) {
         if (!cells.delete(neighbor)) continue;
         component.push(neighbor);
         pending.push(neighbor);
@@ -113,23 +108,18 @@ export function validateArenaSubmission(
       `Connected region ${index + 1} needs at least ${required} playable cells for the opening cycle.`,
     );
     ensure(
-      hasSimplePath(component, MIN_PATH_CELLS),
+      hasSimplePath(component, MIN_PATH_CELLS, arena.tile),
       "COMPONENT_PATH",
       `Connected region ${index + 1} must contain a simple path of at least ${MIN_PATH_CELLS} cells.`,
     );
   }
 }
 
-function hasSimplePath(component: string[], minimumLength: number): boolean {
+function hasSimplePath(component: string[], minimumLength: number, tile: Arena["tile"]): boolean {
   const cells = new Set(component);
   const neighbors = (key: string): string[] => {
     const [x, y] = key.split(",").map(Number) as [number, number];
-    return [
-      `${x + 1},${y}`,
-      `${x - 1},${y}`,
-      `${x},${y + 1}`,
-      `${x},${y - 1}`,
-    ].filter((next) => cells.has(next));
+    return adjacentCells({x,y}, tile).map(cellKey).filter((next) => cells.has(next));
   };
   const adjacency = new Map(component.map((key) => [key, neighbors(key)]));
   const search = (key: string, visited: Set<string>): boolean => {

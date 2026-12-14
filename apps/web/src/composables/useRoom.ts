@@ -1,5 +1,5 @@
 import { computed, ref } from "vue";
-import type { Arena } from "@byaidan/sdk/board";
+import type { Arena, Tile } from "@byaidan/sdk/board";
 import type { ClockId } from "@byaidan/sdk/timer";
 import type { GameAction, RoomState } from "@byaidan/sdk/room";
 import { soloMatch } from "../solo/match";
@@ -21,14 +21,14 @@ let stopLive: (() => void) | undefined;
 let initialized = false;
 let solo: ReturnType<typeof soloMatch> | undefined;
 
-function startSolo(bot: Bot, arena: Arena | null | "custom", preset: ClockId) {
+function startSolo(bot: Bot, arena: Arena | null | "custom", preset: ClockId, tile: Tile = "square") {
   if (busy.value || room.value) return;
   error.value = "";
   session.value = { code: "LOCAL", playerId: "human", token: "" };
   connection.value = "Solo";
   solo = soloMatch(bot, arena, (next) => {
     room.value = next;
-  }, preset);
+  }, preset, tile);
 }
 
 function accept(next: RoomState) {

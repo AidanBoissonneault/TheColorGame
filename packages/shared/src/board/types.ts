@@ -5,7 +5,9 @@ export interface Cell {
 export interface Piece extends Cell {
   color: string;
 }
+export type Tile = "square" | "triangle" | "hexagon";
 export interface Arena {
+  tile?: Tile;
   name: string;
   width: number;
   height: number;

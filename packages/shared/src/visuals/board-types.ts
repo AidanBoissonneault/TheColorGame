@@ -4,6 +4,8 @@ export interface BoardProps {
   arena: Arena;
   thumbnail?: boolean;
   pieces?: Piece[];
+  recent?: Cell[];
+  playerColor?: string;
   selected?: Cell[];
   paths?: { color: string; cells: Cell[] }[];
   interactive?: boolean;
@@ -15,6 +17,7 @@ export interface BoardProps {
 }
 
 export type BoardEvents = {
+  hold: [cell: Cell];
   cell: [cell: Cell];
   "stroke-start": [cell: Cell];
   "stroke-move": [cell: Cell];

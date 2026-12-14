@@ -7,8 +7,8 @@ defineProps<{ solo?: boolean }>();
     <ol v-if="solo">
       <li>Choose a rival. Echo adapts to your recent moves and starts fresh each match.</li>
       <li>Pick a board and the bot chooses who starts. Skip to play on the bot’s preset and choose the opening player yourself.</li>
-      <li>Open with one piece. Then place two different colors per turn. Classic resets each turn. Other clocks carry over, with a bonus per move on + modes.</li>
-      <li>Leave room for each pair to connect through at least six cells including both ends. Move horizontally or vertically. Paths cannot overlap.</li>
+      <li>Open with one piece. Then place two different colors per turn. Tap to cycle colors or clear a draft piece. Hold for a new color.</li>
+      <li>Leave room for each pair to connect through at least six cells including both ends. Move across shared edges. Paths cannot overlap.</li>
       <li>Think the bot left an impossible board? Challenge it. If challenged, add missing partners and draw every path before the proof timer expires.</li>
       <li>A valid proof wins for the defender. Otherwise the challenger wins. Refreshing ends your local game.</li>
     </ol>
@@ -19,16 +19,16 @@ defineProps<{ solo?: boolean }>();
       </li>
       <li>
         Each player submits a board or skips. One submitted board is chosen at
-        random; if everyone skips, a square board is generated. A chosen player
+        random; if everyone skips, a full board is generated. A chosen player
         picks who goes first.
       </li>
       <li>
         The first player places one piece. After that, place two different
         colors on empty spaces each turn. Each color has two pieces in total.
-        The host chooses the clock. Running out of time eliminates you.
+        Tap to cycle colors or clear a draft piece. Hold for a new color. Running out of time eliminates you.
       </li>
       <li>
-        Matching pieces must be connectable horizontally or vertically in a path
+        Matching pieces must be connectable across shared edges in a path
         of at least six spaces, including both ends. Paths cannot cross, share
         spaces, or pass through another color’s piece.
       </li>

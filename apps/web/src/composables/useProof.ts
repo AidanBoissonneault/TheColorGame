@@ -1,5 +1,5 @@
 import { computed, ref, watch, type Ref } from "vue";
-import { isCellOnBoard, MIN_PATH_CELLS, validateProof, type Cell, type Proof } from "@byaidan/sdk/board";
+import { adjacent, isCellOnBoard, MIN_PATH_CELLS, validateProof, type Cell, type Proof } from "@byaidan/sdk/board";
 import { type RoomState } from "@byaidan/sdk/room";
 
 const copy = (proof: Proof): Proof =>
@@ -92,7 +92,7 @@ export function useProof(room: Ref<RoomState | null>) {
       path.cells.length > 1 &&
       pieces.value.some((piece) => piece.color === pathColor && sameCell(piece, previous))
     ) return false;
-    if (Math.abs(previous.x - cell.x) + Math.abs(previous.y - cell.y) !== 1) {
+    if (!adjacent(previous, cell, room.value?.arena?.tile)) {
       error.value = "Continue into a neighboring tile.";
       return false;
     }
@@ -178,7 +178,7 @@ export function useProof(room: Ref<RoomState | null>) {
     const partner = pieces.value.find((piece) =>
       piece.color === pathColor &&
       !sameCell(piece, path.cells[0]!) &&
-      Math.abs(piece.x - tip.x) + Math.abs(piece.y - tip.y) === 1,
+      adjacent(piece, tip, room.value?.arena?.tile),
     );
     if (partner) extendPath(pathColor, { x: partner.x, y: partner.y });
   }

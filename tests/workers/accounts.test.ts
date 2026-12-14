@@ -86,8 +86,10 @@ it("verifies email through Resend, persists a profile and uses it for room ident
     expect(await getFriends("/rooms/color")).toEqual([]);
     cookie = adaCookie;
     expect(await getFriends()).toEqual([{ name: "Ben", username: "ben_2", icon: null, status: "received" }]);
+    expect((await post("presence?room=" + seat.room.code, {})).status).toBe(204);
     expect(await change("accept", "ben_2")).toBe(200);
     cookie = benCookie;
+    expect(await getFriends()).toMatchObject([{ username: "ada_1", online: true, code: seat.room.code, stats: [] }]);
     expect(await getFriends("/rooms/color")).toContainEqual({
       username: "ada_1", code: seat.room.code, status: "In lobby",
     });

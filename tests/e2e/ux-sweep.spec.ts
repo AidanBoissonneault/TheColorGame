@@ -203,7 +203,7 @@ test("cropped corner boards share drafts and proofs live, including reconnect an
       animations: "disabled",
     });
     expect((await snapshot(host)).pieces).toHaveLength(0);
-    await turnTool(host, "clear-draft");
+    await host.getByTestId("board-cell-2-3").click();
     await expect(
       guest.getByTestId("board-cell-2-3").locator('[data-color="A"]'),
     ).toHaveCount(0);
@@ -250,6 +250,8 @@ test("cropped corner boards share drafts and proofs live, including reconnect an
       { x: 2, y: 3 },
       { x: 7, y: 3 },
     ]);
+    await expect(host.locator(".wire-spark")).toHaveCount(1);
+    expect((await snapshot(host)).proof?.paths).toHaveLength(0);
     await mouseDragCells(guest, [
       { x: 2, y: 4 },
       { x: 7, y: 4 },
@@ -263,13 +265,12 @@ test("cropped corner boards share drafts and proofs live, including reconnect an
       "points",
       "2.5,3.5 3.5,3.5 4.5,3.5 5.5,3.5 6.5,3.5 7.5,3.5",
     );
-    expect((await snapshot(host)).proof?.paths).toHaveLength(0);
     await host.reload();
     await expect(host.locator(".path-rail")).toHaveCount(2);
     await guest.screenshot({
       path: test.info().outputPath("corner-proof-phone.png"),
     });
-    await guest.getByTestId("submit-proof").click();
+    // The final valid connection submits the proof.
     await expect(host.getByTestId("winner")).toHaveText("Lin");
     await expect(
       display.getByRole("heading", { name: "Lin wins!" }),

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import TilePicker from "../components/ui/TilePicker.vue";
 import ClockPicker from "../components/ui/ClockPicker.vue";
 import { clockId } from "@byaidan/sdk/timer";
 import { computed, ref, watch } from "vue";
@@ -8,6 +9,7 @@ import LobbyPlayerList from "../components/lobby/LobbyPlayerList.vue";
 import GameRules from "../components/ui/GameRules.vue";
 import RoomCode from "../components/ui/RoomCode.vue";
 const { room, session, me, isHost, command, busy } = useRoom();
+const tab = ref("Size");
 const compact = useCompactLayout();
 const copied = ref(false);
 const minSize = ref(room.value?.boardSizeRange?.min ?? 4);
@@ -20,7 +22,10 @@ watch(
     maxSize.value = max ?? 16;
   },
 );
-const validRange = computed(() => Number.isInteger(minSize.value) && Number.isInteger(maxSize.value) && minSize.value >= 4 && maxSize.value <= 64 && minSize.value <= maxSize.value);
+function normalize(value: number | string, fallback: number) {
+  return String(value).trim() && Number.isFinite(Number(value)) ? Math.min(64, Math.max(4, Math.round(Number(value)))) : fallback;
+}
+const validRange = computed(() => normalize(minSize.value,4) <= normalize(maxSize.value,64));
 
 const activePlayers = computed(
   () => room.value?.players.filter((player) => !player.eliminated) ?? [],
@@ -51,17 +56,25 @@ async function copyInvite() {
             {{ copied ? "✓ Invite copied" : "Copy invite link" }}
           </button>
 
-          <div class="lobby-board-settings">
+          <nav aria-label="Game settings" class="settings-tabs">
+            <button v-for="item in ['Size','Tiles','Clock']" :key="item" class="button" :class="item === tab ? 'primary' : 'secondary'" :aria-pressed="item === tab" @click="tab = item">{{ item }}</button>
+          </nav>
+          <div v-show="tab === 'Tiles'" class="lobby-board-settings">
+            <h2>Tile shape</h2>
+            <TilePicker :selected="room.tile ?? 'square'" :disabled="busy || !isHost" @choose="command({type:'set_tile', tile:$event})" />
+            <p class="small muted">Connect across shared edges. Changing tiles resets readiness.</p>
+          </div>
+          <div v-show="tab === 'Size'" class="lobby-board-settings">
             <h2>Board size</h2>
             <p class="small muted">Allowed dimensions: {{ room.boardSizeRange?.min ?? 4 }} to {{ room.boardSizeRange?.max ?? 16 }} tiles per side.</p>
             <template v-if="isHost">
-              <label>Minimum <input v-model.number="minSize" type="number" min="4" max="64" data-testid="board-size-min" /></label>
-              <label>Maximum <input v-model.number="maxSize" type="number" min="4" max="64" data-testid="board-size-max" /></label>
-              <button class="button secondary" data-testid="save-board-size" :disabled="busy || !validRange || (minSize === (room.boardSizeRange?.min ?? 4) && maxSize === (room.boardSizeRange?.max ?? 16))" @click="command({ type: 'set_board_size_range', min: minSize, max: maxSize })">Set size range</button>
-              <p class="small muted">Changing the range resets readiness.</p>
+              <label>Minimum <input v-model="minSize" @blur="minSize = normalize(minSize, 4)" type="text" inputmode="numeric" data-testid="board-size-min" /></label>
+              <label>Maximum <input v-model="maxSize" @blur="maxSize = normalize(maxSize, 64)" type="text" inputmode="numeric" data-testid="board-size-max" /></label>
+              <button class="button secondary" data-testid="save-board-size" :disabled="busy || !validRange || (minSize === (room.boardSizeRange?.min ?? 4) && maxSize === (room.boardSizeRange?.max ?? 16))" @click="command({ type: 'set_board_size_range', min: normalize(minSize,4), max: normalize(maxSize,64) })">Set size range</button>
+              <p class="small muted">{{ validRange ? 'Sizes round to 4–64. Changes reset readiness.' : 'Minimum must be at most maximum.' }}</p>
             </template>
           </div>
-          <div class="lobby-board-settings" data-testid="room-timer-settings">
+          <div v-show="tab === 'Clock'" class="lobby-board-settings" data-testid="room-timer-settings">
             <h2>Time limits</h2>
             <ClockPicker :selected="clockId(room.timers)" :busy="busy" :readonly="!isHost" @choose="command({ type: 'set_timers', preset: $event })" />
             <p v-if="isHost" class="small muted">Changing the clock resets readiness.</p>
@@ -132,3 +145,8 @@ async function copyInvite() {
     </div>
   </div>
 </template>
+
+<style scoped>
+.settings-tabs {display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:16px}
+.settings-tabs button {padding-inline:4px}
+</style>

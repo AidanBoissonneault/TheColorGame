@@ -30,13 +30,28 @@ export function friendRoutes(identity: (env: Env, request: Request) => Promise<s
       await checkLobbyRateLimit(c.env.DB, c.req.raw);
     }
     const rows = await c.env.DB.prepare(contacts + `
-      SELECT p.name, p.username, i.icon, coalesce(status, 'none') AS status
+      SELECT p.name, p.username, i.icon, coalesce(status, 'none') AS status,
+        a.last_seen AS lastSeen, r.code, r.game_id AS game, r.phase,
+        (SELECT json_group_array(json_object('game', game_id, 'played', played, 'wins', wins))
+          FROM game_stats WHERE user_id=contacts.id AND contacts.status='friends') AS stats
       FROM profiles p ${query ? "LEFT JOIN" : "JOIN"} contacts ON p.userId = contacts.id
       LEFT JOIN profile_icons i ON i.user_id=p.userId
+      LEFT JOIN presence a ON contacts.status='friends' AND a.user_id=p.userId
+      LEFT JOIN rooms r ON r.code=a.room_code AND a.room_seen > ?3 - 75000
+        AND r.expires_at > ?3 AND r.phase <> 'finished'
+        AND EXISTS (SELECT 1 FROM room_players rp JOIN players s ON s.id=rp.player_id
+          WHERE rp.room_id=r.id AND s.user_id=p.userId AND (r.phase <> 'lobby' OR rp.eliminated=0))
       ${query ? "WHERE p.userId <> ?1 AND p.username LIKE ?2 ESCAPE '!'" : ""}
       ORDER BY p.username ${query ? "LIMIT 15" : ""}`)
-      .bind(user, ...(query ? [query.replaceAll("_", "!_") + "%"] : [])).all();
-    return c.json(rows.results);
+      .bind(user, query ? query.replaceAll("_", "!_") + "%" : null, Date.now())
+      .all<{ name: string; username: string; icon: string | null; status: string; stats: string; lastSeen: number | null }>();
+    return c.json(rows.results.map(({ stats, lastSeen, ...row }) => {
+      if (row.status !== "friends") {
+        const { name, username, icon, status } = row;
+        return { name, username, icon, status };
+      }
+      return { ...row, stats: JSON.parse(stats), lastSeen, online: !!lastSeen && Date.now() - lastSeen < 75000 };
+    }));
   });
   app.post("/", async c => {
     assertSameOrigin(c.req.raw);

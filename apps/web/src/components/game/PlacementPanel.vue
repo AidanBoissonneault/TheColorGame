@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import ErrorBanner from "../ui/ErrorBanner.vue";
-import { computed } from "vue";
+import type { Cell } from "@byaidan/sdk/board";
+import { computed, watch } from "vue";
 import { useLivePreview } from "../../composables/useLivePreview";
 import { PALETTE, colorHex } from "@byaidan/sdk/visuals";
 import { useRoom } from "../../composables/useRoom";
@@ -33,6 +34,24 @@ const available = computed(() =>
     (counts.value[id] === 1 && !draft.value.some((piece) => piece.color === id)),
   ).map(({ id }) => id),
 );
+const showChallenge = computed(() => !draft.value.length && !!room.value?.previousPlayerId && room.value.previousPlayerId !== me.value?.id);
+let manual: string | undefined;
+watch(() => room.value?.turnNumber, () => { manual = undefined; });
+function place(cell: Cell, fresh = false) {
+  const old = draft.value.find(p => p.x === cell.x && p.y === cell.y);
+  const singles = PALETTE.filter(({id}) =>
+    (room.value?.pieces.filter(p => p.color === id).length === 1) &&
+    !draft.value.some(p => p !== old && p.color === id)
+  ).map(c => c.id);
+  let choice = manual ?? (fresh ? nextColor.value : singles[0] ?? nextColor.value);
+  if (old && !fresh && !manual) {
+    const i = singles.indexOf(old.color);
+    choice = i < 0 ? undefined : singles[i+1];
+  }
+  if (old) click(cell);
+  if (choice) dropToken(choice,cell);
+  manual = undefined;
+}
 const shownPieces = computed(() =>
   isMyTurn.value
     ? pieces.value
@@ -70,8 +89,9 @@ async function commit() {
         :selected="draft"
         :interactive="isMyTurn && !busy"
         :token-drops="isMyTurn && !busy"
-        @cell="click"
-        @token-drop="dropToken($event.color, $event.cell)"
+        @cell="place"
+        @hold="place($event,true)"
+        @token-drop="manual = undefined; dropToken($event.color, $event.cell)"
     /></ArcadePanel>
     <ArcadePanel
       class="phase-controls-panel"
@@ -80,11 +100,11 @@ async function commit() {
       <p class="muted phase-instructions">
         {{
           isMyTurn
-            ? `Place ${required} ${required === 1 ? "piece" : "pieces of different colors"}. Your draft is visible to everyone. Confirm when ready.`
+            ? `Place ${required} ${required === 1 ? "piece" : "pieces of different colors"}. Tap to cycle colors or clear. Hold for a new color. Your draft is visible to everyone.`
             : "Your rival is placing their pieces. Their draft appears here live."
         }}
       </p>
-      <template v-if="isMyTurn">
+      <template v-if="isMyTurn || (compact && !me?.eliminated)">
         <Teleport to="#phase-action-dock" :disabled="!compact">
           <div
             class="phase-dock-content placement-action-dock"
@@ -93,11 +113,11 @@ async function commit() {
             <div class="placement-token-state">
               <TokenPicker
                 v-model="color"
-                topbar
+                @pick="manual = $event"
                 :ids="available"
                 :new-color="nextColor"
                 :counts="counts"
-                :disabled="busy"
+                :disabled="busy || !isMyTurn"
                 drag-to-board
               />
               <p class="small">{{ draft.length }} / {{ required }} placed</p>
@@ -106,7 +126,7 @@ async function commit() {
             <div class="placement-actions" data-testid="placement-actions">
               <button
                 class="button secondary"
-                data-testid="clear-draft"
+                v-if="!compact" data-testid="clear-draft"
                 :disabled="busy || !draft.length"
                 @click="reset"
               >
@@ -114,13 +134,13 @@ async function commit() {
               </button>
               <button
                 class="button primary"
-                data-testid="commit-turn"
+                v-if="!compact || !showChallenge" data-testid="commit-turn"
                 :style="{ '--selected-token-color': colorHex(color) }"
-                :disabled="busy || draft.length !== required"
+                :disabled="busy || !isMyTurn || draft.length !== required"
                 @click="commit"
                 :aria-label="compact ? 'Confirm turn' : undefined"
               >
-                {{ compact ? "Play" : "Confirm turn" }}
+                {{ compact ? "Confirm" : "Confirm turn" }}
               </button>
             </div>
           </div>
@@ -128,7 +148,7 @@ async function commit() {
       </template>
       <Teleport to="#phase-action-dock" :disabled="!compact"
         ><button
-          v-if="!me?.eliminated"
+          v-if="!me?.eliminated && (!compact || showChallenge)"
           class="button warning challenge-action"
           data-testid="challenge"
           :disabled="

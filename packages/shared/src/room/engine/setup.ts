@@ -26,6 +26,14 @@ export function applySetupAction(
       }
       return true;
     }
+    case "set_tile":
+      ensure(state.phase === "lobby", "WRONG_PHASE", "Change tiles in the lobby.");
+      ensure(actorId === state.hostId, "HOST_ONLY", "Only the host can change tiles.");
+      if ((state.tile ?? "square") !== action.tile) {
+        state.tile = action.tile;
+        state.players.forEach(player => { player.ready = false; });
+      }
+      return true;
     case "ready":
       ensure(
         state.phase === "lobby",
@@ -76,11 +84,12 @@ export function applySetupAction(
         "ALREADY_SUBMITTED",
         "Your arena choice has already been submitted.",
       );
-      if (action.arena)
-        validateArenaSubmission(action.arena, activePlayers(state).length, state.boardSizeRange ?? DEFAULT_BOARD_SIZE_RANGE);
-      state.submissions[actorId] = action.arena
-        ? structuredClone(action.arena)
-        : null;
+      const submission = action.arena ? structuredClone(action.arena) : null;
+      if (submission) {
+        if (state.tile || submission.tile) submission.tile = state.tile ?? "square";
+        validateArenaSubmission(submission, activePlayers(state).length, state.boardSizeRange ?? DEFAULT_BOARD_SIZE_RANGE);
+      }
+      state.submissions[actorId] = submission;
       if (
         activePlayers(state).every((player) =>
           Object.hasOwn(state.submissions, player.id),

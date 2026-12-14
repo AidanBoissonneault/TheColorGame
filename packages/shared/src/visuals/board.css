@@ -167,18 +167,8 @@
 .path-overlay polyline {
   animation: path-appear 180ms ease-out;
 }
-.path-highlight {
-  stroke: color-mix(in srgb, currentColor, white 35%);
-  stroke-dasharray: 1;
-  animation: path-grow 140ms ease-out both;
-}
-@keyframes path-grow {
-  from {
-    stroke-dashoffset: 1;
-  }
-  to {
-    stroke-dashoffset: 0;
-  }
+.path-overlay :is(.path-shadow,.path-rail,.wire-light) {
+  transition:stroke-dasharray 90ms linear;
 }
 @keyframes path-appear {
   from {
@@ -221,3 +211,28 @@
   }
 }
 
+
+.polygonal .checkerboard { position:absolute; inset:0; display:block }
+.polygonal .board-cell { position:absolute; display:block }
+.polygonal .board-cell:not(:disabled):hover { transform:none; background:#badee9 }
+.polygonal .board-cell.selected { background:#ffe899 }
+.polygonal .board-cell .board-piece, .polygonal .token-drop-preview {
+  position:absolute; top:var(--center); left:50%; translate:-50% -50%; width:70%; height:auto; aspect-ratio:1;
+}
+.triangular .board-cell .board-piece, .triangular .token-drop-preview { width:43% }
+.board-cell .board-piece.recent {
+  translate:0 -3px;
+  outline:3px solid var(--player-ink);
+  outline-offset:1px;
+  filter:drop-shadow(0 4px 0 #19191966);
+}
+.polygonal .board-cell .board-piece.recent { translate:-50% calc(-50% - 2px) }
+.path-overlay .wire-spark {
+  stroke-dasharray:.32 2.3;
+  animation:current-flow 950ms linear infinite, connected-flash 360ms ease-out;
+}
+@keyframes current-flow { to { stroke-dashoffset:-2.62 } }
+@keyframes connected-flash { from {stroke-width:.32; stroke-dasharray:3 0} }
+@media (prefers-reduced-motion:reduce) {
+  .path-overlay polyline, .path-overlay .wire-spark { animation:none; transition:none }
+}

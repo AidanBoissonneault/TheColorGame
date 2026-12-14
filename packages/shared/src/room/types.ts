@@ -39,11 +39,13 @@ export interface RoomState {
   deadline: number | null;
   winnerId: string | null;
   initialPlayerCount: number;
+  tile?: import("../board").Tile;
   boardSizeRange?: { min: number; max: number };
   timers?: import("../timer").Timers;
   remainingMs?: Record<string, number>;
 }
 export type GameAction =
+  | { type: "set_tile"; tile: import("../board").Tile }
   | { type: "set_timers"; preset: import("../timer").ClockId }
   | { type: "play_again" }
   | { type: "leave_room" }

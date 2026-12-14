@@ -3,7 +3,7 @@ import type { GameId } from "@byaidan/sdk/contracts";
 import ByAidan from "./ByAidan.vue";
 import AccountMenu from "./AccountMenu.vue";
 
-defineProps<{ game?: GameId; legal?: boolean; watching?: boolean }>();
+defineProps<{ game?: GameId; legal?: boolean; watching?: boolean; friends?: boolean }>();
 const player = defineModel<{ name: string; username: string; icon?: string | null } | null>({ default: null });
 </script>
 
@@ -12,9 +12,10 @@ const player = defineModel<{ name: string; username: string; icon?: string | nul
     <a :href="game ? 'https://games.byaidan.com' : '/'" class="brand"><ByAidan /></a>
     <AccountMenu v-model="player" :game="game">
       <template v-if="!game">
-        <a :href="legal ? '/' : '#games'" :aria-current="!legal && !watching ? 'page' : undefined">Games</a>
+        <a :href="legal ? '/' : '#games'" :aria-current="!legal && !friends && !watching ? 'page' : undefined">Games</a>
         <a :href="legal ? '/#watch' : '#watch'" data-testid="watch-tab"
           :aria-current="!legal && watching ? 'page' : undefined">Watch</a>
+        <a :href="legal ? '/#friends' : '#friends'" :aria-current="friends ? 'page' : undefined">Friends</a>
       </template>
     </AccountMenu>
   </header>

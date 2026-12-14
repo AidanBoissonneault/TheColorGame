@@ -327,3 +327,23 @@ describe("wire input schemas", () => {
     ).toBe(false);
   });
 });
+
+describe("tile edges", () => {
+  function route(tile: Arena["tile"], cells: {x:number;y:number}[]) {
+    const arena = {...createSquareArena(6), tile};
+    validateProof(arena, [{...cells[0]!,color:"A"}], {
+      partners: [{...cells.at(-1)!,color:"A"}],
+      paths: [{color:"A",cells}],
+    });
+  }
+  it("uses alternating vertical edges on triangles", () => {
+    const cells = [{x:0,y:0}, ...line(1).slice(0,5)];
+    route("triangle",cells);
+    expect(() => route("triangle", cells.map(c => ({...c,x:c.x+1})))).toThrow(/shared edges/);
+  });
+  it("allows the staggered diagonal only on the matching hexagon row", () => {
+    const cells = [{x:1,y:0}, ...line(1).slice(0,5)];
+    route("hexagon",cells);
+    expect(() => route("hexagon", cells.map(c => ({...c,y:c.y+1})))).toThrow(/shared edges/);
+  });
+});

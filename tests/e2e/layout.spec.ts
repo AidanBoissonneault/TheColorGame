@@ -384,9 +384,9 @@ test("mobile editor, game, proof, and recovery keep a full 16 by 16 board in one
     await assertPhoneSizesFit(host, [
       "commit-turn",
       "open-token-picker",
-      "challenge",
+      "forfeit",
     ]);
-    await expect(host.getByTestId("commit-turn")).toHaveText("Play");
+    await expect(host.getByTestId("commit-turn")).toHaveText("Confirm");
 
     await host.getByTestId("open-token-picker").click();
     const dialog = host.getByTestId("token-picker-dialog");
@@ -425,11 +425,12 @@ test("mobile editor, game, proof, and recovery keep a full 16 by 16 board in one
     await expect(host.getByTestId("color-B")).toHaveCount(0);
     await expect(host.getByLabel("Game options")).toBeVisible();
     const widths = await Promise.all(
-      ["clear-draft", "commit-turn", "challenge"].map(
+      ["open-token-picker", "commit-turn", "forfeit"].map(
         async (id) => (await host.getByTestId(id).boundingBox())!.width,
       ),
     );
-    expect(Math.max(...widths) - Math.min(...widths)).toBeLessThan(6);
+    expect(Math.abs(widths[1]! - widths[2]!)).toBeLessThan(2);
+    expect(widths[1]!).toBeGreaterThan(widths[0]! * 2);
     await host.getByTestId("board-cell-0-0").click();
     await host.getByTestId("commit-turn").click();
     await chooseColor(guest, "A");

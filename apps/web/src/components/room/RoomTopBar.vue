@@ -46,7 +46,7 @@ const orderedPlayers = computed(() => {
           "
         >
           <div class="small muted" data-testid="game-room-settings">
-            Board: {{ room.boardSizeRange?.min ?? 4 }} to {{ room.boardSizeRange?.max ?? 16 }} tiles per side.<br />
+            Board: {{ room.boardSizeRange?.min ?? 4 }} to {{ room.boardSizeRange?.max ?? 16 }} {{ room.tile ?? "square" }} tiles per side.<br />
             <template v-if="room.timers?.incrementSeconds === undefined">Turn: {{ room.timers?.turnSeconds ?? 180 }} seconds.</template>
             <template v-else>
               {{clocks[clockId(room.timers)].group}} · {{room.timers.turnSeconds / 60}} min per player + {{room.timers.incrementSeconds}} sec per move.

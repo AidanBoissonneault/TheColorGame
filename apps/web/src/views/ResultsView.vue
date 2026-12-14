@@ -14,10 +14,11 @@ async function leaveRoom() {
 const showReplay = ref(false);
 </script>
 <template>
-  <div v-if="room" class="room-phase-screen results-screen">
-    <div class="two-column">
-      <ArcadePanel title="Winner"
-        ><p data-testid="winner" class="winner-name">{{ winner?.name }}<span class="handle" v-if="winner?.username">@{{ winner.username }}</span></p>
+  <div v-if="room" class="results-screen">
+    <div v-if="!showReplay" class="victory" role="status">
+      <i v-for="n in 18" :key="n" aria-hidden="true" :style="{'--n':n}"></i>
+      <strong>Winner</strong>
+        <p data-testid="winner" class="winner-name">{{ winner?.name }}<span class="handle" v-if="winner?.username">@{{ winner.username }}</span></p>
         <div class="actions">
           <button
             class="button primary"
@@ -34,23 +35,13 @@ const showReplay = ref(false);
           >
             Leave
           </button>
-        </div></ArcadePanel
-      >
-      <ArcadePanel v-if="room.arena" title="The final board"
-        ><GameBoard
-          :arena="room.arena"
-          :pieces="
-            room.submittedProof
-              ? [
-                  ...room.submittedProof.pieces,
-                  ...room.submittedProof.proof.partners,
-                ]
-              : room.pieces
-          "
-          :paths="room.submittedProof?.proof.paths ?? []"
-      /></ArcadePanel>
+        </div>
+
     </div>
-    <ArcadePanel v-if="room.id !== 'solo'" title="Replay"
+    <ArcadePanel v-if="room.arena && !showReplay" class="game-board-panel">
+      <GameBoard :arena="room.arena" :pieces="room.submittedProof ? [...room.submittedProof.pieces, ...room.submittedProof.proof.partners] : room.pieces" :paths="room.submittedProof?.proof.paths ?? []" />
+    </ArcadePanel>
+    <ArcadePanel class="replay" v-if="room.id !== 'solo'"
       ><button
         class="button secondary"
         data-testid="open-replay"
@@ -61,3 +52,28 @@ const showReplay = ref(false);
     /></ArcadePanel>
   </div>
 </template>
+
+<style scoped>
+.results-screen { position:relative; flex:1; min-height:0; display:flex; flex-direction:column }
+.results-screen > .game-board-panel {background:transparent; padding:0; border:0; box-shadow:none}
+.victory { position:absolute; z-index:8; top:52%; left:50%; translate:-50% -50%; width:min(282px,86%); text-align:center; background:#191919; border:3px solid #ffd360; box-shadow:0 7px #080808; padding:12px; }
+.victory .actions { justify-content:center; flex-wrap:nowrap; gap:8px }
+.victory .button {flex:1; padding:6px 4px; min-height:44px}
+.victory strong {color:#ffd360}
+.victory .winner-name {font-size:1.8rem; line-height:1.1; margin:6px 0 12px}
+.results-screen .replay {padding:6px 8px 12px}
+
+.replay { z-index:9; max-height:70dvh; overflow:auto; text-align:center }
+.victory i { position:absolute; top:50%; left:50%; width:8px; height:12px; background:#ffd360; pointer-events:none; opacity:0 }
+.victory i:nth-child(3n) { background:#62edba }
+.victory i:nth-child(3n+1) { background:#ff93d6 }
+@media (prefers-reduced-motion:no-preference) {
+  .victory { animation:cheer .32s ease-out }
+  .victory i { animation:burst 1.25s calc(var(--n)*18ms) ease-out }
+}
+@keyframes cheer { from {scale:.8} 70% {scale:1.05} }
+@keyframes burst {
+  0%,65% { opacity:1 }
+  to { transform:rotate(calc(var(--n)*137deg)) translateY(min(42vw,270px)) rotate(240deg) }
+}
+</style>

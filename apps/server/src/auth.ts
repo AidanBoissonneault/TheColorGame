@@ -123,6 +123,21 @@ export async function playerIdentity(env: Env, request: Request) {
 }
 
 export const accounts = new Hono<{ Bindings: Env }>();
+accounts.post("/presence", async c => {
+  assertSameOrigin(c.req.raw);
+  const id = await identity(c.env, c.req.raw);
+  if (!id) return c.body(null, 401);
+  const code = z.string().regex(/^[A-Z]{3}$/).safeParse(c.req.query("room"));
+  await c.env.DB.prepare(`
+    INSERT INTO presence(user_id,last_seen,room_code,room_seen)
+    SELECT userId, ?2, ?3, CASE WHEN ?3 IS NOT NULL THEN ?2 END FROM profiles WHERE userId=?1
+    ON CONFLICT(user_id) DO UPDATE SET last_seen=excluded.last_seen,
+      room_code=coalesce(excluded.room_code,room_code),
+      room_seen=coalesce(excluded.room_seen,room_seen)
+  `).bind(id, Date.now(), code.data ?? null).run();
+  return c.body(null, 204);
+});
+
 accounts.route("/friends", friendRoutes(identity));
 accounts.post("/profile/icon", async c => {
   assertSameOrigin(c.req.raw);

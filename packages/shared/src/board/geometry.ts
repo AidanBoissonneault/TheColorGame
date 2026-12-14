@@ -36,3 +36,16 @@ export function createSquareArena(
     pieces: [],
   };
 }
+
+export function neighbors({x,y}: Cell, tile: Arena["tile"] = "square"): Cell[] {
+  const cells = [{x:x+1,y}, {x:x-1,y}];
+  if (tile === "triangle") return [...cells, {x,y:y+((x+y)%2 ? -1 : 1)}];
+  for (const row of [y+1,y-1]) {
+    cells.push({x,y:row});
+    if (tile === "hexagon") cells.push({x:x+(y%2 ? 1 : -1),y:row});
+  }
+  return cells;
+}
+export function adjacent(a: Cell, b: Cell, tile?: Arena["tile"]) {
+  return neighbors(a,tile).some(c => sameCell(c,b));
+}

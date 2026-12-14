@@ -4,6 +4,7 @@ import ByAidan from "./components/ui/ByAidan.vue";
 import ErrorBanner from "./components/ui/ErrorBanner.vue";
 import { colorHex, PALETTE } from "@byaidan/sdk/visuals";
 import { computed, onMounted, ref } from "vue";
+import { usePresence } from "./composables/usePresence";
 import { useRoom } from "./composables/useRoom";
 import ViewerView from "./views/ViewerView.vue";
 import HomeView from "./views/HomeView.vue";
@@ -11,12 +12,13 @@ import LobbyView from "./views/LobbyView.vue";
 import ArenaView from "./views/ArenaView.vue";
 import OrderView from "./views/OrderView.vue";
 import GameView from "./views/GameView.vue";
-import ResultsView from "./views/ResultsView.vue";
+
 import RoomTopBar from "./components/room/RoomTopBar.vue";
 import RoomBottomDock from "./components/room/RoomBottomDock.vue";
 import AmbientBackground from "./components/ui/AmbientBackground.vue";
 const { room, session, busy, error, connection, restore } = useRoom();
 const player = ref<{ name: string; username: string } | null>(null);
+usePresence(player, () => session.value?.viewer ? "" : room.value?.code ?? "");
 const menu = computed(() => !room.value || (room.value.phase === "lobby" && !session.value?.viewer));
 const currentColor = computed(() => {
   const player = room.value?.players.find(
@@ -103,7 +105,7 @@ function clearScreenSnapshot(element: Element) {
         <LobbyView v-else-if="room.phase === 'lobby'" />
         <ArenaView v-else-if="room.phase === 'arena_submission'" />
         <OrderView v-else-if="room.phase === 'order_choice'" />
-        <ResultsView v-else-if="room.phase === 'finished'" />
+
         <GameView v-else
       /></Transition>
     </main>

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import ErrorBanner from "../ui/ErrorBanner.vue";
 import { computed, ref } from "vue";
-import type { Cell } from "@byaidan/sdk/board";
+import { validateProof, type Cell } from "@byaidan/sdk/board";
 import { useLivePreview } from "../../composables/useLivePreview";
 import { useRoom } from "../../composables/useRoom";
 import { useProof } from "../../composables/useProof";
@@ -52,6 +52,14 @@ function finishStroke(cell: Cell | null) {
   if (!pendingTap.value) endPathStroke();
   else if (cell) click(pendingTap.value);
   pendingTap.value = null;
+  autoSubmit();
+}
+function autoSubmit() {
+  if (!room.value?.arena || !defending.value || busy.value || draft.value.paths.length !== represented.value.length) return;
+  try {
+    validateProof(room.value.arena,room.value.pieces,draft.value);
+  } catch { return; }
+  void command({type:"submit_proof",proof:draft.value});
 }
 useLivePreview(
   () => defending.value && room.value?.phase === "proof",
@@ -71,12 +79,12 @@ async function submit() {
         :interactive="defending && !busy"
         :gestures="defending && !busy"
         :token-drops="defending && !busy"
-        @cell="click"
+        @cell="click($event); autoSubmit()"
         @stroke-start="pendingTap = $event"
         @stroke-move="moveStroke"
         @stroke-end="finishStroke"
         @stroke-cancel="pendingTap = null; cancelPathStroke()"
-        @token-drop="dropPartner($event.color, $event.cell)"
+        @token-drop="dropPartner($event.color, $event.cell); autoSubmit()"
     /></ArcadePanel>
     <ArcadePanel
       class="phase-controls-panel"
@@ -89,14 +97,16 @@ async function submit() {
             data-testid="phase-controls"
           >
             <TokenPicker
-              v-if="available.length"
+              v-if="compact || available.length"
               v-model="color"
               :counts="counts"
               :ids="available"
-              :disabled="busy"
+              :disabled="busy || !available.length"
               drag-to-board
             />
-            <button class="button quiet" :disabled="busy" @click="reset">Reset</button>
+            <Teleport to="#topbar-tools" :disabled="!compact">
+              <button class="button quiet" :disabled="busy" @click="reset">Reset proof</button>
+            </Teleport>
             <ErrorBanner v-model="error" />
             <div class="proof-primary-actions">
               <button

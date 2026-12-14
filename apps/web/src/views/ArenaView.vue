@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import ErrorBanner from "../components/ui/ErrorBanner.vue";
-import { computed } from "vue";
+import { computed, watch } from "vue";
 import { useRoom } from "../composables/useRoom";
 import { useArenaEditor } from "../composables/useArenaEditor";
 import ArcadePanel from "../components/ui/ArcadePanel.vue";
@@ -27,6 +27,7 @@ const {
   `color-link.arena-draft.${room.value?.code}.${session.value?.playerId}`,
   () => room.value?.boardSizeRange ?? { min: 4, max: 16 },
 );
+watch(arena, value => { value.tile = room.value?.tile ?? "square"; }, { immediate: true, flush: "sync" });
 const sizes = computed(() => {
   const range = room.value?.boardSizeRange ?? { min: 4, max: 16 };
   return Array.from({ length: range.max - range.min + 1 }, (_, i) => i + range.min);

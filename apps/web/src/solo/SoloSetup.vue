@@ -1,13 +1,15 @@
 ﻿<script setup lang="ts">
 import { ref, nextTick } from "vue";
-import { createSquareArena } from "@byaidan/sdk/board";
+import TilePicker from "../components/ui/TilePicker.vue";
+import { createSquareArena, type Tile } from "@byaidan/sdk/board";
 import { type ClockId } from "@byaidan/sdk/timer";
 import ClockPicker from "../components/ui/ClockPicker.vue";
+const tile = ref<Tile>("square");
 const preset = ref<ClockId>("classic");
-type Screen = "rival" | "clock" | "arena" | "gallery";
+type Screen = "tiles" | "rival" | "clock" | "arena" | "gallery";
 const screen = ref<Screen>("rival");
 import { useRoom } from "../composables/useRoom";
-import { bots, presets, type Bot } from "./bot";
+import { bots, presets, tilePreset, type Bot } from "./bot";
 const { startSolo, busy } = useRoom();
 const bot = ref<Bot>();
 const heading = ref<HTMLElement>();
@@ -25,7 +27,7 @@ const options = [
     hint: "Draw a custom board",
     icon: "✎",
     accent: "#62edba",
-    action: () => startSolo(bot.value!, "custom", preset.value),
+    action: () => startSolo(bot.value!, "custom", preset.value, tile.value),
   },
   {
     title: "Pick a preset",
@@ -36,17 +38,17 @@ const options = [
   },
   {
     title: "Classic 8×8",
-    hint: "64 open squares",
+    hint: "64 open tiles",
     icon: "▦",
     accent: "#ffd360",
-    action: () => startSolo(bot.value!, createSquareArena(8), preset.value),
+    action: () => startSolo(bot.value!, createSquareArena(8), preset.value, tile.value),
   },
   {
     title: "Skip",
     hint: "Let the bot pick",
     icon: "?",
     accent: "#ff93d6",
-    action: () => startSolo(bot.value!, null, preset.value),
+    action: () => startSolo(bot.value!, null, preset.value, tile.value),
   },
 ];
 </script>
@@ -64,21 +66,21 @@ const options = [
             class="back"
             @click="
               step(
-                screen === 'clock'
+                screen === 'tiles' ? 'clock' : screen === 'clock'
                   ? 'rival'
                   : screen === 'gallery'
                     ? 'arena'
-                    : 'clock',
+                    : 'tiles',
               )
             "
           >
             ← Back
           </button>
-          <span v-else>01 / 03</span>
+          <span v-else>01 / 04</span>
         </div>
         <h2 tabindex="-1" ref="heading">
           {{
-            screen === "clock"
+            screen === "tiles" ? "Choose your tiles" : screen === "clock"
               ? "Choose your clock"
               : screen === "gallery"
                 ? "Pick a preset"
@@ -127,11 +129,12 @@ const options = [
           <button
             class="button primary"
             style="margin-top: 20px; width: 100%"
-            @click="step('arena')"
+            @click="step('tiles')"
           >
-            Choose arena →
+            Choose tiles →
           </button>
         </template>
+        <TilePicker v-else-if="screen === 'tiles'" :selected="tile" @choose="tile = $event; step('arena')" />
         <div v-else-if="screen === 'gallery'" class="choices">
           <button
             class="tile"
@@ -139,14 +142,14 @@ const options = [
             :key="a.name"
             :disabled="busy"
             :style="{ '--ink': bots[i]!.accent }"
-            @click="startSolo(bot, a, preset)"
+            @click="startSolo(bot, a, preset, tile)"
           >
             <svg
               :viewBox="'0 0 ' + a.width + ' ' + a.height"
               aria-hidden="true"
             >
               <rect
-                v-for="c in a.cells"
+                v-for="c in tilePreset(a,tile).cells"
                 :key="c.x + '-' + c.y"
                 :x="c.x"
                 :y="c.y"
@@ -156,7 +159,7 @@ const options = [
                 fill="currentColor"
               />
             </svg>
-            <b>{{ a.name }}</b><small>{{ a.cells.length }} cells</small>
+            <b>{{ a.name }}</b><small>{{ tilePreset(a,tile).cells.length }} cells</small>
           </button>
         </div>
         <div v-else class="choices">

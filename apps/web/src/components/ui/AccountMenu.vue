@@ -3,7 +3,8 @@ import { basePalette } from "@byaidan/sdk/visuals";
 import PatchNotes from "./PatchNotes.vue";
 import PlayerToken from "../lobby/PlayerToken.vue";
 import Friends from "./Friends.vue";
-import { games, termsVersion, type GameId } from "@byaidan/sdk/contracts";
+import { request as accountRequest } from "./accountRequest";
+import { games, type GameId } from "@byaidan/sdk/contracts";
 import { computed, onMounted, ref } from "vue";
 
 const props = defineProps<{ game?: GameId }>();
@@ -81,24 +82,8 @@ function show(next: Mode) {
   dialog.value?.showModal();
 }
 
-async function request(path: string, data?: object) {
-  const response = await fetch(
-    "/api/" + path,
-    data
-      ? {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            ...(accepted.value && { "x-accept-terms": termsVersion }),
-          },
-          body: JSON.stringify(data),
-        }
-      : {},
-  );
-  const result = await response.json();
-  if (!response.ok)
-    throw new Error(result.message || result.error || "Please try again.");
-  return result;
+function request(path: string, data?: object) {
+  return accountRequest(path, data, accepted.value);
 }
 
 async function selectIcon(icon: string) {
@@ -120,7 +105,11 @@ function openSection(section: "Friends" | "Stats") {
     show("Sign in");
     message.value = section === "Friends" ? "Sign in to manage friends." : "Sign in to see your stats.";
   } else if (section === "Stats") void showStats();
-  else show(section);
+  else if (props.game) show(section);
+  else {
+    dialog.value?.close();
+    location.assign("/#friends");
+  }
 }
 
 async function refresh() {
@@ -209,7 +198,7 @@ async function submit(provider?: "google") {
 <template>
   <nav class="account-nav" :class="{ internal: game }" aria-label="Main navigation">
     <slot />
-    <button @click="openSection('Friends')">Friends</button>
+    <button v-if="game" @click="openSection('Friends')">Friends</button>
     <button class="stats-link" @click="openSection('Stats')">Stats</button>
     <button data-testid="patch-tab" @click="show('Patch notes')">Patch notes</button>
     <button class="account-link" @click="show(player ? 'Account' : 'Sign in')">
@@ -258,7 +247,7 @@ async function submit(provider?: "google") {
             <PlayerToken :seat="0" :icon="token.id" />
           </button>
         </div>
-        <button class="button primary" :disabled="pending" @click="show('Friends')">Friends</button>
+        <button class="button primary" :disabled="pending" @click="openSection('Friends')">Friends</button>
         <button class="button" :disabled="pending" @click="showStats">My stats</button>
         <button class="button" :disabled="pending" @click="submit()">
           Sign out

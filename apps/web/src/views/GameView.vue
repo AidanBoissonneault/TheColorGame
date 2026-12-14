@@ -4,6 +4,7 @@ import { useCompactLayout } from "../composables/useCompactLayout";
 import { useRoom } from "../composables/useRoom";
 import { useCountdown } from "@byaidan/sdk/timer/vue";
 import PlayerList from "../components/lobby/PlayerList.vue";
+import ResultsView from "./ResultsView.vue";
 import PlacementPanel from "../components/game/PlacementPanel.vue";
 import ProofPanel from "../components/game/ProofPanel.vue";
 import RecoveryPanel from "../components/game/RecoveryPanel.vue";
@@ -31,7 +32,7 @@ const actorMessage = computed(() => {
 
 <template>
   <div v-if="room" class="room-phase-screen game-screen">
-    <header class="turn-hud" data-testid="turn-hud">
+    <header v-if="room.phase !== 'finished'" class="turn-hud" data-testid="turn-hud">
       <div class="turn-hud-left">
         <Teleport to="#topbar-timer" :disabled="!compact"
           ><div
@@ -63,6 +64,7 @@ const actorMessage = computed(() => {
     <PlacementPanel v-if="room.phase === 'playing'" />
     <ProofPanel v-else-if="room.phase === 'proof'" />
     <RecoveryPanel v-else-if="room.phase === 'recovery'" />
+    <ResultsView v-else />
     <div class="desktop-player-roster">
       <PlayerList
         :players="room.players"

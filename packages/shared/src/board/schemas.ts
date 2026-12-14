@@ -22,6 +22,7 @@ export const colorSchema = z
 export const pieceSchema = cellSchema.extend({ color: colorSchema });
 export const arenaSchema = z
   .object({
+    tile: z.enum(["square", "triangle", "hexagon"]).optional(),
     name: z.string().trim().min(1).max(80),
     width: z.number().int().min(1).max(MAX_BOARD_SIZE),
     height: z.number().int().min(1).max(MAX_BOARD_SIZE),

@@ -1,6 +1,6 @@
 import { MIN_PATH_CELLS } from "../constants";
 import { ensure } from "../../errors";
-import { cellKey, sameCell } from "../geometry";
+import { adjacent, cellKey, sameCell } from "../geometry";
 import { proofSchema } from "../schemas";
 import type { Arena, Piece, Proof } from "../types";
 import { validatePieceLayout } from "./placement";
@@ -106,9 +106,9 @@ export function validateProof(
       if (index > 0) {
         const previous = path.cells[index - 1]!;
         ensure(
-          Math.abs(cell.x - previous.x) + Math.abs(cell.y - previous.y) === 1,
+          adjacent(cell, previous, arena.tile),
           "DISCONNECTED_PATH",
-          "Path cells must connect horizontally or vertically.",
+          arena.tile && arena.tile !== "square" ? "Path cells must connect across shared edges." : "Path cells must connect horizontally or vertically.",
         );
       }
     }
