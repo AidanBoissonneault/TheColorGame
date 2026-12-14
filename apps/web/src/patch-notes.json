@@ -1,5 +1,17 @@
 [
   {
+    "date": "2026-12-13",
+    "title": "Friends, rematches and more colors",
+    "changes": [
+      "Sign in to pick a token icon and track your online wins, losses and win rate. Tap your nickname to see your profile.",
+      "Open Join room to see where friends are playing. If a round is underway or the lobby is full, watch until a seat opens for the next game.",
+      "To watch by code, tap ByAidan and choose Watch. Patch notes now live in the header above the game menu and lobby.",
+      "After the first 16 colors, new tokens use a shuffled palette. Matching tokens share a color across screens, without numbers on the coins.",
+      "Local setup slides between opponents, clocks and arenas. Corner view shows the exposed tile edges, and the animated background extends behind the mobile safe areas.",
+      "Idle rooms close after 20 minutes before the first game and 10 minutes once play has started, including between rounds."
+    ]
+  },
+  {
     "date": "2026-12-12",
     "title": "Solo rivals and faster clocks",
     "changes": [
