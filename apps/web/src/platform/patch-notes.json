@@ -1,1 +1,13 @@
-[]
+[
+  {
+    "date": "2026-12-13",
+    "title": "Welcome to Games ByAidan",
+    "changes": [
+      "Choose a game or enter a three-letter room code on the Games page. Older Color Game invite links still work.",
+      "Choose Watch in the header and enter a code to follow a game without taking a seat.",
+      "Sign in with Google or email to choose a nickname, username and token icon. Open your profile to see your overall record and stats for each game.",
+      "Find players by username in Friends. Review incoming requests under My friends and check pending invitations under Sent.",
+      "The hub and game menus now share a header. Open Patch notes here for site updates or inside a game for its own changes."
+    ]
+  }
+]

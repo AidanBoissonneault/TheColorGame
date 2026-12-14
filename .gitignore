@@ -12,4 +12,4 @@ coverage/
 *.private.sql
 *.sqlite*
 
-PLANS/
+.plans/
