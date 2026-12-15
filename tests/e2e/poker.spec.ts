@@ -99,5 +99,119 @@ test("online private deal, simultaneous picks, betting and rejoin", async ({
     }),
   );
   await expect(page.locator(".controls.end")).toBeVisible();
+  await page.waitForTimeout(700);
+  for (const p of [page, other]) {
+    await expect(p.locator(".pair .equ-card")).toHaveCount(4);
+    await p.screenshot({
+      path: test
+        .info()
+        .outputPath(p === page ? "mobile-showdown.png" : "showdown.png"),
+      fullPage: true,
+    });
+  }
+  // A split pot continues into the next hand.
+  if (
+    await page
+      .locator("header strong")
+      .filter({ hasText: /finished/i })
+      .count()
+  ) {
+    await expect(page.getByTestId("play-again")).toBeVisible();
+    await expect(other.getByTestId("winner")).toBeVisible();
+    await page.getByTestId("open-replay").click();
+    await expect(page.locator(".replay .stage")).toBeVisible();
+    await page.getByText("Back to results").click();
+    await page.getByTestId("play-again").click();
+    await expect(other.getByTestId("room-code")).toHaveText(code);
+    await other.getByText("Leave room").click();
+    await expect(page.getByText("Waiting for players")).toBeVisible();
+  }
   await other.close();
+});
+
+test("practice defeat offers replay and restarts with the same table settings", async ({
+  page,
+}) => {
+  // Always draw the first remaining card. The bot remembers the straight flush.
+  await page.addInitScript(() => {
+    Math.random = () => 0;
+  });
+  await page.goto("/poker");
+  await page.getByRole("button", { name: "Practice", exact: true }).click();
+  await page.getByLabel("Opponents").selectOption({ label: "1" });
+  await page.getByLabel("Unlimited").check();
+  await page.getByLabel("Starting chips").fill("100");
+  await page.getByLabel("Big blind").fill("100");
+  await page.getByText("Start practice").click();
+  await page.getByText("Flip cards").click();
+  await page.getByRole("button", { name: /Call all in/ }).click();
+  for (const n of [15, 16])
+    await page.getByLabel("Card " + n, { exact: true }).click();
+  await page.getByText("Lock in 2").click();
+  await expect(page.getByRole("heading", { name: "You lost" })).toBeVisible();
+  await expect(page.getByTestId("watch-table")).toHaveCount(0);
+  await page.getByTestId("open-replay").click();
+  await page.getByText("Next", { exact: true }).click();
+  await expect(page.locator(".replay header strong")).toContainText("pre-flop");
+  await page.getByText("Back to results").click();
+  await page.getByTestId("play-again").click();
+  await expect(page.getByText("Flip cards")).toBeVisible();
+  await expect(page.locator(".seat")).toHaveCount(2);
+  await expect(page.locator(".self .balance")).toHaveText("50");
+});
+test("eliminated online player can watch without acting and leave", async ({
+  page,
+}) => {
+  const { create, apply, project, defaults } = await import(
+    "../../apps/the-memory-holdem-game/src/game/engine"
+  );
+  const players = ["Alex", "Bea", "Cole"].map((name, seat) => ({
+    id: name,
+    name,
+    seat,
+    ready: true,
+    eliminated: false,
+  }));
+  const room = create("online", "ABC", players[0]);
+  room.players = players;
+  const table = apply(
+    room,
+    "Alex",
+    { type: "start", ...defaults },
+    Date.now(),
+    () => 0,
+  );
+  table.players[0].eliminated = true;
+  Object.assign(table.seats[0], { folded: true, stack: 0, grid: [] });
+  const snapshot = project(table, "Alex");
+  await page.route("**/api/v1/games/poker/rooms", (route) =>
+    route.fulfill({
+      json: { room: snapshot, playerId: "Alex", token: "test" },
+    }),
+  );
+  await page.route("**/rooms/ABC/ticket", (route) =>
+    route.fulfill({ status: 503, json: { error: "Offline" } }),
+  );
+  await page.route("**/rooms/ABC/commands", (route) =>
+    route.fulfill({
+      json: {
+        room: apply(
+          snapshot,
+          "Alex",
+          route.request().postDataJSON().action,
+          Date.now(),
+          () => 0,
+        ),
+      },
+    }),
+  );
+  await page.goto("/poker");
+  await page.getByLabel("Your name").fill("Alex");
+  await page.locator(".primary-panel form button").click();
+  await page.getByTestId("watch-table").click();
+  await expect(page.locator(".stage .seat")).toHaveCount(3);
+  await expect(page.locator(".grid,.controls button")).toHaveCount(0);
+  await page.getByText("Results", { exact: true }).click();
+  await page.getByTestId("new-game").click();
+  await expect(page.getByLabel("Your name")).toBeVisible();
 });

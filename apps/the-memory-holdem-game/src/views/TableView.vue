@@ -2,6 +2,7 @@
 import { computed, ref, watch } from "vue";
 import { colorHex, PALETTE } from "@byaidan/sdk/visuals";
 import PlayerToken from "../../../../packages/ui/src/components/lobby/PlayerToken.vue";
+import VictoryBurst from "../components/VictoryBurst.vue";
 import Card from "../components/Card.vue";
 import { canRaise, type Table, type Action } from "../game/engine";
 
@@ -10,6 +11,7 @@ const props = defineProps<{
   me: number;
   now: number;
   busy: boolean;
+  replay?: boolean;
 }>();
 const emit = defineEmits<{ send: [Action]; ready: [] }>();
 const t = computed(() => props.table);
@@ -17,6 +19,7 @@ const mine = computed(() => t.value.seats[props.me]);
 const memory = computed(() => t.value.phase === "memory");
 const picking = computed(
   () =>
+    !props.replay &&
     t.value.phase === "pick" &&
     mine.value &&
     !mine.value.folded &&
@@ -61,19 +64,29 @@ function seatStyle(i: number) {
     ? colorHex(p.icon)
     : PALETTE[p.seat % PALETTE.length].color;
   return {
-    left: 50 - (top ? 39 : 40) * Math.sin(angle) + "%",
-    top: 50 + (top ? 40 : 39) * Math.cos(angle) + "%",
+    "--radius": top ? "39%" : "40%",
+    top: 50 + (top ? 41 : 40) * Math.cos(angle) + "%",
+    "--seat-x": Math.sin(angle),
     "--token": color,
   };
 }
+const winners = computed(() => {
+  if (!end.value) return [];
+  const paid = t.value.seats
+    .map((s, i) => ({ i, gain: s.won - s.total }))
+    .filter((x) => x.gain > 0);
+  if (paid.length) return paid.map((x) => x.i);
+  return t.value.seats.flatMap((s, i) => (s.won && !s.folded ? [i] : []));
+});
+const champion = computed(() => t.value.phase === "finished");
 const pot = computed(() => t.value.seats.reduce((sum, s) => sum + s.total, 0));
 const message = computed(() => {
   const room = t.value;
   if (room.phase === "finished")
     return room.players.find((p) => !p.eliminated)?.name + " wins the table!";
   if (end.value)
-    return room.seats
-      .map((s, i) => (s.won ? room.players[i].name + " +" + s.won : ""))
+    return winners.value
+      .map((i) => room.players[i].name + " +" + t.value.seats[i].won)
       .filter(Boolean)
       .join(" / ");
   if (memory.value)
@@ -92,7 +105,10 @@ const message = computed(() => {
   <main class="game">
     <header>
       <span>{{ t.code || "Practice" }} · Hand {{ t.hand }}</span>
-      <strong>{{ t.phase }} {{ t.deadline ? seconds + "s" : "" }}</strong>
+      <strong
+        ><template v-if="end">Pot {{ pot }} &middot; </template>{{ t.phase }}
+        {{ t.deadline && !replay ? seconds + "s" : "" }}</strong
+      >
       <button
         class="button quiet"
         :disabled="memory"
@@ -103,7 +119,12 @@ const message = computed(() => {
     </header>
     <div
       class="stage"
-      :class="{ overhead: memory || overhead, choosing: memory || picking }"
+      :class="{
+        overhead: memory || overhead,
+        choosing: (memory && !!mine?.grid.length) || picking,
+        headsUp: t.players.length === 2,
+        showdown: end,
+      }"
     >
       <div class="surface"><div class="rail"></div></div>
       <div
@@ -113,22 +134,38 @@ const message = computed(() => {
         :style="seatStyle(i)"
         :class="{
           acting: t.actor === i,
+          winner: winners.includes(i),
           out: t.seats[i].folded,
           self: i === me,
         }"
       >
+        <svg
+          v-if="winners.includes(i)"
+          class="crown"
+          viewBox="0 0 36 24"
+          aria-hidden="true"
+        >
+          <path
+            fill="#ffcf36"
+            stroke="#422505"
+            stroke-width="2"
+            d="M1 4L11 10L18 1L25 10L35 4L31 22H5Z"
+          />
+          <path fill="#fff4a8" d="M6 15H30V18H6Z" />
+          <path fill="#ef5349" d="M15 9H21V14H15Z" />
+        </svg>
         <div v-if="t.seats[i].cards.length && !t.seats[i].folded" class="pair">
           <Card v-for="(card, j) in t.seats[i].cards" :card="card" :key="j" />
         </div>
-        <div class="tag">
+        <div class="tag" :title="p.name">
           <PlayerToken :seat="p.seat" :icon="p.icon" /><span>{{ p.name }}</span
-          ><b v-if="i === t.button">D</b>
+          ><b v-if="i === t.button" aria-label="Dealer">D</b>
         </div>
         <div class="balance">
           <i :key="t.seats[i].stack"></i>{{ t.seats[i].stack }}
           <small v-if="t.seats[i].won">+{{ t.seats[i].won }}</small>
         </div>
-        <small
+        <small class="action"
           >{{
             t.seats[i].result ||
             (p.eliminated
@@ -144,39 +181,61 @@ const message = computed(() => {
           >
         </small>
       </div>
-      <div
-        v-if="(memory && mine?.grid.length) || picking"
-        class="grid"
-        key="private-grid"
-      >
-        <div v-if="picking" class="river-row" aria-label="Community cards">
-          <Card v-for="card in t.board" :key="card" :card="card" />
-        </div>
-        <button
-          v-for="n in 16"
-          :key="n"
-          :disabled="memory || busy"
-          :aria-label="memory ? undefined : 'Card ' + n"
-          :aria-pressed="selected.includes(n - 1)"
-          @click="choose(n - 1)"
+      <VictoryBurst
+        v-if="winners.length && !replay"
+        :accent="seatStyle(winners[0])['--token']"
+        :final="champion"
+      />
+      <Transition name="collect">
+        <div
+          v-if="(memory && mine?.grid.length) || picking"
+          class="grid"
+          key="private-grid"
         >
-          <Card :card="memory ? mine.grid[n - 1] : -1" />
-        </button>
-      </div>
-      <div v-else key="community" class="community">
-        <div class="pot"><i></i> Pot {{ pot }}</div>
+          <div v-if="picking" class="river-row" aria-label="Community cards">
+            <Card v-for="card in t.board" :key="card" :card="card" />
+          </div>
+          <button
+            v-for="n in 16"
+            :key="n"
+            :style="{
+              '--deal-delay': (n - 1) * 21 + 'ms',
+              '--deal-x': (9 - n) * 12 + 'px',
+            }"
+            :disabled="memory || busy"
+            :aria-label="memory ? undefined : 'Card ' + n"
+            :aria-pressed="selected.includes(n - 1)"
+            @click="choose(n - 1)"
+          >
+            <Card :card="memory ? mine.grid[n - 1] : -1" />
+          </button>
+        </div>
+      </Transition>
+      <div
+        v-if="!(memory && mine?.grid.length) && !picking"
+        key="community"
+        class="community"
+      >
+        <div v-if="!end" class="pot"><i></i> Pot {{ pot }}</div>
         <div class="row">
-          <div v-for="n in 5" :key="n" class="slot">
+          <div
+            v-for="n in 5"
+            :key="n"
+            class="slot"
+            :style="{ '--deal-delay': n <= 3 ? (n - 1) * 90 + 'ms' : '0ms' }"
+          >
             <Card v-if="n <= t.visible" :card="t.board[n - 1]" />
           </div>
         </div>
-        <small>Blinds {{ t.config.blind / 2 }} / {{ t.config.blind }}</small>
+        <small v-if="!end"
+          >Blinds {{ t.config.blind / 2 }} / {{ t.config.blind }}</small
+        >
       </div>
     </div>
-    <div class="controls" :class="{ end }">
+    <div class="controls" :class="{ end, champion }">
       <h2 aria-live="polite" :key="message">{{ message }}</h2>
       <button
-        v-if="memory && !t.deadline"
+        v-if="memory && !t.deadline && !replay"
         class="button primary"
         @click="emit('ready')"
       >
@@ -192,7 +251,7 @@ const message = computed(() => {
       >
         Lock in {{ selected.length }} / 2
       </button>
-      <template v-if="me >= 0 && me === t.actor">
+      <template v-if="!replay && me >= 0 && me === t.actor">
         <button
           class="button danger"
           :disabled="busy"
@@ -238,10 +297,7 @@ const message = computed(() => {
           </button>
         </form>
       </template>
-      <a v-if="t.phase === 'finished'" class="button primary" href="/poker"
-        >Play again</a
-      >
-      <p v-else-if="mine?.folded && me >= 0">
+      <p v-if="mine?.folded && me >= 0 && !end">
         {{ t.players[me].eliminated ? "Watching · out of chips" : "Folded" }}
       </p>
     </div>
@@ -278,9 +334,13 @@ h2 {
 }
 .stage {
   position: relative;
-  height: clamp(460px, 64dvh, 720px);
+  height: clamp(500px, 68dvh, 860px);
+  container-type: size;
   perspective: 1100px;
   isolation: isolate;
+}
+.stage.choosing {
+  height: clamp(500px, 70dvh, 920px);
 }
 .surface {
   position: absolute;
@@ -310,36 +370,45 @@ h2 {
   transform: rotateX(0deg);
 }
 .choosing.overhead .surface {
-  border-radius: 28%;
-  inset: 2% 4%;
+  border-radius: 20%;
+  inset: 0 2%;
 }
 .choosing .rail {
   border-radius: inherit;
 }
 .seat {
   position: absolute;
+  left: calc(50% - var(--radius) * var(--seat-x));
   translate: -50% -50%;
-  width: clamp(95px, 14vw, 154px);
-  padding: 9px 4px;
-  border-radius: 12px;
+  width: clamp(110px, 15vw, 168px);
+  border-radius: 14px;
   text-align: center;
-  background: #191919;
-  box-shadow: 0 4px var(--token);
+  background: #191c23;
+  color: #fff;
+  box-shadow:
+    0 0 0 3px #101116,
+    0 6px 0 2px #101116,
+    0 10px 14px #0006;
   transition:
     top 0.6s,
     left 0.6s,
     opacity 0.3s,
     scale 0.3s,
     box-shadow 0.3s;
-  --card: clamp(22px, 3vw, 40px);
-  font-size: clamp(0.72rem, 1.3vw, 1rem);
+  --card: min(6.2vw, 10cqh, 68px);
+  font-size: clamp(0.8rem, 1.45vw, 1.12rem);
 }
 .self {
-  --card: clamp(35px, 6dvh, 54px);
+  --card: min(7vw, 10.8cqh, 78px);
 }
 .tag {
-  color: var(--token);
-  gap: 5px;
+  position: relative;
+  border-radius: 14px 14px 0 0;
+  border-top: 4px solid var(--token);
+  background: color-mix(in srgb, var(--token) 23%, #151923);
+  padding: 6px 10px;
+  gap: 7px;
+  line-height: 1.1;
 }
 .tag span {
   overflow: hidden;
@@ -347,18 +416,56 @@ h2 {
   text-overflow: ellipsis;
 }
 .tag :deep(.player-token) {
-  width: 14px;
-  height: 14px;
-  min-width: 14px;
+  width: 22px;
+  height: 22px;
+  border-width: 2px;
+}
+.tag :deep(.player-token)::after {
+  inset: 4px;
 }
 b {
-  background: white;
-  color: #141414;
-  border-radius: 100%;
-  padding: 2px 5px;
+  position: absolute;
+  top: -11px;
+  right: -7px;
+  display: grid;
+  place-items: center;
+  background: #fff4cd;
+  color: #201b13;
+  border-radius: 50%;
+  width: 1.6em;
+  aspect-ratio: 1;
+  border: 2px dashed #72562c;
+  box-shadow:
+    0 2px #bb9147,
+    0 0 0 2px #101116;
+  font-weight: normal;
 }
 .balance {
-  margin-top: 4px;
+  min-height: 1.85em;
+  gap: 7px;
+  padding: 5px 0;
+}
+.action:not(:empty) {
+  display: block;
+  margin: 0 5px 5px;
+  padding: 3px 2px;
+  border-radius: 4px 4px 9px 9px;
+  background: #0f1116;
+  line-height: 1.1;
+}
+.acting .tag {
+  background: color-mix(in srgb, var(--token) 36%, #121318);
+}
+.acting::before {
+  content: "";
+  position: absolute;
+  bottom: calc(100% + 9px);
+  left: 50%;
+  translate: -50%;
+  width: 22px;
+  height: 11px;
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+  background: #ffda75;
 }
 @keyframes chips {
   from {
@@ -383,10 +490,21 @@ small {
 }
 .pair {
   position: absolute;
-  bottom: 100%;
+
   width: 100%;
   left: 0;
-  gap: 1px;
+  gap: 3px;
+  bottom: calc(100% + 8px);
+}
+.pair span {
+  outline: 2px solid var(--token);
+  box-shadow:
+    0 4px #111,
+    0 7px 6px #0005;
+  transition: translate 0.2s;
+}
+.pair span:hover {
+  translate: 0 -5px;
 }
 .pair span:first-child {
   rotate: -8deg;
@@ -395,14 +513,15 @@ small {
   rotate: 8deg;
 }
 .seat:not(.self) .pair {
-  top: 106%;
+  top: calc(100% + 10px);
   bottom: auto;
 }
 .acting {
   box-shadow:
-    0 0 0 3px var(--token),
-    0 0 18px var(--token);
-  scale: 1.05;
+    0 0 0 3px #ffda75,
+    0 6px 0 3px #96682c,
+    0 11px 15px #0006;
+  scale: 1.035;
   z-index: 1;
 }
 .out {
@@ -420,7 +539,7 @@ small {
 }
 .grid {
   grid-template-columns: repeat(4, 1fr);
-  --card: min(15vw, 8.4dvh, 86px);
+  --card: min(20vw, 16.5cqh, 142px);
   transition: transform 0.5s;
 }
 .choosing:not(.overhead) .grid {
@@ -431,13 +550,13 @@ small {
   pointer-events: none;
 }
 .grid:has(.river-row) {
-  --card: min(16vw, 7.3dvh, 74px);
+  --card: min(20vw, 13.6cqh, 122px);
 }
 .river-row {
   grid-column: 1/-1;
   display: flex;
   gap: 6px;
-  --card: min(11vw, 6dvh, 54px);
+  --card: min(15vw, 11.5cqh, 100px);
   margin-bottom: 6px;
 }
 .grid button {
@@ -456,8 +575,8 @@ small {
   translate: 0 -4px;
 }
 .community {
-  --card: clamp(32px, 5vw, 60px);
-  gap: 15px;
+  --card: min(8vw, 15cqh, 94px);
+  gap: 10px;
 }
 .row {
   transition: transform 0.6s;
@@ -495,7 +614,7 @@ small {
 }
 @media (max-width: 760px) {
   .stage {
-    height: clamp(470px, 63dvh, 620px);
+    height: clamp(480px, 65dvh, 690px);
   }
   .surface {
     inset: 5% 4%;
@@ -504,21 +623,30 @@ small {
     transform: rotateX(20deg);
   }
   .seat {
-    width: clamp(70px, 22vw, 105px);
+    width: clamp(62px, 19.7vw, 112px);
     font-size: 0.68rem;
-    padding: 6px 2px;
+    padding: 0;
+    --card: min(9vw, 7.5cqh);
   }
   .tag {
-    gap: 2px;
+    gap: 3px;
+    padding: 4px 3px;
   }
   .tag :deep(.player-token) {
-    min-width: 10px;
-    width: 10px;
-    height: 10px;
+    width: 14px;
+    height: 14px;
   }
   .community {
-    --card: min(9vw, 44px);
+    --card: min(9.15vw, 66px);
     font-size: 0.8rem;
+  }
+  .headsUp .community {
+    --card: min(15vw, 14cqh);
+  }
+  .headsUp .seat {
+    --card: min(15vw, 11cqh);
+    width: min(34vw, 148px);
+    font-size: 0.82rem;
   }
   .row {
     gap: 3px;
@@ -538,10 +666,134 @@ small {
     font-size: 0.75rem;
   }
   .grid {
-    --card: min(17vw, 68px);
+    gap: 7px;
   }
-  .seat:not(.self) {
-    --card: 22px;
+  .self {
+    --card: min(10vw, 8.5cqh);
+  }
+  .action:not(:empty) {
+    margin: 0 2px 3px;
+    padding: 2px 0;
+  }
+  .balance {
+    gap: 3px;
+  }
+  .balance i {
+    width: 12px;
+    height: 10px;
+    border-width: 2px;
+  }
+  .seat {
+    left: calc(50% - 39% * var(--seat-x));
+  }
+}
+
+.crown {
+  position: absolute;
+  z-index: 2;
+  width: clamp(25px, 3.2vw, 44px);
+  top: -8px;
+  left: 0;
+  translate: -33% -43%;
+  rotate: -18deg;
+  filter: drop-shadow(0 3px #613910);
+}
+.winner {
+  z-index: 2;
+  box-shadow:
+    0 0 0 3px #ffdb60,
+    0 6px #9e6622,
+    0 11px 20px #0006;
+}
+.winner .action {
+  background: #ffdb60;
+  color: #211709;
+}
+.winner .pair .equ-card {
+  outline-color: #ffd54d;
+}
+.controls.end h2 {
+  color: #ffe283;
+  text-align: center;
+}
+.controls.champion h2 {
+  font-size: clamp(1.15rem, 2.3vw, 1.8rem);
+}
+.pair .equ-card:last-child {
+  --deal-delay: 0.14s;
+  --deal-x: 44px;
+}
+.grid button[aria-pressed="true"] {
+  scale: 1.07;
+  translate: 0 -6px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .winner {
+    animation: win-pop 0.65s 0.35s both;
+  }
+  .crown {
+    animation: land 0.65s 0.4s backwards;
+  }
+  .winner .pair {
+    animation: lift-hand 0.75s 0.7s both;
+  }
+  .controls.end h2 {
+    animation: win-pop 0.6s 0.12s both;
+  }
+  .collect-leave-active {
+    animation: collect 0.55s ease-in both;
+    pointer-events: none;
+    z-index: 3;
+  }
+  .collect-leave-active .equ-card {
+    animation: turn-over 0.32s ease-in-out both;
+  }
+}
+@keyframes collect {
+  0%,
+  40% {
+    opacity: 1;
+    scale: 1;
+  }
+  100% {
+    opacity: 0;
+    scale: 0.45;
+    translate: -50% -80%;
+  }
+}
+@keyframes turn-over {
+  to {
+    transform: perspective(700px) rotateY(180deg);
+  }
+}
+@keyframes win-pop {
+  0%,
+  100% {
+    scale: 1;
+  }
+  45% {
+    scale: 1.09;
+  }
+  75% {
+    scale: 0.98;
+  }
+}
+@keyframes lift-hand {
+  50% {
+    scale: 1.1;
+  }
+}
+@keyframes land {
+  0% {
+    opacity: 0;
+    transform: translateY(-32px) rotate(-35deg) scale(1.6);
+  }
+  70% {
+    transform: translateY(3px) rotate(8deg);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
   }
 }
 @media (prefers-reduced-motion: reduce) {

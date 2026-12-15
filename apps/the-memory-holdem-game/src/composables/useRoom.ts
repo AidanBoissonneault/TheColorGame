@@ -22,6 +22,8 @@ export function useRoom() {
     status = ref("");
   const session = ref<Session | null>(null);
   const room = shallowRef<Table>();
+  const practiceHistory: Table[] = [];
+  let practiceOptions: PracticeOptions | undefined;
   let local: ReturnType<typeof createPractice> | undefined;
   let disconnect: (() => void) | undefined;
   const me = computed(
@@ -76,7 +78,13 @@ export function useRoom() {
   function startPractice(options: PracticeOptions) {
     return run(async () => {
       startAction(options.config);
-      local = createPractice(options, receive);
+      practiceOptions = options;
+      room.value = undefined;
+      practiceHistory.length = 0;
+      local = createPractice(options, (snapshot) => {
+        practiceHistory.push(snapshot);
+        receive(snapshot);
+      });
     });
   }
   function enter(who: string, code?: string) {
@@ -95,6 +103,23 @@ export function useRoom() {
       );
     });
   }
+  async function replayPage(after: number) {
+    if (local) return { frames: practiceHistory, next: null };
+    if (!session.value) throw new Error("Room expired.");
+    const page = await client.loadEvents(session.value, after);
+    return {
+      frames: page.events.map((event) => event.room),
+      next: page.nextAfter,
+    };
+  }
+  function playAgain() {
+    if (local && practiceOptions) return startPractice(practiceOptions);
+    return send({ type: "play_again" });
+  }
+  function leave() {
+    if (local || session.value?.viewer) location.assign("/poker");
+    else return send({ type: "leave" });
+  }
   function send(a: Action) {
     return run(async () => {
       if (local) local.send(a);
@@ -112,9 +137,13 @@ export function useRoom() {
               throw e;
             receive((await client.loadRoom(s)).room);
             if (
-              a.type !== "pick" ||
-              room.value!.phase !== "pick" ||
-              room.value!.hand !== hand ||
+              !(
+                a.type === "leave" ||
+                (a.type === "play_again" && room.value!.phase === "finished") ||
+                (a.type === "pick" &&
+                  room.value!.phase === "pick" &&
+                  room.value!.hand === hand)
+              ) ||
               retry >= 7
             )
               throw e;
@@ -185,6 +214,9 @@ export function useRoom() {
     resumeCode: params.has("room") ? undefined : last?.code,
     enter,
     startPractice,
+    replayPage,
+    playAgain,
+    leave,
     start,
     send,
     ready: () => local?.ready(),

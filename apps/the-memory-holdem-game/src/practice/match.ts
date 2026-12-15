@@ -74,6 +74,7 @@ export function createPractice(
   }
   updateLocal(table);
   function tick(now: number) {
+    if (local.players[0].eliminated) return;
     if (local.deadline && local.deadline <= now)
       updateLocal(expire(local, now, localRandom));
     else if (local.actor > 0 && now >= botAt)

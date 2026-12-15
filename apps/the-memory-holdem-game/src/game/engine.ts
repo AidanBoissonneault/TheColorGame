@@ -17,7 +17,7 @@ export const action = z.discriminatedUnion("type", [
     positions: z.tuple([z.int().min(0).max(15), z.int().min(0).max(15)]),
   }),
   z.object({ type: z.literal("raise"), to: z.int().positive() }),
-  z.object({ type: z.enum(["call", "fold", "leave"]) }),
+  z.object({ type: z.enum(["call", "fold", "leave", "play_again"]) }),
 ]);
 export type Action = z.infer<typeof action>;
 export type Random = (n: number) => number;
@@ -39,6 +39,8 @@ function seat(stack: number) {
 export type Seat = ReturnType<typeof seat>;
 export interface Table extends BaseRoom {
   gameId: "poker";
+  departed?: string[];
+  matchRevision?: number;
   phase:
     | "lobby"
     | "memory"
@@ -247,6 +249,36 @@ export function apply(
   t.revision++;
   const i = t.players.findIndex((p) => p.id === id);
   ensure(i >= 0, "NOT_SEATED", "Join the table first.");
+  ensure(!t.departed?.includes(id), "LEFT", "You have left this table.");
+  if (a.type === "play_again") {
+    ensure(
+      t.phase === "finished",
+      "WRONG_PHASE",
+      "Wait until the table finishes.",
+    );
+    const players = t.players
+      .filter((p) => !t.departed?.includes(p.id))
+      .map((p, seat) => ({ ...p, seat, ready: false, eliminated: false }));
+    const host = players.find((p) => p.id === t.hostId) ?? players[0];
+    return {
+      ...create(t.id, t.code, host),
+      players,
+      revision: t.revision,
+      config: t.config,
+    };
+  }
+  if (a.type === "leave" && t.phase !== "lobby") {
+    ensure(
+      t.phase === "finished" || t.players[i].eliminated,
+      "WRONG_PHASE",
+      "You still have chips.",
+    );
+    // Keep the hand's seat indices intact for the remaining players and results.
+    (t.departed ??= []).push(id);
+    if (t.hostId === id)
+      t.hostId = t.players.find((p) => !t.departed?.includes(p.id))?.id ?? id;
+    return t;
+  }
   if (a.type === "leave" && t.phase === "lobby") {
     t.players.splice(i, 1);
     t.players.forEach((p, j) => (p.seat = j));
@@ -264,6 +296,7 @@ export function apply(
     );
     const { chips, blind, memory, turn } = a;
     t.config = { chips, blind, memory, turn };
+    t.matchRevision = t.revision;
     t.seats = t.players.map(() => seat(chips));
     deal(t, now, random);
   } else if (a.type === "pick") {

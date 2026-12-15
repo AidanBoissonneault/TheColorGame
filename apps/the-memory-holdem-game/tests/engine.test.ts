@@ -137,3 +137,26 @@ test("all-in runout reveals each street and ends with one funded seat", () => {
   expect(t.deadline).toBeNull();
   expect(t.seats[0].stack).toBe(2000);
 });
+
+test("busted players can leave without shifting live seats and a rematch keeps the room", () => {
+  const t = start(3);
+  t.players[0].eliminated = true;
+  Object.assign(t.seats[0], { stack: 0, folded: true });
+  expect(() => apply(t, "p1", { type: "leave" }, 0, random)).toThrow();
+  expect(() => apply(t, "p0", { type: "play_again" }, 0, random)).toThrow();
+  const left = apply(t, "p0", { type: "leave" }, 0, random);
+  expect(left.players[2].id).toBe("p2");
+  expect(left.hostId).toBe("p1");
+  left.phase = "finished";
+  left.players[1].eliminated = true;
+  expect(() => apply(left, "p0", { type: "play_again" }, 0, random)).toThrow();
+  const again = apply(left, "p1", { type: "play_again" }, 0, random);
+  expect(again.code).toBe(t.code);
+  expect(again.players.map((p) => [p.id, p.seat, p.eliminated])).toEqual([
+    ["p1", 0, false],
+    ["p2", 1, false],
+  ]);
+  expect(again.phase).toBe("lobby");
+  expect(again.seats).toEqual([]);
+  expect(again.revision).toBe(left.revision + 1);
+});
