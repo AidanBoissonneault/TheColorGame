@@ -1,6 +1,7 @@
 ﻿import type { BaseRoom, Player } from "@byaidan/sdk/contracts";
 import { ensure } from "@byaidan/sdk/errors";
 import { z } from "zod";
+import { account, add, award, count, wager, type ChipAccount } from "./chips";
 import { best, title } from "./rank";
 
 export const defaults = { chips: 1000, blind: 20, memory: 15, turn: 30 };
@@ -22,9 +23,10 @@ export const action = z.discriminatedUnion("type", [
 export type Action = z.infer<typeof action>;
 export type Random = (n: number) => number;
 export const localRandom: Random = (n) => Math.floor(Math.random() * n);
-function seat(stack: number) {
+function seat(stack: number, chips: ChipAccount) {
   return {
     stack,
+    chips,
     total: 0,
     bet: 0,
     acted: -1,
@@ -97,6 +99,7 @@ function draw(pool: number[], count: number, random: Random) {
 }
 function pay(s: Seat, target: number) {
   const chips = Math.min(target - s.bet, s.stack);
+  wager(s.chips, chips);
   s.bet += chips;
   s.total += chips;
   s.stack -= chips;
@@ -108,8 +111,9 @@ function deal(t: Table, now: number, random: Random) {
   t.board = draw(deck, 5, random);
   t.visible = 0;
   t.hand++;
-  t.seats = t.seats.map((old) => {
-    const s = seat(old.stack);
+  t.seats = t.seats.map((old, i) => {
+    const chips = old.chips ?? account(i, old.stack);
+    const s = seat(old.stack, { ...chips, committed: [], payout: [] });
     if (!s.folded) s.grid = draw([...deck], 16, random);
     return s;
   });
@@ -131,31 +135,39 @@ export function settle(t: Table, now: number) {
   const scores = t.seats.map((s) =>
     live(s) && contested ? best([...s.cards, ...t.board]) : 0,
   );
+  const accounts = t.seats.map((s, i) => {
+    // Rooms created before chip tracking only stored scalar balances.
+    if (
+      !s.chips ||
+      count(s.chips.committed) !== s.total ||
+      count(s.chips.held) !== s.stack
+    )
+      s.chips = account(i, s.stack, s.total);
+    return s.chips;
+  });
+  const remaining = accounts.map((a) => [...a.committed]);
   // Each contribution level creates a pot. Odd chips go clockwise after the button.
   let previous = 0;
   for (const level of [...new Set(t.seats.map((s) => s.total))].sort(
     (a, b) => a - b,
   )) {
-    const paid = t.seats.filter((s) => s.total >= level);
-    const amount = (level - previous) * paid.length;
+    const paid = t.seats.flatMap((s, i) => (s.total >= level ? [i] : []));
+    const stake = level - previous;
     previous = level;
     const eligible = t.seats.map((s, i) =>
       live(s) && s.total >= level ? scores[i] : -1,
     );
     const high = Math.max(...eligible);
-    if (high < 0) {
-      for (const s of paid) s.won += amount / paid.length;
-      continue;
-    }
-    const count = eligible.filter((v) => v === high).length;
-    let extra = amount % count;
+    const winners: number[] = [];
     for (let j = 1; j <= t.seats.length; j++) {
       const i = (t.button + j) % t.seats.length;
-      if (eligible[i] === high)
-        t.seats[i].won += Math.floor(amount / count) + (extra-- > 0 ? 1 : 0);
+      if (eligible[i] === high) winners.push(i);
     }
+    award(accounts, remaining, paid, stake, high < 0 ? paid : winners);
   }
   t.seats.forEach((s, i) => {
+    s.won = count(s.chips.payout);
+    add(s.chips.held, s.chips.payout);
     s.stack += s.won;
     s.result = s.folded ? "" : contested ? title(scores[i]) : "Uncontested";
     t.players[i].eliminated = !s.stack;
@@ -210,6 +222,7 @@ function begin(t: Table, now: number) {
 }
 function bet(t: Table, a: Action, now: number) {
   const s = t.seats[t.actor];
+  s.chips ??= account(t.actor, s.stack, s.total);
   if (a.type === "fold") {
     s.folded = true;
     s.grid = [];
@@ -297,7 +310,7 @@ export function apply(
     const { chips, blind, memory, turn } = a;
     t.config = { chips, blind, memory, turn };
     t.matchRevision = t.revision;
-    t.seats = t.players.map(() => seat(chips));
+    t.seats = t.players.map((_, i) => seat(chips, account(i, chips)));
     deal(t, now, random);
   } else if (a.type === "pick") {
     const s = t.seats[i];

@@ -25,6 +25,9 @@ test("practice camera and eight-seat betting on mobile", async ({ page }) => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
     375,
   );
+  await page.locator(".bank").first().click();
+  await expect(page.getByRole("dialog")).toContainText("Won from");
+  await page.getByText("Back to table").click();
   await page.getByText("Overhead", { exact: true }).click();
   await expect(page.locator(".stage")).toHaveClass(/overhead/);
 });
@@ -150,6 +153,11 @@ test("practice defeat offers replay and restarts with the same table settings", 
   await page.getByText("Lock in 2").click();
   await expect(page.getByRole("heading", { name: "You lost" })).toBeVisible();
   await expect(page.getByTestId("watch-table")).toHaveCount(0);
+  await page.getByText("Chip breakdown").click();
+  await expect(
+    page.locator("dialog tbody tr").first().locator("td").last(),
+  ).toHaveText("100");
+  await page.keyboard.press("Escape");
   await page.getByTestId("open-replay").click();
   await page.getByText("Next", { exact: true }).click();
   await expect(page.locator(".replay header strong")).toContainText("pre-flop");

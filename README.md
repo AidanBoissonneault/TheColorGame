@@ -136,3 +136,13 @@ Regenerate binding/runtime types after configuration changes:
 ```sh
 npm run types
 ```
+
+## Font licensing
+
+Endless Boss Battle by NAL is licensed separately from the project code.
+The bundled font identifies [CC BY-SA 3.0](apps/main-menu/public/fonts/CC-BY-SA-3.0.txt)
+in its metadata. See the [font credits](apps/main-menu/public/fonts/endless-boss-battle-LICENSE.txt).
+
+[Chequered Ink's DaFont listing](https://www.dafont.com/endless-boss-battle.font)
+specifies different terms. Confirm which license accompanied the original
+download before redistributing the font or using it commercially.

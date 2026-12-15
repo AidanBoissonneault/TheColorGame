@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, ref } from "vue";
 import { colorHex, PALETTE } from "@byaidan/sdk/visuals";
 import type { Table } from "../game/engine";
 import PlayerToken from "../../../../packages/ui/src/components/lobby/PlayerToken.vue";
 import VictoryBurst from "../components/VictoryBurst.vue";
+import ChipStack from "../components/ChipStack.vue";
+import ChipBreakdown from "../components/ChipBreakdown.vue";
 import Card from "../components/Card.vue";
 const props = defineProps<{
   table: Table;
@@ -25,6 +27,12 @@ const accent = computed(() =>
   featured.value.icon
     ? colorHex(featured.value.icon)
     : PALETTE[featured.value.seat].color,
+);
+const breakdown = ref(false);
+const colors = computed(() =>
+  props.table.players.map((p) =>
+    p.icon ? colorHex(p.icon) : PALETTE[p.seat].color,
+  ),
 );
 const result = computed(() => props.table.seats[featured.value.seat]);
 </script>
@@ -77,6 +85,20 @@ const result = computed(() => props.table.seats[featured.value.seat]);
         </div>
         <p>{{ result.result }}</p>
       </template>
+      <button
+        v-if="winner && result.chips"
+        class="haul"
+        @click="breakdown = true"
+      >
+        <ChipStack :amount="result.stack" :unit="table.config.chips" /><span>Chip breakdown</span>
+      </button>
+      <ChipBreakdown
+        v-if="breakdown"
+        :seat="featured.seat"
+        :table="table"
+        :colors="colors"
+        @close="breakdown = false"
+      />
       <div class="actions">
         <button
           v-if="me >= 0 && (done || practice)"
@@ -116,6 +138,19 @@ const result = computed(() => props.table.seats[featured.value.seat]);
   </main>
 </template>
 <style scoped>
+.haul {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  background: transparent;
+  color: #ffda62;
+  border: 0;
+  --chip-width: 36px;
+}
+.haul:hover {
+  text-decoration: underline;
+}
 .results {
   position: relative;
   display: grid;

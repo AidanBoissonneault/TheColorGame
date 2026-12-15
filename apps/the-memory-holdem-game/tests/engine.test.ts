@@ -100,6 +100,12 @@ test("side pots pay eligible hands separately and return unmatched chips", () =>
   );
   settle(t, 100);
   expect(t.seats.map((s) => s.won)).toEqual([150, 100, 30]);
+  expect(t.seats[0].chips.held).toEqual([50, 50, 50]);
+  expect(t.seats[1].chips.held).toEqual([0, 50, 50]);
+  expect(t.seats[2].chips.held).toEqual([0, 0, 30]);
+  expect(t.seats[0].chips.wonFrom).toEqual([0, 50, 50]);
+  expect(t.seats[1].chips.wonFrom).toEqual([0, 0, 50]);
+  expect(t.seats[2].chips.wonFrom).toEqual([]);
 });
 test("odd chip goes to the first tied seat left of the dealer", () => {
   const t = start(3);
@@ -108,6 +114,8 @@ test("odd chip goes to the first tied seat left of the dealer", () => {
   t.seats[2].folded = true;
   settle(t, 0);
   expect(t.seats.map((s) => s.won)).toEqual([7, 8, 0]);
+  expect(t.seats[0].chips.wonFrom).toEqual([0, 0, 2]);
+  expect(t.seats[1].chips.wonFrom).toEqual([0, 0, 3]);
 });
 test("timeouts fold to a bet and never expose an uncontested hand", () => {
   const t = tick(tick(start()));
@@ -159,4 +167,21 @@ test("busted players can leave without shifting live seats and a rematch keeps t
   expect(again.phase).toBe("lobby");
   expect(again.seats).toEqual([]);
   expect(again.revision).toBe(left.revision + 1);
+});
+
+test("rebet chips keep their source and gross winnings survive a loss", () => {
+  let t = tick(start());
+  t = act(t, { type: "raise", to: 500 });
+  t = act(t, { type: "fold" });
+  expect(t.seats[0].chips.held).toEqual([1000, 20]);
+  expect(t.seats[0].chips.wonFrom).toEqual([0, 20]);
+  t = tick(tick(t));
+  t = act(t, { type: "raise", to: 500 });
+  t = act(t);
+  expect(t.seats[0].chips.committed).toEqual([490, 10]);
+  t = act(t, { type: "fold" });
+  expect(t.seats[0].chips.held).toEqual([510, 10]);
+  expect(t.seats[0].chips.wonFrom).toEqual([0, 20]);
+  expect(t.seats[1].chips.held).toEqual([490, 990]);
+  expect(t.seats[1].chips.wonFrom).toEqual([500, 0]);
 });

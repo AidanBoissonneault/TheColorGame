@@ -2,6 +2,8 @@
 import { computed, ref, watch } from "vue";
 import { colorHex, PALETTE } from "@byaidan/sdk/visuals";
 import PlayerToken from "../../../../packages/ui/src/components/lobby/PlayerToken.vue";
+import TableChips from "../components/TableChips.vue";
+import ChipBreakdown from "../components/ChipBreakdown.vue";
 import VictoryBurst from "../components/VictoryBurst.vue";
 import Card from "../components/Card.vue";
 import { canRaise, type Table, type Action } from "../game/engine";
@@ -55,14 +57,17 @@ function choose(pos: number) {
     selected.value = selected.value.filter((x) => x !== pos);
   else if (selected.value.length < 2) selected.value.push(pos);
 }
+const inspecting = ref<number | null>(null);
+const colors = computed(() =>
+  t.value.players.map((p) =>
+    p.icon ? colorHex(p.icon) : PALETTE[p.seat % PALETTE.length].color,
+  ),
+);
 function seatStyle(i: number) {
-  const p = t.value.players[i];
   const angle =
     (2 * Math.PI * (i - Math.max(props.me, 0))) / t.value.players.length;
   const top = overhead.value || memory.value;
-  const color = p.icon
-    ? colorHex(p.icon)
-    : PALETTE[p.seat % PALETTE.length].color;
+  const color = colors.value[i];
   return {
     "--radius": top ? "39%" : "40%",
     top: 50 + (top ? 41 : 40) * Math.cos(angle) + "%",
@@ -139,21 +144,7 @@ const message = computed(() => {
           self: i === me,
         }"
       >
-        <svg
-          v-if="winners.includes(i)"
-          class="crown"
-          viewBox="0 0 36 24"
-          aria-hidden="true"
-        >
-          <path
-            fill="#ffcf36"
-            stroke="#422505"
-            stroke-width="2"
-            d="M1 4L11 10L18 1L25 10L35 4L31 22H5Z"
-          />
-          <path fill="#fff4a8" d="M6 15H30V18H6Z" />
-          <path fill="#ef5349" d="M15 9H21V14H15Z" />
-        </svg>
+        <span v-if="winners.includes(i)" class="crown" aria-hidden="true" />
         <div v-if="t.seats[i].cards.length && !t.seats[i].folded" class="pair">
           <Card v-for="(card, j) in t.seats[i].cards" :card="card" :key="j" />
         </div>
@@ -161,10 +152,15 @@ const message = computed(() => {
           <PlayerToken :seat="p.seat" :icon="p.icon" /><span>{{ p.name }}</span
           ><b v-if="i === t.button" aria-label="Dealer">D</b>
         </div>
-        <div class="balance">
-          <i :key="t.seats[i].stack"></i>{{ t.seats[i].stack }}
+        <button
+          type="button"
+          class="balance"
+          :aria-label="p.name + ' chip history'"
+          @click="inspecting = i"
+        >
+          {{ t.seats[i].stack }}
           <small v-if="t.seats[i].won">+{{ t.seats[i].won }}</small>
-        </div>
+        </button>
         <small class="action"
           >{{
             t.seats[i].result ||
@@ -181,6 +177,19 @@ const message = computed(() => {
           >
         </small>
       </div>
+      <TableChips
+        :table="table"
+        :me="me"
+        :hidden="!!((memory && mine?.grid.length) || picking)"
+        @inspect="inspecting = $event"
+      />
+      <ChipBreakdown
+        v-if="inspecting !== null"
+        :seat="inspecting"
+        :table="table"
+        :colors="colors"
+        @close="inspecting = null"
+      />
       <VictoryBurst
         v-if="winners.length && !replay"
         :accent="seatStyle(winners[0])['--token']"
@@ -216,7 +225,7 @@ const message = computed(() => {
         key="community"
         class="community"
       >
-        <div v-if="!end" class="pot"><i></i> Pot {{ pot }}</div>
+        <div v-if="!end" class="pot">Pot {{ pot }}</div>
         <div class="row">
           <div
             v-for="n in 5"
@@ -441,9 +450,17 @@ b {
   font-weight: normal;
 }
 .balance {
+  background: transparent;
+  color: inherit;
+  border: none;
+  width: 100%;
+  transition: color 0.2s;
   min-height: 1.85em;
   gap: 7px;
   padding: 5px 0;
+}
+.balance:hover {
+  color: #ffda75;
 }
 .action:not(:empty) {
   display: block;
@@ -466,24 +483,6 @@ b {
   height: 11px;
   clip-path: polygon(0 0, 100% 0, 50% 100%);
   background: #ffda75;
-}
-@keyframes chips {
-  from {
-    transform: translateY(-9px) rotate(20deg);
-  }
-}
-i {
-  animation: chips 0.3s ease-out;
-  height: 14px;
-  width: 18px;
-  border: 3px dashed #ffecad;
-  border-radius: 50%;
-  background: #e7892b;
-  box-shadow:
-    0 3px #9c4621,
-    0 5px #ffbd43;
-  display: inline-block;
-  margin-bottom: 5px;
 }
 small {
   color: #ffda75;
@@ -678,11 +677,7 @@ small {
   .balance {
     gap: 3px;
   }
-  .balance i {
-    width: 12px;
-    height: 10px;
-    border-width: 2px;
-  }
+
   .seat {
     left: calc(50% - 39% * var(--seat-x));
   }
@@ -695,8 +690,28 @@ small {
   top: -8px;
   left: 0;
   translate: -33% -43%;
-  rotate: -18deg;
-  filter: drop-shadow(0 3px #613910);
+  rotate: -10deg;
+  aspect-ratio: 15 / 10;
+  filter: drop-shadow(0 3px #17141f);
+}
+.crown::before,
+.crown::after {
+  content: "";
+  position: absolute;
+  background: #ffda40;
+}
+.crown::before {
+  inset: 0 0 30%;
+  clip-path: polygon(
+    0 14%, 13% 14%, 13% 43%, 26% 43%, 26% 57%, 33% 57%,
+    33% 29%, 43% 29%, 43% 0, 57% 0, 57% 29%, 67% 29%,
+    67% 57%, 74% 57%, 74% 43%, 87% 43%, 87% 14%, 100% 14%,
+    100% 71%, 93% 71%, 93% 100%, 7% 100%, 7% 71%, 0 71%
+  );
+}
+.crown::after {
+  inset: 80% 7% 0;
+  box-shadow: inset 0 -2px #ff9c22;
 }
 .winner {
   z-index: 2;
