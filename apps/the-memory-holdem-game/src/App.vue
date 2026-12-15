@@ -55,6 +55,12 @@ watch([finished, eliminated], ([done, out], _, cleanup) => {
 watch(lobby, (open) => {
   if (open && room.value) config.value = { ...room.value.config };
 });
+const atTable = computed(
+  () =>
+    room.value &&
+    !lobby.value &&
+    (!results.value || watching.value || replaying.value),
+);
 const { muted, playClick } = useSounds(room);
 usePresence(player, () =>
   session.value?.viewer ? "" : (room.value?.code ?? ""),
@@ -62,8 +68,13 @@ usePresence(player, () =>
 </script>
 <template>
   <AmbientBackground />
-  <div class="poker-shell page-shell" @click="playClick">
+  <div
+    class="poker-shell page-shell"
+    :class="{ playing: atTable }"
+    @click="playClick"
+  >
     <GamesHeader
+      v-if="!atTable"
       game="poker"
       v-model="player"
       :lobby="lobby && !session?.viewer ? room?.code : undefined"
@@ -135,6 +146,23 @@ usePresence(player, () =>
   width: min(1100px, 94%);
   margin: auto;
   gap: 14px;
+}
+.poker-shell.playing {
+  height: 100dvh;
+  gap: 0;
+}
+.playing > footer {
+  flex: none;
+  padding: 10px 0;
+  gap: clamp(10px, 5vw, 24px);
+  font-size: clamp(12px, 3.5vw, 16px);
+  white-space: nowrap;
+}
+@media (max-height: 500px) {
+  .playing > footer {
+    padding: 3px 0;
+    font-size: 12px;
+  }
 }
 footer {
   display: flex;

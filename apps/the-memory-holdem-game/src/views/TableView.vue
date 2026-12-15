@@ -287,6 +287,7 @@ const message = computed(() => {
         >
           <input
             type="number"
+            inputmode="numeric"
             aria-label="Bet total"
             :min="min"
             :max="max"
@@ -294,7 +295,8 @@ const message = computed(() => {
             required
           />
           <button class="button secondary" :disabled="busy">
-            {{ t.price ? "Raise to" : "Bet" }} {{ amount }}
+            {{ t.price ? "Raise" : "Bet"
+            }}<span class="total">{{ t.price ? "to " : "" }}{{ amount }}</span>
           </button>
           <button
             type="button"
@@ -315,9 +317,12 @@ const message = computed(() => {
 <style scoped>
 .game {
   width: 100%;
-  margin: auto;
+  flex: 1;
+  min-height: 0;
   display: grid;
-  gap: 10px;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 6px;
 }
 header,
 .controls,
@@ -333,6 +338,7 @@ form,
   gap: 8px;
 }
 header {
+  padding-top: 6px;
   justify-content: space-between;
   text-transform: capitalize;
 }
@@ -343,14 +349,12 @@ h2 {
 }
 .stage {
   position: relative;
-  height: clamp(500px, 68dvh, 860px);
+  min-height: 0;
   container-type: size;
   perspective: 1100px;
   isolation: isolate;
 }
-.stage.choosing {
-  height: clamp(500px, 70dvh, 920px);
-}
+
 .surface {
   position: absolute;
   inset: 5% 6%;
@@ -612,9 +616,6 @@ small {
   }
 }
 @media (max-width: 760px) {
-  .stage {
-    height: clamp(480px, 65dvh, 690px);
-  }
   .surface {
     inset: 5% 4%;
     border-width: 7px;
@@ -650,13 +651,7 @@ small {
   .row {
     gap: 3px;
   }
-  .controls {
-    padding: 6px;
-    gap: 6px;
-  }
-  .controls input {
-    width: 75px;
-  }
+
   .button {
     font-size: 0.78rem;
     padding: 8px;
@@ -683,6 +678,126 @@ small {
   }
 }
 
+@media (max-width: 760px), (max-height: 560px) {
+  .game {
+    gap: 3px;
+  }
+  .stage {
+    margin-block: 10px;
+  }
+  header {
+    font-size: clamp(10px, 3vw, 13px);
+    gap: 3px;
+  }
+  header .button {
+    min-height: 32px;
+    padding: 4px 7px;
+    font-size: inherit;
+  }
+  .controls {
+    padding: 4px 0 6px;
+    gap: 5px;
+    align-content: center;
+    min-height: 82px;
+  }
+  .controls h2 {
+    flex: 0 0 100%;
+    text-align: center;
+    font-size: 16px;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+  }
+  .controls:has(form) {
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr) auto auto;
+    max-width: 540px;
+    width: 100%;
+    justify-self: center;
+  }
+  .controls:has(form) h2 {
+    grid-column: 1 / -1;
+  }
+  .controls form {
+    display: contents;
+  }
+  .controls .button,
+  .controls input {
+    min-width: 0;
+    height: 42px;
+    min-height: 0;
+    padding: 5px clamp(4px, 1.6vw, 12px);
+    font-size: clamp(11px, 3.25vw, 15px);
+    white-space: nowrap;
+  }
+  .controls input {
+    width: 100%;
+    padding: 3px;
+    translate: 0 -4px;
+    font-size: 16px;
+    text-align: center;
+    appearance: textfield;
+  }
+  .controls input::-webkit-inner-spin-button,
+  .controls input::-webkit-outer-spin-button {
+    appearance: none;
+  }
+  .total {
+    display: none;
+  }
+  .community {
+    --card: min(9.15vw, 13cqh, 66px);
+    gap: 5px;
+  }
+}
+@media (max-height: 560px) {
+  .controls {
+    min-height: 0;
+    padding: 0 0 4px;
+    gap: 3px;
+  }
+  .controls h2 {
+    font-size: 13px;
+  }
+  .controls .button,
+  .controls input {
+    height: 32px;
+  }
+  header {
+    padding-top: 5px;
+  }
+  .stage .seat {
+    scale: 0.76;
+    font-size: 11px;
+  }
+  .stage .chip-layer {
+    --chip-width: clamp(20px, 10cqh, 30px);
+  }
+  .stage :deep(.pool) {
+    --chip-width: clamp(18px, 8cqh, 24px);
+  }
+  .stage .balance {
+    min-height: 0;
+    padding: 1px;
+  }
+  .stage .tag {
+    padding: 1px;
+  }
+  .stage .community {
+    font-size: 11px;
+    gap: 2px;
+  }
+  .grid {
+    gap: 4px;
+    --card: min(16vw, 15cqh);
+  }
+  .grid:has(.river-row) {
+    --card: min(16vw, 12cqh);
+  }
+  .river-row {
+    margin: 0;
+  }
+}
+
 .crown {
   position: absolute;
   z-index: 2;
@@ -703,10 +818,30 @@ small {
 .crown::before {
   inset: 0 0 30%;
   clip-path: polygon(
-    0 14%, 13% 14%, 13% 43%, 26% 43%, 26% 57%, 33% 57%,
-    33% 29%, 43% 29%, 43% 0, 57% 0, 57% 29%, 67% 29%,
-    67% 57%, 74% 57%, 74% 43%, 87% 43%, 87% 14%, 100% 14%,
-    100% 71%, 93% 71%, 93% 100%, 7% 100%, 7% 71%, 0 71%
+    0 14%,
+    13% 14%,
+    13% 43%,
+    26% 43%,
+    26% 57%,
+    33% 57%,
+    33% 29%,
+    43% 29%,
+    43% 0,
+    57% 0,
+    57% 29%,
+    67% 29%,
+    67% 57%,
+    74% 57%,
+    74% 43%,
+    87% 43%,
+    87% 14%,
+    100% 14%,
+    100% 71%,
+    93% 71%,
+    93% 100%,
+    7% 100%,
+    7% 71%,
+    0 71%
   );
 }
 .crown::after {

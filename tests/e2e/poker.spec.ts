@@ -223,3 +223,52 @@ test("eliminated online player can watch without acting and leave", async ({
   await page.getByTestId("new-game").click();
   await expect(page.getByLabel("Your name")).toBeVisible();
 });
+
+test("mobile poker fits the viewport with one row of betting actions", async ({
+  page,
+}) => {
+  await page.goto("/poker");
+  await page.getByRole("button", { name: "Practice", exact: true }).click();
+  await page.getByLabel("Opponents").selectOption({ label: "1" });
+  await page.getByLabel("Unlimited").check();
+  await page.getByText("Start practice").click();
+  await expect(page.getByText("Flip cards")).toBeVisible();
+  await expect(page.locator(".games-header")).toHaveCount(0);
+  const sizes = [
+    [320, 568],
+    [390, 844],
+    [568, 320],
+    [667, 375],
+    [844, 390],
+  ];
+  for (const [width, height] of sizes) {
+    await page.setViewportSize({ width, height });
+    await expect(page.locator(".grid button").last()).toBeInViewport({
+      ratio: 0.99,
+    });
+    await expect(page.locator("footer")).toBeInViewport({ ratio: 0.99 });
+  }
+  await page.getByText("Flip cards").click();
+  await expect(page.getByText("Your turn")).toBeVisible();
+  await expect(page.locator(".grid")).toHaveCount(0);
+  for (const [width, height] of sizes) {
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(750);
+    await page.screenshot({
+      path: test.info().outputPath("actions-" + width + ".png"),
+      fullPage: true,
+    });
+    const actions = page.locator(".controls button, .controls input");
+    await expect(actions).toHaveCount(5);
+    const tops = await actions.evaluateAll((nodes) =>
+      nodes.map((n) => Math.round(n.getBoundingClientRect().top)),
+    );
+    expect(Math.max(...tops) - Math.min(...tops)).toBeLessThan(4);
+    expect(
+      await page.evaluate(() => [
+        document.documentElement.scrollWidth,
+        document.documentElement.scrollHeight,
+      ]),
+    ).toEqual([width, height]);
+  }
+});

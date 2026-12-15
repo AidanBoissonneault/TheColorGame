@@ -103,14 +103,27 @@ onUnmounted(() => clearInterval(timer));
 </template>
 <style scoped>
 .replay {
-  margin: auto 0;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
 }
 nav {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
   gap: 14px;
-  margin: 0 auto 20px;
+  margin: 4px auto;
+}
+@media (max-width: 760px), (max-height: 500px) {
+  nav {
+    gap: 5px;
+  }
+  nav .button {
+    padding: 4px;
+    min-height: 30px;
+    font-size: 11px;
+  }
 }
 p {
   text-align: center;
