@@ -14,11 +14,3 @@ export interface Arena {
   cells: Cell[];
   pieces: Piece[];
 }
-export interface ProofPath {
-  color: string;
-  cells: Cell[];
-}
-export interface Proof {
-  partners: Piece[];
-  paths: ProofPath[];
-}

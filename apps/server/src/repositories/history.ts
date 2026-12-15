@@ -51,7 +51,7 @@ export async function readHistory(
           JSON.parse(record.action_json),
           audience,
         ),
-        room: project(room, audience),
+        room: project(room, room.gameId === "poker" ? null : audience),
         createdAt: record.created_at,
       };
     }),

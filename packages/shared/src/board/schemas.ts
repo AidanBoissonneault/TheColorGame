@@ -33,15 +33,3 @@ export const arenaSchema = z
     pieces: z.array(pieceSchema).max(COLOR_IDS.length * 2),
   })
   .strict();
-export const proofPathSchema = z
-  .object({
-    color: colorSchema,
-    cells: z.array(cellSchema).max(MAX_BOARD_SIZE * MAX_BOARD_SIZE),
-  })
-  .strict();
-export const proofSchema = z
-  .object({
-    partners: z.array(pieceSchema).max(COLOR_IDS.length),
-    paths: z.array(proofPathSchema).max(COLOR_IDS.length),
-  })
-  .strict();

@@ -1,3 +1,4 @@
+import { poker } from "./poker";
 import type { z } from "zod";
 import type { BaseRoom, GameId, Player } from "@byaidan/sdk/contracts";
 import type { Mutation } from "../repositories/events";
@@ -81,6 +82,7 @@ function register<R extends PlatformRoom, A extends PlatformAction>(
 
 export const rules = {
   color: register(color),
+  poker: register(poker),
 } satisfies Record<GameId, unknown>;
 export function adapter(room: PlatformRoom) {
   return rules[room.gameId ?? "color"];

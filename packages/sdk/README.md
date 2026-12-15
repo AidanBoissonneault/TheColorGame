@@ -4,16 +4,15 @@ Use individual imports from this private workspace package. Source lives in
 `packages/shared` and `packages/platform`. Consumers need a TypeScript-aware
 bundler. Only Vue features require Vue 3.5 and the board requires Vue SFC support.
 
-## Board and proof
+## Board
 
 ```ts
-import { createSquareArena, validateProofDraft } from "@byaidan/sdk/board";
+import { createSquareArena } from "@byaidan/sdk/board";
 
 const arena = createSquareArena(6);
-validateProofDraft(arena, arena.pieces, { partners: [], paths: [] });
 ```
 
-Use `validateProof` for a completed solution. Validation throws a
+Validation throws a
 `GameError` from `@byaidan/sdk/errors` on invalid input.
 
 ## Standalone timer
@@ -63,6 +62,4 @@ and listen for cell or stroke events. The toolbar slot accepts game controls.
 
 Use `@byaidan/sdk/client` for platform sessions and room requests,
 `@byaidan/sdk/contracts` for platform types and schemas, and
-`@byaidan/sdk/command-id` for request IDs. The Color Game rules live behind
-`@byaidan/sdk/room` (createRoomState, applyCommand and expireTurn).
-Other games can use the platform client without loading those rules.
+`@byaidan/sdk/command-id` for request IDs. Each game owns its rules under its app directory.

@@ -13,7 +13,6 @@
     "./visuals/GameBoard.vue": "./src/visuals/GameBoard.vue",
     ".": "./src/index.ts",
     "./board": "./src/board/index.ts",
-    "./room": "./src/room/index.ts",
     "./timer": "./src/timer/index.ts",
     "./errors": "./src/errors.ts",
     "./visuals": "./src/visuals/palette.ts",

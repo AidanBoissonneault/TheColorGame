@@ -1,10 +1,9 @@
 import { expect, test } from "vitest";
-import { createSquareArena, validateProofDraft } from "@byaidan/sdk/board";
+import { createSquareArena } from "@byaidan/sdk/board";
 import { clocks, pauseClock, turnDuration, type ClockState } from "@byaidan/sdk/timer";
 
-test("board proofs need no room", () => {
-  const arena = createSquareArena(5);
-  expect(() => validateProofDraft(arena, [], { partners: [], paths: [] })).not.toThrow();
+test("a board needs no room", () => {
+  expect(createSquareArena(5).cells).toHaveLength(25);
 });
 
 test("a standalone clock banks time and increments only completed turns", () => {

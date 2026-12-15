@@ -7,6 +7,11 @@ export const games = {
     seats: "2 to 8 players",
     description: "Place colors and challenge friends to connect every pair.",
   },
+  poker: {
+    title: "The Memory Hold'em Game",
+    seats: "2 to 8 players",
+    description: "Memorize sixteen cards, bet through the river and pick two for showdown.",
+  },
 } as const;
 export type GameId = keyof typeof games;
 export function isGame(value: string): value is GameId {

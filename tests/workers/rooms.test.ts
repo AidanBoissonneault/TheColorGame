@@ -7,7 +7,7 @@ import {
 } from "cloudflare:test";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createSquareArena, type Arena } from "@byaidan/sdk/board";
-import { type GameAction, type RoomState } from "@byaidan/sdk/room";
+import { type GameAction, type RoomState } from "../../apps/the-color-game/src/room";
 
 declare global {
   namespace Cloudflare {

@@ -117,7 +117,8 @@ export class RoomDurableObject extends DurableObject<Env> {
         actorId,
         fingerprint,
       );
-      if (receipt) return Response.json({ room: project(receipt, actorId) });
+      // A retry must never restore a hidden memorization grid.
+      if (receipt) return Response.json({ room: project(room.gameId === "poker" ? room : receipt, actorId) });
       if (command.expectedRevision !== room.revision) {
         throw new HttpError(
           409,

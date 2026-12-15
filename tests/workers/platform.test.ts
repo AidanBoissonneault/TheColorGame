@@ -1,7 +1,8 @@
+import type { Table } from "../../apps/the-memory-holdem-game/src/game/engine";
 import { env, exports } from "cloudflare:workers";
 import { applyD1Migrations } from "cloudflare:test";
 import { expect, it } from "vitest";
-import type { RoomState } from "@byaidan/sdk/room";
+import type { RoomState } from "../../apps/the-color-game/src/room";
 
 const games = "/v1/games/";
 const base = games + "color/rooms";
@@ -55,4 +56,46 @@ it("rejects unregistered game routes and credentials from a different room", asy
     { headers: { upgrade: "websocket", origin: "https://game.test" } },
   );
   expect(ws.status).toBe(401);
+});
+
+it("keeps poker grids private across snapshots, spectators and event history", async () => {
+  await applyD1Migrations(env.DB, env.TEST_MIGRATIONS);
+  const endpoint = games + "poker/rooms";
+  const host = await (
+    await request(endpoint, { name: "Host" })
+  ).json<{ room: Table; token: string }>();
+  const path = endpoint + "/" + host.room.code;
+  const guest = await (
+    await request(path + "/join", { name: "Guest" })
+  ).json<{ room: Table; token: string }>();
+  const start = await request(
+    path + "/commands",
+    {
+      commandId: crypto.randomUUID(),
+      expectedRevision: guest.room.revision,
+      action: { type: "start", chips: 1000, blind: 20, memory: 15, turn: 30 },
+    },
+    host.token,
+  );
+  expect(start.status).toBe(200);
+  const state = await start.json<{ room: Table }>();
+  expect(state.room.seats.map((s) => s.grid.length)).toEqual([16, 0]);
+  const other = await (
+    await request(path, undefined, guest.token)
+  ).json<{ room: Table }>();
+  expect(other.room.seats.map((s) => s.grid.length)).toEqual([0, 16]);
+  expect(other.room.board).toEqual([]);
+  const viewer = await (
+    await request(path + "/watch", {})
+  ).json<{ room: Table }>();
+  expect(viewer.room.seats.flatMap((s) => s.grid)).toEqual([]);
+  const history = await (
+    await request(path + "/events", undefined, host.token)
+  ).json<{ events: { room: Table }[] }>();
+  expect(history.events.at(-1)?.room.seats.map((s) => s.grid.length)).toEqual([
+    0, 0,
+  ]);
+  expect(
+    (await request(base + "/" + host.room.code, undefined, host.token)).status,
+  ).toBe(404);
 });

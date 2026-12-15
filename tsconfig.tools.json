@@ -5,6 +5,6 @@
     "tests/e2e/**/*.ts",
     "playwright*.config.ts",
     "vitest.config.ts",
-    "apps/web/vite.config.ts"
+    "apps/main-menu/vite.config.ts"
   ]
 }

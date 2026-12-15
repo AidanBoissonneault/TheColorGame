@@ -1,7 +1,8 @@
+import { validateProofDraft } from "../../../the-color-game/src/proof";
 import { colorEvents } from "./color-events";
 import { colorProjections } from "./color-projections";
-import { applyCommand, commandSchema, createRoomState, expireTurn, MAX_PLAYERS, previewSchema, type RoomState } from "@byaidan/sdk/room";
-import { isCellOnBoard, validateProofDraft } from "@byaidan/sdk/board";
+import { applyCommand, commandSchema, createRoomState, expireTurn, MAX_PLAYERS, previewSchema, type RoomState } from "../../../the-color-game/src/room";
+import { isCellOnBoard } from "@byaidan/sdk/board";
 
 export const color = {
   version: 1,

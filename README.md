@@ -62,13 +62,11 @@ When no two-token placement is available, the player can still challenge a prece
 
 ```text
 packages/platform/src/  Shared contracts, game catalogue, room client and session storage
-apps/web/src/
+apps/main-menu/src/
   platform/       Game directory and board preview
-  components/     Reusable board, outlined tokens/palette, panels, game controls and replay
-  composables/    Arena editing, placement, proof, room and countdown state
-  services/       Color Game client bindings and view helpers
-  views/          Thin screens selected by room phase
-  styles/         Shared dark game styles, checkerboard and font tokens
+apps/the-color-game/src/    Color screens, solo play, proofs and room engine
+apps/the-memory-holdem-game/src/    Lobby, practice, poker rules and table
+packages/ui/src/    Shared navigation, profiles, tokens, presence and styles
 apps/server/src/
   games/          Rules registry and Color Game projections
   routes/         Hono HTTP endpoints
@@ -77,8 +75,7 @@ apps/server/src/
   lib/            Request validation, cryptography and error responses
 packages/sdk/       Public imports and usage examples in packages/sdk/README.md
 packages/shared/src/
-  board/            Arena geometry, placement, proof types and validators
-  room/             Color Game commands and room transitions
+  board/            Arena geometry, placement and validators
   timer/            Clock presets, budgets and optional Vue countdown
   visuals/          Palette, board component, input helpers and styles
 migrations/       Versioned SQLite schema migrations

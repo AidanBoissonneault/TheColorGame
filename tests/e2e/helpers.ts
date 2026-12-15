@@ -1,6 +1,6 @@
 import { expect, type Browser, type Page } from "@playwright/test";
 import type { Arena } from "@byaidan/sdk/board";
-import type { GameAction, RoomState } from "@byaidan/sdk/room";
+import type { GameAction, RoomState } from "../../apps/the-color-game/src/room";
 
 export interface DeviceSession {
   code: string;

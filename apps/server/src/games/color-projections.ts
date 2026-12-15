@@ -1,4 +1,5 @@
-import type { RoomState } from "@byaidan/sdk/room";
+import { resultStatement } from "../repositories/stats";
+import type { RoomState } from "../../../the-color-game/src/room";
 
 // Each projection is committed in the same batch as the authoritative snapshot/event.
 // JSON table functions keep statement counts bounded for 32x32 boards.
@@ -34,16 +35,7 @@ export function colorProjections(
   // Turn order freezes the roster at first play. Ignore setup exits and
   // subsequent events on the results screen. Count each account once.
   if (state.phase === "finished" && previous && previous.phase !== "finished" && state.order.length) {
-    statements.push(
-      db.prepare(
-        `INSERT INTO game_stats(user_id, game_id, played, wins)
-         SELECT user_id, 'color', 1, MAX(id IS ?)
-         FROM players WHERE user_id IS NOT NULL AND id IN (SELECT value FROM json_each(?))
-         GROUP BY user_id
-         ON CONFLICT(user_id, game_id) DO UPDATE SET
-           played = played + 1, wins = wins + excluded.wins`,
-      ).bind(state.winnerId, JSON.stringify(state.order)),
-    );
+    statements.push(resultStatement(db, "color", state.winnerId, state.order));
   }
   // Remove pieces before replacing geometry to satisfy the composite FK.
   statements.push(

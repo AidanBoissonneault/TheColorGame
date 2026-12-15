@@ -1,3 +1,4 @@
+import type { Proof } from "../../apps/the-color-game/src/proof";
 import { env, exports } from "cloudflare:workers";
 import {
   applyD1Migrations,
@@ -5,8 +6,8 @@ import {
   runDurableObjectAlarm,
 } from "cloudflare:test";
 import { beforeAll, describe, expect, it } from "vitest";
-import { applyCommand, type GameAction, type RoomState } from "@byaidan/sdk/room";
-import { createSquareArena, type Proof } from "@byaidan/sdk/board";
+import { applyCommand, type GameAction, type RoomState } from "../../apps/the-color-game/src/room";
+import { createSquareArena } from "@byaidan/sdk/board";
 import { commitMutation } from "../../apps/server/src/repositories/events";
 import { cleanExpiredData } from "../../apps/server/src/services/retention";
 

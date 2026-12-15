@@ -6,8 +6,8 @@ export default defineConfig({
   test: {
     include: [
       "packages/**/*.test.ts",
-      "apps/web/**/*.test.ts",
-      "apps/server/**/*.test.ts",
+      "apps/*/**/*.test.ts",
+
     ],
     exclude: ["node_modules", "**/dist/**"],
   },
