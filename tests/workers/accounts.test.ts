@@ -3,6 +3,7 @@ import { colorProjections } from "../../apps/server/src/games/color-projections"
 import { env, exports } from "cloudflare:workers";
 import { applyD1Migrations } from "cloudflare:test";
 import { expect, it, vi } from "vitest";
+import { check as sosAccess } from "../../apps/server/src/sos";
 
 it("verifies email through Resend, persists a profile and uses it for room identity", async () => {
   await applyD1Migrations(env.DB, env.TEST_MIGRATIONS);
@@ -78,10 +79,15 @@ it("verifies email through Resend, persists a profile and uses it for room ident
     cookie = verify2.headers.get("set-cookie")?.split(";")[0] ?? "";
     expect((await post("profile", { name: "Ben", username: "ben_2", accepted: true })).status).toBe(200);
     const benCookie = cookie;
+    const owner = await env.DB.prepare("SELECT userId FROM profiles WHERE username='ada_1'").first<string>("userId");
+    const sid = await env.DB.prepare("SELECT id FROM session JOIN profiles USING(userId) WHERE username='ben_2'").first<string>("id");
+    const access = () => sosAccess({ ...env, DB: env.DB, SOS_OWNER: owner!, SOS_ORIGIN: env.SOS_ORIGIN }, sid!);
+    expect(await access()).toBeNull();
     expect(await getFriends("?q=ADA")).toEqual([{ ...player, icon: "C", status: "none" }]);
     const change = async (action: string, username = "ada_1") =>
       (await post("friends", { action, username })).status;
     expect(await change("request")).toBe(200);
+    expect(await access()).toBeNull();
     expect(await change("accept")).toBe(409);
     expect(await getFriends("/rooms/color")).toEqual([]);
     cookie = adaCookie;
@@ -90,6 +96,7 @@ it("verifies email through Resend, persists a profile and uses it for room ident
     const invite = () => post("friends/invites", { username: "ben_2", code: seat.room.code });
     expect((await invite()).status).toBe(409);
     expect(await change("accept", "ben_2")).toBe(200);
+    expect(await access()).toMatchObject({ moderator: false });
     expect((await invite()).status).toBe(200);
     expect(await getFriends("/invites")).toEqual([]);
     cookie = benCookie;
@@ -99,6 +106,7 @@ it("verifies email through Resend, persists a profile and uses it for room ident
     });
     expect(await getFriends("/invites")).toMatchObject([{ username: "ada_1", code: seat.room.code }]);
     expect(await change("remove")).toBe(200);
+    expect(await access()).toBeNull();
     expect(await getFriends("/invites")).toEqual([]);
     expect(await getFriends("/rooms/color")).toEqual([]);
     cookie = adaCookie;
@@ -127,3 +135,35 @@ it("verifies email through Resend, persists a profile and uses it for room ident
     vi.unstubAllGlobals();
   }
 }, 40000);
+
+it("pins the verified SOS owner and issues a single-use handoff", async () => {
+  await applyD1Migrations(env.DB,env.TEST_MIGRATIONS);
+  let verification = "";
+  vi.stubGlobal("fetch", async (_: string, options: RequestInit) => {
+    verification = JSON.parse(String(options.body)).text.split("\n")[1];
+    return Response.json({id:"fixture"});
+  });
+  try {
+    let cookie="";
+    const send=(path:string,body:unknown)=>exports.default.fetch("https://game.test/api/"+path,{
+      method:"POST",headers:{origin:"https://game.test","content-type":"application/json","x-accept-terms":"2026-12-13",cookie},body:JSON.stringify(body)
+    });
+    expect((await send("auth/sign-up/email",{email:"owner@example.com",name:"Player",password:"a long password for a fixture"})).status).toBe(200);
+    const verified=await exports.default.fetch(verification,{redirect:"manual"});
+    cookie=verified.headers.get("set-cookie")!.split(";")[0];
+    expect((await send("profile",{name:"Owner",username:"someone",accepted:true})).status).toBe(409);
+    expect((await send("profile",{name:"Owner",username:"aidan",accepted:true})).status).toBe(200);
+    const get=(path:string)=>exports.default.fetch("https://game.test/api/sos/"+path,{headers:{cookie},redirect:"manual"});
+    expect(await (await get("access")).json()).toEqual({url:env.SOS_ORIGIN});
+    const challenge=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode("fixture"))),b=>b.toString(16).padStart(2,"0")).join("");
+    const redirect=await get("login?state="+crypto.randomUUID()+"&challenge="+challenge);
+    const code=new URL(redirect.headers.get("location")!).searchParams.get("code")!;
+    expect(await exports.SosIdentity.redeem(code,"invalid")).toBeNull();
+    const sid=await exports.SosIdentity.redeem(code,"fixture");
+    expect(sid).toBeTruthy();
+    expect(await exports.SosIdentity.redeem(code,"fixture")).toBeNull();
+    expect(await exports.SosIdentity.check(sid!)).toMatchObject({moderator:true});
+    await send("auth/sign-out",{});
+    expect(await exports.SosIdentity.check(sid!)).toBeNull();
+  } finally {vi.unstubAllGlobals()}
+});

@@ -7,6 +7,8 @@ import {
 import { findRoom } from "./repositories/rooms";
 import { checkLobbyRateLimit } from "./repositories/rate-limit";
 import { accounts } from "./auth";
+import { sos } from "./sos";
+export { SosIdentity } from "./sos";
 import { Hono } from "hono";
 import { errorResponse } from "./lib/errors";
 import { roomRoutes } from "./routes/rooms";
@@ -20,6 +22,7 @@ app.use("/api/*", async (c, next) => {
   c.header("referrer-policy", "no-referrer");
 });
 app.get("/api/health", (c) => c.json({ ok: true }));
+app.route("/api/sos", sos);
 app.route("/api", accounts);
 app.get("/api/v1/resolve/:code", async (c) => {
   await checkLobbyRateLimit(c.env.DB, c.req.raw);

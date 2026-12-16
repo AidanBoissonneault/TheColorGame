@@ -1,6 +1,10 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "byaidan-games-dev",
+  "vars": {
+    "SOS_ORIGIN": "https://byaidan-sos-dev.aidanboissonneault.workers.dev",
+    "SOS_LAUNCH": "on"
+  },
   "account_id": "2827cfee47c57fa386112e2bfcc22c90",
   "main": "apps/server/src/index.ts",
   "compatibility_date": "2026-12-09",
@@ -29,6 +33,10 @@
     "production": {
       // Preserve the existing account secrets and Durable Object namespace.
       "name": "thecolorgame",
+      "vars": {
+        "SOS_ORIGIN": "https://sos.byaidan.com",
+        "SOS_LAUNCH": "on"
+      },
       "routes": [
         { "pattern": "games.byaidan.com", "custom_domain": true },
         { "pattern": "thecolorgame.byaidan.com", "custom_domain": true },

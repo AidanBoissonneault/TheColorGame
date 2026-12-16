@@ -16,6 +16,7 @@ declare global {
     GOOGLE_CLIENT_SECRET?: string;
     RESEND_API_KEY?: string;
     EMAIL_FROM?: string;
+    SOS_OWNER_EMAIL?: string;
   }
 }
 
@@ -47,7 +48,7 @@ async function send(env: Env, to: string, subject: string, url: string) {
   if (!response.ok) throw new Error("Account email delivery failed.");
 }
 
-function auth(env: Env) {
+export function auth(env: Env) {
   const enabled = options(env);
   return betterAuth({
     appName: "Games ByAidan",
@@ -207,6 +208,14 @@ accounts.post("/profile", async (c) => {
       400,
     );
   const { name, username } = parsed.data;
+  const reserved = c.env.SOS_OWNER_EMAIL?.trim().toLowerCase();
+  if (reserved) {
+    const owner = await c.env.DB.prepare(
+      "SELECT id FROM user WHERE id=? AND lower(email)=? AND emailVerified=1",
+    ).bind(id, reserved).first();
+    if ((username === "aidan") !== !!owner)
+      return c.json({ message: owner ? "Use your reserved username aidan." : "Username reserved." }, 409);
+  }
   const result = await c.env.DB.prepare(
     "INSERT INTO profiles(userId,name,username,termsVersion,acceptedAt) VALUES (?,?,?,?,?) ON CONFLICT DO NOTHING",
   )

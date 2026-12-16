@@ -1,0 +1,51 @@
+﻿{
+  "name": "byaidan-sos-dev",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-09",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "rules": [{ "type": "Text", "globs": ["**/*.md"], "fallthrough": true }],
+  "assets": {
+    "directory": "dist",
+    "binding": "ASSETS",
+    "run_worker_first": true,
+  },
+  "r2_buckets": [{ "binding": "FILES", "bucket_name": "byaidan-sos-dev" }],
+  "services": [
+    {
+      "binding": "GAMES",
+      "service": "byaidan-games-dev",
+      "entrypoint": "SosIdentity",
+    },
+  ],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "sos-development",
+      "database_id": "bf9d9b62-5055-4865-823b-8351c24ab2ac",
+    },
+  ],
+  "kv_namespaces": [
+    { "binding": "OAUTH_KV", "id": "140cf081012849d1b49c641e4e71e458" },
+  ],
+  "env": {
+    "production": {
+      "name": "byaidan-sos",
+      "workers_dev": false,
+      "preview_urls": false,
+      "routes": [{ "pattern": "sos.byaidan.com", "custom_domain": true }],
+      "define": { "SOS_PRODUCTION": "true" },
+      "services": [
+        { "binding": "GAMES", "service": "thecolorgame", "entrypoint": "SosIdentity" }
+      ],
+      "d1_databases": [
+        { "binding": "DB", "database_name": "sos-production", "database_id": "f52514b9-22a4-4e79-afce-a8b6476618fe" }
+      ],
+      "kv_namespaces": [
+        { "binding": "OAUTH_KV", "id": "af1c51b214e7434e83b517220889eb76" }
+      ],
+      "r2_buckets": [
+        { "binding": "FILES", "bucket_name": "byaidan-sos-production" }
+      ]
+    }
+  }
+}

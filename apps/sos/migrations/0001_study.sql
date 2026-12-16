@@ -1,0 +1,12 @@
+﻿CREATE TABLE sessions(token TEXT PRIMARY KEY,sid TEXT,expires INTEGER,kind TEXT);
+CREATE TABLE classes(id TEXT PRIMARY KEY,name TEXT UNIQUE,author TEXT);
+CREATE TABLE imports(id TEXT PRIMARY KEY,course TEXT REFERENCES classes,author TEXT,title TEXT,body TEXT,status TEXT);
+CREATE TABLE units(id TEXT PRIMARY KEY,source TEXT REFERENCES imports,chapter TEXT,section TEXT,concept TEXT,locator TEXT,evidence TEXT,claim TEXT,kind TEXT,canonical TEXT,status TEXT);
+CREATE INDEX outline ON units(chapter,section,concept);
+CREATE INDEX evidence ON units(canonical);
+CREATE TABLE events(owner TEXT,unit TEXT REFERENCES units,kind TEXT,stamp INTEGER,attempt TEXT,choice INTEGER,PRIMARY KEY(owner,unit,attempt));
+CREATE TABLE tests(id TEXT PRIMARY KEY,owner TEXT,course TEXT REFERENCES classes,body TEXT,status TEXT);
+CREATE INDEX private_tests ON tests(owner,course);
+CREATE TABLE flags(id TEXT PRIMARY KEY,unit TEXT REFERENCES units,author TEXT,reason TEXT,resolution TEXT);
+CREATE TABLE jobs(id TEXT PRIMARY KEY,course TEXT REFERENCES classes,author TEXT,title TEXT,hash TEXT,status TEXT,lease TEXT,until INTEGER,tries INTEGER DEFAULT 0,result TEXT);
+CREATE INDEX jobs_queue ON jobs(status,until);

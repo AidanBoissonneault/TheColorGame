@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, onMounted, onUnmounted } from "vue";
+import { computed, ref, onMounted, onUnmounted, watch } from "vue";
 import {
   games,
   isGame,
@@ -20,10 +20,22 @@ import { request } from "../../../../packages/ui/src/components/ui/accountReques
 import { usePresence } from "../../../../packages/ui/src/composables/usePresence";
 
 const player = ref<{ name: string; username: string } | null>(null);
+const sosUrl = ref("")
+let generation = 0
+async function refreshSos() {
+  const current = ++generation
+  sosUrl.value = ""
+  if (!player.value) return
+  const result = await fetch("/api/sos/access").then(r => r.ok ? r.json() : null).catch(() => null)
+  if (generation === current && result?.url) sosUrl.value = result.url
+}
+onMounted(() => window.addEventListener("focus", refreshSos))
+onUnmounted(() => window.removeEventListener("focus", refreshSos))
 usePresence(player);
 const tabs = ["#games", "#watch", "#friends", "#stats", "#patch-notes"];
 const readTab = () => tabs.includes(location.hash) ? location.hash : "#games";
 const tab = ref(readTab());
+watch([player, tab], refreshSos)
 const direction = ref("forward");
 const stats = computed(() => tab.value === "#stats");
 const notes = computed(() => tab.value === "#patch-notes");
@@ -128,6 +140,10 @@ onMounted(() => {
             <p>{{ game.description }}</p>
           </div>
         </a>
+        <a v-if="sosUrl" :href="sosUrl" class="tile soup">
+          <div class="art" aria-hidden="true">SOS</div>
+          <div class="caption"><small>Study</small><h2>Soup or Salad</h2><p>Review class notes and practice what you missed.</p></div>
+        </a>
         <article class="tile stock">
           <div class="art" aria-hidden="true">
             <svg viewBox="0 0 240 144" fill="none" stroke-linecap="square">
@@ -217,6 +233,7 @@ form input {
 form button {
   height: 46px;
 }
+.soup .art { background:white; color:#2144c7; font-size:5rem }
 .shelf {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -235,7 +252,7 @@ a.tile:hover {
 .art {
   display: grid;
   place-items: center;
-  height: clamp(150px, 26vw, 248px);
+  height: clamp(150px, 26vw, 224px);
   background: #143d50;
   overflow: hidden;
   grid-template-rows: minmax(0, 1fr);

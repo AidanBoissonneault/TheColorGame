@@ -13,6 +13,7 @@ export default defineConfig({
           GOOGLE_CLIENT_SECRET: "test",
           RESEND_API_KEY: "test",
           EMAIL_FROM: "test@example.com",
+          SOS_OWNER_EMAIL: "owner@example.com",
           TEST_MIGRATIONS: await readD1Migrations("./migrations"),
         },
       },

@@ -1,0 +1,18 @@
+{
+  "name": "@byaidan/sos",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "dev": "wrangler dev --port 8790",
+    "test": "node --test tests/*.test.mjs",
+    "deploy:check": "vite build && wrangler deploy --dry-run"
+  },
+  "dependencies": {
+    "@cloudflare/workers-oauth-provider": "^1.4.2",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "hono": "^4.13.23",
+    "vue": "^3.5.47",
+    "zod": "^4.6.7"
+  }
+}

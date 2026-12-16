@@ -1,0 +1,13 @@
+Endless Boss Battle Regular (version 1.0)
+Copyright NAL 2016
+
+Built with FontStruct by NAL
+https://fontstruct.com/fontstructions/show/1284507
+
+Based on "Endless Boss Battle" by GameDevDan
+https://fontstruct.com/fontstructors/gamedevdan
+
+The embedded license for endless-boss-battle.ttf is Creative Commons
+Attribution-ShareAlike 3.0 Unported (CC BY-SA 3.0).
+https://creativecommons.org/licenses/by-sa/3.0/
+See CC-BY-SA-3.0.txt for the full terms.
