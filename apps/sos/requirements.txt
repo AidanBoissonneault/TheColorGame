@@ -1,7 +1,0 @@
-﻿imageio-ffmpeg
-pymupdf
-python-pptx
-faster-whisper
-pillow
-rapidocr-onnxruntime
-numpy
