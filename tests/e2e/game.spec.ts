@@ -630,7 +630,7 @@ test("three devices enter recovery after a proof forfeit and finish on the last 
     await guest.getByTestId("board-cell-0-1").click();
     await guest.getByTestId("commit-turn").click();
     await expect(third.getByTestId("commit-turn")).toBeVisible();
-    await expect(host.getByTestId("challenge")).toBeEnabled();
+    await expect(host.getByTestId("challenge")).toBeDisabled();
     await turnTool(third, "challenge");
     await expect(host.getByTestId("forfeit")).toHaveCount(0);
     await expect(guest.getByTestId("forfeit")).toBeVisible();
@@ -638,6 +638,8 @@ test("three devices enter recovery after a proof forfeit and finish on the last 
     await expect(host.getByTestId("commit-recovery")).toBeVisible();
     await host.getByTestId("board-cell-0-0").click();
     await host.getByTestId("board-cell-0-1").click();
+    await expect(host.getByTestId("commit-recovery")).toBeDisabled();
+    await host.getByTestId("board-cell-5-0").click();
     await host.getByTestId("commit-recovery").click();
     await chooseColor(host, "A");
     await host.getByTestId("board-cell-0-0").click();

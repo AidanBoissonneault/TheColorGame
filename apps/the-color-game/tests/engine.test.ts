@@ -383,7 +383,7 @@ describe("multiplayer elimination and recovery", () => {
     expect(state.phase).toBe("recovery");
     expect(state.players[0]!.eliminated).toBe(true);
   });
-  it("allows zero to four removals followed by normal two-node placement", () => {
+  it("requires the lone node before normal two-node placement", () => {
     let state = action(challenged(3), "p1", { type: "submit_proof", proof });
     const deadline = state.deadline;
     state = action(state, "p3", { type: "recover", cells: [{ x: 0, y: 0 }] });
@@ -424,9 +424,14 @@ describe("multiplayer elimination and recovery", () => {
       }),
     ).toThrow();
   });
-  it("allows declining removal and cannot reuse recovery after returning to play", () => {
+  it("requires exactly four removals on larger boards and prevents reuse", () => {
     let state = action(challenged(3), "p1", { type: "submit_proof", proof });
-    state = action(state, "p3", { type: "recover", cells: [] });
+    state.pieces = ["A", "B", "C", "D", "E"].map((color, x) => ({ x, y: 0, color }));
+    const cells = state.pieces.slice(0, 4).map(({x,y}) => ({x,y}));
+    for (const count of [0, 3])
+      expect(() => action(state, "p3", { type: "recover", cells: cells.slice(0, count) })).toThrow(/exactly 4/);
+    expect(() => action(state, "p3", { type: "place", pieces: state.pieces.slice(0, 2) })).toThrow();
+    state = action(state, "p3", { type: "recover", cells });
     expect(state.phase).toBe("playing");
     expect(state.pieces).toHaveLength(1);
     expect(() => action(state, "p3", { type: "recover", cells: [] })).toThrow(
@@ -454,7 +459,7 @@ describe("multiplayer elimination and recovery", () => {
     ];
     let state = playing(3, arena);
     state = action(state, "p1", { type: "forfeit" });
-    state = action(state, "p2", { type: "recover", cells: [{ x: 0, y: 0 }] });
+    state = action(state, "p2", { type: "recover", cells: [{ x: 0, y: 0 }, { x: 1, y: 0 }] });
     state = action(state, "p2", {
       type: "place",
       pieces: [
@@ -462,7 +467,7 @@ describe("multiplayer elimination and recovery", () => {
         { x: 3, y: 0, color: "A" },
       ],
     });
-    expect(state.pieces.filter((piece) => piece.color === "P")).toHaveLength(2);
+    expect(state.pieces.filter((piece) => piece.color === "P")).toHaveLength(1);
   });
   it("keeps the current turn and deadline on an out-of-turn forfeit", () => {
     const before = playing(3);
@@ -485,14 +490,17 @@ describe("multiplayer elimination and recovery", () => {
     expect(state.challenge).toBeNull();
     expect(state.players[0]!.eliminated).toBe(true);
   });
-  it("allows a waiting player to challenge the previous move", () => {
+  it("reserves the challenge for the next player in order", () => {
     let state = playing(3);
     state = action(state, "p1", {
       type: "place",
       pieces: [{ x: 0, y: 0, color: "A" }],
     });
-    state = action(state, "p3", { type: "challenge" });
-    expect(state.challenge).toEqual({ challengerId: "p3", defenderId: "p1" });
+    expect(() => action(state, "p3", { type: "challenge" })).toThrow("Wait for your turn");
+    state = action(state, "p2", { type: "challenge" });
+    expect(state.phase).toBe("proof");
+    expect(state.currentPlayerId).toBe("p1");
+    expect(state.challenge).toEqual({ challengerId: "p2", defenderId: "p1" });
     expect(() => action(state, "p2", { type: "challenge" })).toThrow();
   });
   it("returns remaining players to a fresh lobby and permits eliminated players to restart", () => {

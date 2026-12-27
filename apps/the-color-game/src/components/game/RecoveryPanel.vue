@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { ref } from "vue";
-import type { Cell } from "@byaidan/sdk/board";
+import { computed, ref } from "vue";
+import { MAX_RECOVERY_REMOVALS, type Cell } from "@byaidan/sdk/board";
 import { useRoom } from "../../composables/useRoom";
 import { useCompactLayout } from "../../composables/useCompactLayout";
 import ArcadePanel from "../ui/ArcadePanel.vue";
@@ -8,6 +8,8 @@ import GameBoard from "../board/GameBoard.vue";
 const { room, command, busy, isMyTurn } = useRoom();
 const compact = useCompactLayout();
 const selected = ref<Cell[]>([]);
+const required = computed(() => Math.min(MAX_RECOVERY_REMOVALS, room.value?.pieces.length ?? 0));
+const actor = computed(() => room.value?.players.find(p => p.id === room.value?.currentPlayerId)?.name);
 function click(cell: Cell) {
   if (
     !room.value?.pieces.some(
@@ -19,7 +21,7 @@ function click(cell: Cell) {
     (other) => other.x === cell.x && other.y === cell.y,
   );
   if (index >= 0) selected.value.splice(index, 1);
-  else if (selected.value.length < 4) selected.value.push(cell);
+  else if (selected.value.length < required.value) selected.value.push(cell);
 }
 </script>
 <template>
@@ -27,22 +29,15 @@ function click(cell: Cell) {
     <ArcadePanel class="game-board-panel"
       ><GameBoard
         :arena="room.arena"
-        :pieces="[
-          ...room.pieces,
-          ...(room.submittedProof?.proof.partners ?? []),
-        ]"
-        :paths="room.submittedProof?.proof.paths ?? []"
+        :pieces="room.pieces"
         :selected="selected"
         :interactive="isMyTurn && !busy"
         @cell="click"
     /></ArcadePanel>
-    <ArcadePanel class="phase-controls-panel" title="Remove up to 4 nodes">
+    <ArcadePanel class="phase-controls-panel" title="Before placement">
       <p class="muted">
-        {{
-          isMyTurn
-            ? "Remove up to four nodes, then take your usual turn. Removing none is allowed."
-            : "The next player may remove up to four nodes before continuing."
-        }}
+        {{ isMyTurn ? "You" : actor }} must remove {{ required }}
+        {{ required === 1 ? "node" : "nodes" }}, then place two on the same clock.
       </p>
       <template v-if="isMyTurn"
         ><Teleport to="#phase-action-dock" :disabled="!compact"
@@ -50,21 +45,14 @@ function click(cell: Cell) {
             class="phase-dock-content recovery-action-dock"
             data-testid="phase-controls"
           >
-            <p v-if="!compact">{{ selected.length }} / 4 selected</p>
+            <p v-if="!compact">{{ selected.length }} / {{ required }} selected</p>
             <button
               class="button primary"
               data-testid="commit-recovery"
-              aria-label="Confirm removals and continue"
-              :disabled="busy"
+              :disabled="busy || selected.length !== required"
               @click="command({ type: 'recover', cells: selected })"
             >
-              {{
-                compact
-                  ? "Confirm"
-                  : selected.length
-                    ? `Remove ${selected.length} and continue`
-                    : "Keep board and continue"
-              }}
+              {{ required ? `Remove ${selected.length}/${required}` : "Continue" }}
             </button>
           </div></Teleport
         ></template

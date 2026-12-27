@@ -37,7 +37,7 @@ test("banks subtract elapsed time and credit one increment per turn", () => {
   expect(state.deadline).toBe(NOW + 306000);
   expect(expireTurn(state, state.deadline!).winnerId).toBe("p2");
 });
-test("a third player challenging pauses the active clock without awarding a bonus", () => {
+test("only the active challenger can pause their clock without a bonus", () => {
   let state = playing(3);
   state.timers = clocks.bulletPlus;
   state.deadline = NOW + 120000;
@@ -45,10 +45,13 @@ test("a third player challenging pauses the active clock without awarding a bonu
     type: "place",
     pieces: [{ x: 0, y: 0, color: "A" }],
   });
-  state = applyCommand(state, "p3", { type: "challenge" }, NOW + 5000);
+  const deadline = state.deadline;
+  expect(() => applyCommand(state, "p3", { type: "challenge" }, NOW + 5000)).toThrow(/Wait/);
+  expect(state.deadline).toBe(deadline);
+  state = applyCommand(state, "p2", { type: "challenge" }, NOW + 5000);
   expect(state.remainingMs?.p2).toBe(115000);
   expect(state.deadline).toBe(NOW + 35000);
   state = expireTurn(state, NOW + 35000);
-  expect(state.currentPlayerId).toBe("p2");
-  expect(state.deadline).toBe(NOW + 150000);
+  expect(state.currentPlayerId).toBe("p3");
+  expect(state.deadline).toBe(NOW + 155000);
 });

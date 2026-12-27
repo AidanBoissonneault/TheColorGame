@@ -33,14 +33,14 @@ defineProps<{ solo?: boolean }>();
         spaces, or pass through another color’s piece.
       </li>
       <li>
-        Challenge the previous player if you think the board cannot be solved,
-        even while waiting for your turn. They have the proof time limit to add missing
+        On your turn, you can challenge the previous move before placing nodes. They have the proof time limit to add missing
         partners and prove a path for every color.
       </li>
       <li>
         A successful proof eliminates the challenger; a failed proof eliminates
-        the defender. If more than one player remains, the next player may
-        remove up to four pieces before their turn. Last player standing wins.
+        the defender. If more than one player remains, the next player
+        after the challenger must remove four nodes (all if fewer remain),
+        then place two nodes on the same clock. Last player standing wins.
       </li>
     </ol>
   </section>

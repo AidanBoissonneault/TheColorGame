@@ -34,7 +34,11 @@ const available = computed(() =>
     (counts.value[id] === 1 && !draft.value.some((piece) => piece.color === id)),
   ).map(({ id }) => id),
 );
-const showChallenge = computed(() => !draft.value.length && !!room.value?.previousPlayerId && room.value.previousPlayerId !== me.value?.id);
+const showChallenge = computed(() =>
+  isMyTurn.value && !draft.value.length && room.value?.players.some(
+    player => player.id === room.value?.previousPlayerId && !player.eliminated && player.id !== me.value?.id,
+  ),
+);
 let manual: string | undefined;
 watch(() => room.value?.turnNumber, () => { manual = undefined; });
 function place(cell: Cell, fresh = false) {
@@ -152,7 +156,7 @@ async function commit() {
           class="button warning challenge-action"
           data-testid="challenge"
           :disabled="
-            busy || !room.previousPlayerId || room.previousPlayerId === me?.id
+            busy || !showChallenge
           "
           @click="command({ type: 'challenge' })"
         >

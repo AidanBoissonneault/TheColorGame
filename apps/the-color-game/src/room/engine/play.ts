@@ -17,12 +17,11 @@ export function applyPlayAction(
   now: number,
 ): void {
   ensure(state.arena, "NO_ARENA", "The arena has not been selected.");
-  if (action.type !== "challenge")
-    ensure(
-      actorId === state.currentPlayerId,
-      "NOT_YOUR_TURN",
-      "Wait for your turn.",
-    );
+  ensure(
+    actorId === state.currentPlayerId,
+    "NOT_YOUR_TURN",
+    "Wait for your turn.",
+  );
   switch (action.type) {
     case "place":
       ensure(
@@ -104,11 +103,7 @@ export function applyPlayAction(
         "WRONG_PHASE",
         "Node removal is only allowed immediately after an elimination.",
       );
-      ensure(
-        action.cells.length <= MAX_RECOVERY_REMOVALS,
-        "REMOVAL_LIMIT",
-        "Remove at most four nodes.",
-      );
+      const required = Math.min(MAX_RECOVERY_REMOVALS, state.pieces.length);
       const keys = new Set(action.cells.map(cellKey));
       ensure(
         keys.size === action.cells.length,
@@ -121,6 +116,11 @@ export function applyPlayAction(
         ),
         "MISSING_NODE",
         "Every selected removal must contain a node.",
+      );
+      ensure(
+        keys.size === required,
+        "REMOVAL_LIMIT",
+        `Select exactly ${required} nodes before placing.`,
       );
       state.pieces = state.pieces.filter((piece) => !keys.has(cellKey(piece)));
       state.submittedProof = null;

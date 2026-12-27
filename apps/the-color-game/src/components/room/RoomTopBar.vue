@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { MAX_RECOVERY_REMOVALS } from "@byaidan/sdk/board";
 import { clockId, clocks } from "@byaidan/sdk/timer";
 import { computed } from "vue";
 import { useRoom } from "../../composables/useRoom";
@@ -65,7 +66,7 @@ const orderedPlayers = computed(() => {
           <PlayerToken :icon="actor.icon" :seat="actor.seat" /><span
             >{{ actor.id === session?.playerId ? "Your turn" : actor.name
             }}<small
-              >{{ room.phase === "proof" ? "proving" : "up next" }} ▾</small
+              >{{ room.phase === "proof" ? "proving" : room.phase === "recovery" ? `Remove ${Math.min(MAX_RECOVERY_REMOVALS, room.pieces.length)}` : "up next" }} ▾</small
             ></span
           >
         </summary>

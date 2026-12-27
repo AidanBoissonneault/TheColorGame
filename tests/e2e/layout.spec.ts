@@ -445,7 +445,7 @@ test("mobile editor, game, proof, and recovery keep a full 16 by 16 board in one
     await forfeitAndConfirm(guest);
     await expect(host.getByTestId("commit-recovery")).toBeVisible();
     await assertPhoneSizesFit(host, ["commit-recovery"]);
-    await expect(host.getByTestId("commit-recovery")).toHaveText("Confirm");
+    await expect(host.getByTestId("commit-recovery")).toHaveText("Remove 0/3");
     await host.setViewportSize({ width: 320, height: 568 });
     await forfeitAndConfirm(host);
     await expect(third.page.getByTestId("winner")).toHaveText("Grace");

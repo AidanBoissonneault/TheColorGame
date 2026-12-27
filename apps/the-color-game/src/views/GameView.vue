@@ -49,7 +49,7 @@ const actorMessage = computed(() => {
               room.phase === "proof"
                 ? "Prove the paths"
                 : room.phase === "recovery"
-                  ? "Make some space"
+                  ? "Remove nodes first"
                   : "Make your move"
             }}
           </h1>
@@ -63,7 +63,7 @@ const actorMessage = computed(() => {
     </header>
     <PlacementPanel v-if="room.phase === 'playing'" />
     <ProofPanel v-else-if="room.phase === 'proof'" />
-    <RecoveryPanel v-else-if="room.phase === 'recovery'" />
+    <RecoveryPanel v-else-if="room.phase === 'recovery'" :key="room.currentPlayerId ?? undefined" />
     <ResultsView v-else />
     <div class="desktop-player-roster">
       <PlayerList
